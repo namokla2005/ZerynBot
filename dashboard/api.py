@@ -638,9 +638,17 @@ def _build_test_card(card_type: str, guild_id: str, bg_url):
     # ── Ảnh nền: tải phía SERVER (không vướng mixed-content/CORS như browser) ─
     bg_bytes = None
     if bg_url:
-        bg_bytes = _auth.safe_download_image(bg_url, max_bytes=5 * 1024 * 1024, timeout=8.0)
-        if bg_bytes is None and not _auth.is_safe_http_url(bg_url):
+        if not _auth.is_safe_http_url(bg_url):
             return None, ("URL ảnh nền không hợp lệ (chỉ cho phép http/https công khai).", 400)
+        bg_bytes = _auth.safe_download_image(bg_url, max_bytes=5 * 1024 * 1024, timeout=8.0)
+        if not bg_bytes:
+            return None, ("Không tải được ảnh nền từ URL này — kiểm tra link còn sống và dung lượng < 5MB.", 400)
+        try:
+            import io as _io
+            from PIL import Image as _PILImage
+            _PILImage.open(_io.BytesIO(bg_bytes)).verify()
+        except Exception:
+            return None, ("Link không phải ảnh trực tiếp — mở ảnh rồi chuột phải chọn “Copy image address”.", 400)
 
     try:
         try:
@@ -774,7 +782,7 @@ def send_test_card(guild_id: str):
 # ─── Welcome/Goodbye: xem trước PNG thẻ (đồng bộ 100% với lúc bot gửi) ──────────────
 
 @api.route("/guild/<guild_id>/welcome-card-preview")
-@limiter.limit("30/minute")
+@limiter.limit("120/minute")
 def welcome_card_preview(guild_id: str):
     """Trả PNG thẻ welcome/goodbye render bằng ĐÚNG _render_card mà bot dùng.
 

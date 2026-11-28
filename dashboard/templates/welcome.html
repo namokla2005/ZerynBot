@@ -134,9 +134,12 @@
   .dc-content { font-size: 0.82rem; color: var(--text-primary); margin-top: 2px; }
 
   /* layout: settings left, preview right */
+  @media (min-width: 1181px) {
+    .welcome-cr-grid { grid-template-columns: minmax(0, 1fr) 560px; }
+  }
   .wg-layout {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 24px;
     align-items: start;
   }
@@ -172,7 +175,7 @@
   <!-- ── WELCOME TAB ─────────────────────────────────────────────────────── -->
   <div class="tab-pane active" id="tab-welcome">
     <div class="wg-layout">
-      <div class="cr-grid">
+      <div class="cr-grid welcome-cr-grid">
 
       <!-- Left: settings -->
       <section>
@@ -253,9 +256,9 @@
             </div>
 
             <!-- Banner card -->
-            <div id="w-banner-wrap" style="position:relative; padding: 0 35px; width:100%; box-sizing:border-box;">
+            <div id="w-banner-wrap" style="position:relative; padding: 0; width:100%; box-sizing:border-box;">
               <!-- Ảnh THẬT: PNG render từ server — đúng y hệt lúc bot gửi vào Discord -->
-              <img id="w-card-img" alt="Xem trước thẻ" style="display:none; width:100%; max-width:440px; margin:15px auto; border-radius:16px; box-shadow:var(--shadow); border:1px solid rgba(255,255,255,0.12);">
+              <img id="w-card-img" alt="" style="display:none; width:100%; margin:10px auto; border-radius:16px; box-shadow:var(--shadow); border:1px solid rgba(255,255,255,0.12);">
               <div id="w-card-note" class="hint" style="display:none; text-align:center; margin-top:6px;"></div>
               <div class="banner-outer" id="w-banner-outer">
                   <div class="banner-badge" id="w-badge">Member #{{ meta.get('member_count', '???') if meta else '???' }}</div>
@@ -290,7 +293,7 @@
   <!-- ── GOODBYE TAB ─────────────────────────────────────────────────────── -->
   <div class="tab-pane" id="tab-goodbye">
     <div class="wg-layout">
-      <div class="cr-grid">
+      <div class="cr-grid welcome-cr-grid">
 
       <!-- Left: settings -->
       <section>
@@ -369,9 +372,9 @@
               </div>
             </div>
 
-            <div id="g-banner-wrap" style="position:relative; padding: 0 35px; width:100%; box-sizing:border-box;">
+            <div id="g-banner-wrap" style="position:relative; padding: 0; width:100%; box-sizing:border-box;">
               <!-- Ảnh THẬT: PNG render từ server — đúng y hệt lúc bot gửi vào Discord -->
-              <img id="g-card-img" alt="Xem trước thẻ" style="display:none; width:100%; max-width:440px; margin:15px auto; border-radius:16px; box-shadow:var(--shadow); border:1px solid rgba(255,255,255,0.12);">
+              <img id="g-card-img" alt="" style="display:none; width:100%; margin:10px auto; border-radius:16px; box-shadow:var(--shadow); border:1px solid rgba(255,255,255,0.12);">
               <div id="g-card-note" class="hint" style="display:none; text-align:center; margin-top:6px;"></div>
               <div class="banner-outer" id="g-banner-outer">
                   <div class="banner-badge" id="g-badge">Sad to see you go!</div>
@@ -522,7 +525,7 @@ async function sendTestCard(type) {
 
 function onBgUrlInput(type) {
   if (type === 'welcome') updateWelcomePreview(); else updateGoodbyePreview();
-  scheduleCardRefresh(type, 400);
+  scheduleCardRefresh(type, 700);
 }
 
 const cardRefreshTimer = {};
@@ -538,31 +541,25 @@ function refreshCard(type) {
   const img   = document.getElementById(prefix + '-card-img');
   const note  = document.getElementById(prefix + '-card-note');
   const mock  = document.getElementById(prefix + '-banner-outer');
-  fetch(`/api/guild/${GUILD_ID_W}/welcome-card-preview?type=${type}&bg_url=${encodeURIComponent(bgUrl)}`)
-    .then(async (r) => {
-      if (!r.ok) {
-        let msg = 'HTTP ' + r.status;
-        try { const j = await r.json(); msg = j.error || msg; } catch (e) {}
-        throw new Error(msg);
-      }
-      return r.blob();
-    })
-    .then((blob) => {
-      const prev = img.dataset.objUrl;
-      const url  = URL.createObjectURL(blob);
-      img.src = url;
-      if (prev) URL.revokeObjectURL(prev);
-      img.dataset.objUrl = url;
-      img.style.display = 'block';
-      mock.style.display = 'none';
-      note.style.display = 'none';
-    })
-    .catch((err) => {
-      img.style.display = 'none';
-      mock.style.display = '';
-      note.textContent = '⚠️ ' + (err && err.message ? err.message : 'Không tải được thẻ xem trước.');
-      note.style.display = '';
-    });
+  // Trỏ THẲNG vào API (same-origin) — không dùng blob vì CSP chỉ cho img-src 'self'.
+  const apiUrl = `/api/guild/${GUILD_ID_W}/welcome-card-preview?type=${type}&bg_url=${encodeURIComponent(bgUrl)}&_ts=${Date.now()}`;
+  img.onload = () => {
+    img.style.display = 'block';
+    mock.style.display = 'none';
+    note.style.display = 'none';
+  };
+  img.onerror = async () => {
+    img.style.display = 'none';
+    mock.style.display = '';
+    let msg = 'Không hiển thị được thẻ xem trước.';
+    try {
+      const r = await fetch(apiUrl);
+      if (!r.ok) { const j = await r.json(); if (j.error) msg = j.error; }
+    } catch (e) {}
+    note.textContent = '⚠️ ' + msg;
+    note.style.display = '';
+  };
+  img.src = apiUrl;
 }
 
 // Run once on page load

@@ -386,3 +386,15 @@ def test_welcome_card_preview_rejects_bad_bg_url(client, temp_db, monkeypatch):
     assert resp.status_code == 400
     assert "hợp lệ" in (resp.get_json() or {}).get("error", "")
 
+
+def test_welcome_card_preview_rejects_non_image_content(client, temp_db, monkeypatch):
+    """URL tải được nhưng KHÔNG phải ảnh (vd link trang web) → 400 báo rõ."""
+    _block_network(monkeypatch)
+    login(client)
+    from dashboard import auth as _auth
+    monkeypatch.setattr(_auth, "is_safe_http_url", lambda url: True)
+    monkeypatch.setattr(_auth, "safe_download_image", lambda url, **k: b"<html>not an image</html>")
+    resp = client.get(f"/api/guild/{MOCK_GUILD_ID}/welcome-card-preview?type=welcome&bg_url=https://x.example/page.html")
+    assert resp.status_code == 400
+    assert "ảnh trực tiếp" in (resp.get_json() or {}).get("error", "")
+
