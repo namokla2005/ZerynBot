@@ -172,3 +172,21 @@ Vì autoescape (đúng cho HTML) biến `< > & ' "` thành entity **ngay trong J
 - **Diff staged quá lớn → 413**: tier Groq trả `413 Request too large` khi diff dài (nhất là dòng siêu dài như dataset emoji) → tách commit theo chủ đề, mỗi commit ≲ ~300 dòng diff.
 - **Reviewer không hội tụ với code hạ tầng mới**: các roll có thể đưa lý do trôi dạt/mâu thuẫn nhau (roll sau phản đối cả pattern có sẵn trong repo, thậm chí đòi ngược roll trước). Quy trình đúng: sửa hết điểm actionable (lock/subprocess/cache chuẩn, validate input, escape, debounce...), chạy lại vài roll; nếu vẫn đỏ vì lý do không đúng thực tế → chốt bằng bằng chứng độc lập (full pytest + render/browser thật) và ghi chú minh bạch khi báo cáo.
 - Chuỗi i18n đổi → nhớ chạy `python .agents/skills/zerynbot_architecture_context/assets/validate_i18n.py` (đủ 6 locale) trước khi commit.
+
+---
+
+## 🖼️ 9. CSP chặn `blob:` — không dùng `URL.createObjectURL` cho `<img>`
+
+`app_factory.py` đặt CSP `img-src 'self' data: https://cdn.discordapp.com ...` — **không có `blob:`**. Mọi ảnh gán bằng `img.src = URL.createObjectURL(blob)` sẽ bị trình duyệt chặn → **ảnh vỡ (hiện alt/broken icon)** dù request 200 OK. Bug này lọt test local vì trang test không gửi header CSP.
+
+Quy tắc:
+- Ảnh động trong dashboard: trỏ `<img>` **THẲNG** vào endpoint same-origin (kèm cache-buster `&_ts=`), không fetch→blob.
+- Cần thông báo lỗi JSON (vd 400 kèm `error`): dùng `img.onerror` → `fetch(apiUrl)` lại lần nữa để đọc JSON rồi hiện note.
+- Stub test local PHẢI gắn header CSP giống production (`end_headers` trong `cardstub_server.py`), nếu không bug CSP sẽ tái lọt.
+- Nâng `@limiter.limit` (vd 120/phút) + debounce ≥700ms cho endpoint preview gọi theo thao tác gõ URL, tránh 429 giữa chừng.
+
+## 📐 10. Wrapper grid chia cột làm `.cr-grid` co một nửa
+
+Trang Welcome nhúng `.cr-grid` trong wrapper `.wg-layout`; wrapper để `grid-template-columns: 1fr 1fr` (1 con) → `.cr-grid` chỉ nhận **nửa bề ngang** → cột preview tí xíu. Wrapper phải là `minmax(0, 1fr)`. Muốn cột preview to hơn mặc định 330px: thêm class riêng trên trang + media query, ví dụ `.welcome-cr-grid { grid-template-columns: minmax(0, 1fr) 560px; }` (≥1181px). Verify bằng `getComputedStyle(grid).gridTemplateColumns` + đo `getBoundingClientRect()` — đừng đoán theo ảnh.
+
+Nguồn ảnh nền preview: tải server-side, **verify bằng PIL** (`Image.open(BytesIO).verify()`) trước khi render và trả 400 phân biệt 3 lỗi: URL không hợp lệ / không tải được / không phải ảnh trực tiếp — UI hiện đúng nguyên nhân thay vì thẻ mặc định "im lặng".
