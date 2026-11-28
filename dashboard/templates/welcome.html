@@ -135,7 +135,7 @@
 
   /* layout: settings left, preview right */
   @media (min-width: 1181px) {
-    .welcome-cr-grid { grid-template-columns: minmax(0, 1fr) 560px; }
+    .welcome-cr-grid { grid-template-columns: minmax(0, 1fr) 660px; }
   }
   .wg-layout {
     display: grid;
@@ -258,7 +258,7 @@
             <!-- Banner card -->
             <div id="w-banner-wrap" style="position:relative; padding: 0; width:100%; box-sizing:border-box;">
               <!-- Ảnh THẬT: PNG render từ server — đúng y hệt lúc bot gửi vào Discord -->
-              <img id="w-card-img" alt="" style="display:none; width:100%; margin:10px auto; border-radius:16px; box-shadow:var(--shadow); border:1px solid rgba(255,255,255,0.12);">
+              <img id="w-card-img" alt="" style="display:none; width:100%; max-width:540px; margin:10px auto; border-radius:16px; box-shadow:var(--shadow); border:1px solid rgba(255,255,255,0.12);">
               <div id="w-card-note" class="hint" style="display:none; text-align:center; margin-top:6px;"></div>
               <div class="banner-outer" id="w-banner-outer">
                   <div class="banner-badge" id="w-badge">Member #{{ meta.get('member_count', '???') if meta else '???' }}</div>
@@ -374,7 +374,7 @@
 
             <div id="g-banner-wrap" style="position:relative; padding: 0; width:100%; box-sizing:border-box;">
               <!-- Ảnh THẬT: PNG render từ server — đúng y hệt lúc bot gửi vào Discord -->
-              <img id="g-card-img" alt="" style="display:none; width:100%; margin:10px auto; border-radius:16px; box-shadow:var(--shadow); border:1px solid rgba(255,255,255,0.12);">
+              <img id="g-card-img" alt="" style="display:none; width:100%; max-width:540px; margin:10px auto; border-radius:16px; box-shadow:var(--shadow); border:1px solid rgba(255,255,255,0.12);">
               <div id="g-card-note" class="hint" style="display:none; text-align:center; margin-top:6px;"></div>
               <div class="banner-outer" id="g-banner-outer">
                   <div class="banner-badge" id="g-badge">Sad to see you go!</div>
