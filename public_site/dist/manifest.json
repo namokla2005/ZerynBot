@@ -1,0 +1,204 @@
+{
+  "canonical_origin": "https://zerynbot.id.vn",
+  "files": {
+    "en/docs/index.html": {
+      "bytes": 178106,
+      "sha256": "0025bdc7070528cbe5bcc1b561a8c545e21234d6efac837f6038b60ada08210e"
+    },
+    "en/index.html": {
+      "bytes": 66386,
+      "sha256": "0c1947911fac0180d3dedc38ddd20f6bcab92e6ea540195817dc4d08fed00c34"
+    },
+    "en/privacy/index.html": {
+      "bytes": 18489,
+      "sha256": "62883d1569a1c04977d9498aa1f952efb6efa3ff99fd68bb1c2d80bcf0ec1d4c"
+    },
+    "en/tos/index.html": {
+      "bytes": 18824,
+      "sha256": "376862fcddaf7b014a45789cd086324994914ef8f8196b171632de0489da7c38"
+    },
+    "es/docs/index.html": {
+      "bytes": 181990,
+      "sha256": "fb3e84fa025085004c8e9bb949c32dd0ee28abc443dfd40f3bdc6d5b722d6a84"
+    },
+    "es/index.html": {
+      "bytes": 66547,
+      "sha256": "19d02ad99661248226932b66492ca4a8b6f9480a73e40edbff8008964c3f161f"
+    },
+    "es/privacy/index.html": {
+      "bytes": 18765,
+      "sha256": "58b53b97e66a8066d02b2b7e4c684f33e640f52b590890dfcd499639ff589c84"
+    },
+    "es/tos/index.html": {
+      "bytes": 18939,
+      "sha256": "056530c079c8defc1c56117158a68a9c25cfb5d72b2d62b30b590726acc93948"
+    },
+    "fr/docs/index.html": {
+      "bytes": 184202,
+      "sha256": "39b45375e32ad3813ba7c66cea3f60c7e856593742d72ff19607fe928f037105"
+    },
+    "fr/index.html": {
+      "bytes": 66936,
+      "sha256": "5e6d5d4b24d5cd9ef76e318b85e431ffb80b433d32ff195c5ec1d1114ce64e13"
+    },
+    "fr/privacy/index.html": {
+      "bytes": 18946,
+      "sha256": "64f5c6f9a2ca892d03480778b1dd0c7114b531ba552cb46ca4c96816e6edfff8"
+    },
+    "fr/tos/index.html": {
+      "bytes": 18975,
+      "sha256": "92ff6a24c937f14e25a803ec692d948e22c62796b9f6d875febb7f3c31097d77"
+    },
+    "pt/docs/index.html": {
+      "bytes": 180738,
+      "sha256": "e0c98e5deb8a736d4a18f91fbeab5c447c12976afca80b7aa12de04d44d8950e"
+    },
+    "pt/index.html": {
+      "bytes": 66510,
+      "sha256": "8fa3744c9f5f60308d9fda65b306313aa0f9ddfa096778b23e890a3cdde0ec44"
+    },
+    "pt/privacy/index.html": {
+      "bytes": 18707,
+      "sha256": "9a151c742d8cc3aa7f840b226af282e067399a8ab9a38781f2aaaf36d8d32f0c"
+    },
+    "pt/tos/index.html": {
+      "bytes": 18908,
+      "sha256": "00ea63dfd0b07a799ecef011f599be9e72d1c75832a025a011f34d4f772ee00f"
+    },
+    "static/bg.png": {
+      "bytes": 2717,
+      "sha256": "f6ff2d0576922a51faecf46999ac8d08292bbd4db6b67e2ed70f1e679d9ddb26"
+    },
+    "static/css/style.css": {
+      "bytes": 95491,
+      "sha256": "2e5296223c7cc40bf6bdcd3bc58c658d4d9d31d4909b666168a87ed75ab685d2"
+    },
+    "static/css/theme_legal.css": {
+      "bytes": 71670,
+      "sha256": "5051ccb850e3fecb40c0a31d42546032f82aa2a27f3aec618c47e61c8e313479"
+    },
+    "static/img/logo_v3.png": {
+      "bytes": 1607294,
+      "sha256": "72c502bfbd42d6c3d89be64fa2486e0e5e79f8c2553d11b61d89ebe030bad873"
+    },
+    "static/js/embed_builder.js": {
+      "bytes": 16246,
+      "sha256": "8d0cc6c69819c61876a8d474817f1c368e9a4ffbdb82b68f4f63df0e316c72c2"
+    },
+    "static/js/emoji_picker_data.js": {
+      "bytes": 4657,
+      "sha256": "22681a0700707216ad8b1edb6e93a6017719c97ee6a575328b36c4227757a32f"
+    },
+    "static/js/main.js": {
+      "bytes": 6409,
+      "sha256": "8f00048bd1ca91b87892423581b3ae15169610d81dc38140cc24c528f58e495b"
+    },
+    "static/js/server_builder.js": {
+      "bytes": 121564,
+      "sha256": "3e0d353222cc3c2e8e50825fa2ce5bbd38c8af14eca87fe46e2d68dbc36b23ba"
+    },
+    "static/js/theme.js": {
+      "bytes": 4317,
+      "sha256": "be69e99b58d3952ccc83f93905165615618d670ebf8828f3cae83f731c0a43a8"
+    },
+    "vi/docs/index.html": {
+      "bytes": 188567,
+      "sha256": "489f978396155733ed445d24e04be71b4f4713661b9b4576f147ce98dd3c86c8"
+    },
+    "vi/index.html": {
+      "bytes": 67887,
+      "sha256": "a5a941d74f99b81460ef77b6ed3da315b0844bf39d97d9213361d41773bc3cd4"
+    },
+    "vi/privacy/index.html": {
+      "bytes": 20178,
+      "sha256": "acf54146f730272d5726f9dc3d1f9495dd07e4823a1dd2ddef51d9faae97fae8"
+    },
+    "vi/tos/index.html": {
+      "bytes": 20615,
+      "sha256": "273cd7f9b0224f0238a3820256c68298ce38bc3363ae35178d0e0f91ae3681e9"
+    },
+    "zh/docs/index.html": {
+      "bytes": 185240,
+      "sha256": "899b432201ed8e7e4a30444a8d0f1ccc7aa7d31ef2e52ecc9706ad03aec7345f"
+    },
+    "zh/index.html": {
+      "bytes": 66446,
+      "sha256": "6a41d116138d152f27ce5553e7f75c612bf8b0d34d5b7edfa8d3cc2b525c9f5b"
+    },
+    "zh/privacy/index.html": {
+      "bytes": 17666,
+      "sha256": "e1d9a2ecbacf2d5ff1aba646ec1afaa398071653952ff0bcbf4dca43f174a041"
+    },
+    "zh/tos/index.html": {
+      "bytes": 17178,
+      "sha256": "b360f02b7a7f4ad459139e694f85b688e95d77d4d3cbb8f3393bd9386b2ab466"
+    }
+  },
+  "inputs": {
+    "commands_data.py": "0da6add83c063b53c243e4f8d1d0fd51de936d58cb6fd47032b6a395eabefad8",
+    "dashboard/commands_catalog.py": "73e68dde5ff3e774f9592798f81a6cee810d7b37080bca62123ccf71dd57ab2a",
+    "dashboard/static/bg.png": "f6ff2d0576922a51faecf46999ac8d08292bbd4db6b67e2ed70f1e679d9ddb26",
+    "dashboard/static/css/style.css": "2e5296223c7cc40bf6bdcd3bc58c658d4d9d31d4909b666168a87ed75ab685d2",
+    "dashboard/static/css/theme_legal.css": "5051ccb850e3fecb40c0a31d42546032f82aa2a27f3aec618c47e61c8e313479",
+    "dashboard/static/img/logo_v3.png": "72c502bfbd42d6c3d89be64fa2486e0e5e79f8c2553d11b61d89ebe030bad873",
+    "dashboard/static/js/embed_builder.js": "8d0cc6c69819c61876a8d474817f1c368e9a4ffbdb82b68f4f63df0e316c72c2",
+    "dashboard/static/js/emoji_picker_data.js": "22681a0700707216ad8b1edb6e93a6017719c97ee6a575328b36c4227757a32f",
+    "dashboard/static/js/main.js": "8f00048bd1ca91b87892423581b3ae15169610d81dc38140cc24c528f58e495b",
+    "dashboard/static/js/server_builder.js": "3e0d353222cc3c2e8e50825fa2ce5bbd38c8af14eca87fe46e2d68dbc36b23ba",
+    "dashboard/static/js/theme.js": "be69e99b58d3952ccc83f93905165615618d670ebf8828f3cae83f731c0a43a8",
+    "dashboard/templates/_csrf_bootstrap.html": "89d4b35b88034564d762a270372269af3f6f587579a8b20f165544509afe45f6",
+    "dashboard/templates/admin.html": "99adcf4d2342792357b8518711c21793bd28b7947505226a775abadd7c082184",
+    "dashboard/templates/admin_support.html": "7c2c1d6ad7746c58cea3d88e59b6a33908973e7ce65f0d6e98bcc0f96b30990b",
+    "dashboard/templates/base_server.html": "e4295ec06120ab5826dfb87db286d8da1e2f07f0ce6a8094c07ecdb8af3c7cfb",
+    "dashboard/templates/commands.html": "58633f329c54a4b80456fc551a0b21222ff65ba44335e58dcd906afa220bfcb0",
+    "dashboard/templates/docs.html": "e5c55f9fd7afaf2a39c293113b16c3cbfb134b143c524d40307bd27d514d7461",
+    "dashboard/templates/embeds.html": "47b533303001c34530c7bf10ad41f8789daf2d92f010383b682368eb85ceb3a9",
+    "dashboard/templates/home.html": "fe2b8f69d1b7605bcf367f8a8b8892c073d3aab2f646aeb812462c4bada6742a",
+    "dashboard/templates/landing.html": "7efe8347c5a232750dc02e03d66a943d8b61b93ddbe2cf945117106ab39f0a56",
+    "dashboard/templates/login.html": "6f3f7642d7e0e8acd55369e0323005b1d9e54c35c9c41ff99e2fb9f7530fc552",
+    "dashboard/templates/modules.html": "29d9769e7e4e39272b7a0bf39420126c6be2c5915d00a4d92851b55719989a49",
+    "dashboard/templates/music.html": "b90892c7f301fd62e0206130241679037cb043d8831f54e2fb8f03e6f84da580",
+    "dashboard/templates/privacy.html": "0e9813c5ed4626f87d2727af45c3c39d57560d302df830e182b020d112bbcaa6",
+    "dashboard/templates/reactionroles.html": "ce031cfb41c739b810d202cc8c78808b42713ba50d65c949cb8ff63b0eed51d9",
+    "dashboard/templates/server.html": "aeceea3be4091b82ab32f8a7ba61394cd66c8c466a684186cca2875b7a87a324",
+    "dashboard/templates/server_ai.html": "18be577bda687f2174f51032c9b39b4d458f2e512fd07ce1a58f7fd6b0e6e34a",
+    "dashboard/templates/server_automod.html": "2e5fc2d18a6e5d3745247c2008ecb816e789c21fdb9a8f1a24656142fdff4ed1",
+    "dashboard/templates/server_autoroles.html": "b8ae2741b0fb900f3329fe69ce25f6d02ada04c58b64d82351f1ea4e86ea4fa3",
+    "dashboard/templates/server_birthday.html": "30e7ffaa6cf61afa1be5eccef62d218b75b695b0dcfc96eb8383c3ab9ab5afe2",
+    "dashboard/templates/server_builder.html": "2d957d1b2e6145adcda325a4fa95aa75f404674162464756379fbab87a6aaa73",
+    "dashboard/templates/server_customcommands.html": "bf1950bab7851d1d6d47e935a7b01f92950a23c81d618147a23959af100c3ac7",
+    "dashboard/templates/server_economy.html": "e990fc1267adc9000d18f0e661be1455f021d90a57b19a5e859527a979a99159",
+    "dashboard/templates/server_leveling.html": "d6da6ee4d82661d12d1e75861ca317b4ba4ef23ef2cf5515f42c93963cc754eb",
+    "dashboard/templates/server_logger.html": "ffe63bff7c11fb6bac468eaa5601df3c93001fa1f1debbd68b232c63ee1c8bca",
+    "dashboard/templates/server_moderation.html": "aa392b1978067ee84694d52ee0c5dd4dc578f8ff66f235b00e650a76cbf237ac",
+    "dashboard/templates/server_tempvoice.html": "cb17a421dd0d108536cf140c1be34b6bb0a48b2fde231df56d5a42d412fc112f",
+    "dashboard/templates/server_verify.html": "4862986c86974195701a0bf558090b6acbd51fe52ae51de392fc30e0d96fb503",
+    "dashboard/templates/support.html": "270ce678f39269cd741476be5b8644785087072bc58684d47efdba648c7a7dc6",
+    "dashboard/templates/tickets.html": "254f067ae5cc7ac9d5f403504336b17e5956f38d449fbe88132bb5509c326f8d",
+    "dashboard/templates/tos.html": "4d756fac7d819f1930ff312645b6083dc2ac1a266d2ef1613220995181652f4f",
+    "dashboard/templates/welcome.html": "8899099e1b5d208a005c260568eb12aa94a883e1c527cf0d67b133ace18e7a63",
+    "i18n.py": "05c6256d92397ea4963511f6309a479a8eca220d9a63f6bedfa681229bead9f7",
+    "locales/en.json": "5462c36057d7a4cdba3ac0980715a69ccc09415717274cfce2a68c2f978fd671",
+    "locales/es.json": "d88b269ecfbfef7e5bf646a2b66b319d9c64749f27dc4c58f2e2704ea2f8db9a",
+    "locales/fr.json": "ea6b305571df562c34bb106541633c9975cf8e61c5f7ab9a8c6f57be1faa9c96",
+    "locales/pt.json": "8cc1e9ef5bc8775d87a15775c80d8ad005110f12750b77069e87577039323843",
+    "locales/vi.json": "032dc481ec807b4d0432b1874ced2be9efb7390395b1065d29ab3fffbb1be79c",
+    "locales/zh.json": "1ace87adaede483a381f2b3c359801f5c2bfd58e1db48965bc31f04a93605307",
+    "scripts/build_public_site.py": "41c05f2ed82cad6a39e9b44edd6382c844785c59f6c6ee80f0ba74e231f412a3"
+  },
+  "locales": [
+    "vi",
+    "en",
+    "zh",
+    "es",
+    "pt",
+    "fr"
+  ],
+  "pages": [
+    "/",
+    "/docs",
+    "/tos",
+    "/privacy"
+  ],
+  "schema": 1
+}

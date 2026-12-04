@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Điều Khoản Dịch Vụ — Zeryn</title>
+  <link rel="icon" type="image/png" href="/static/img/logo_v3.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="/static/css/theme_legal.css?v=1.0">
+  <style>
+    body { background: #060709; color: #94a3b8; font-family: 'Plus Jakarta Sans', 'Inter', sans-serif; min-height: 100vh; display: flex; flex-direction: column; }
+
+    /* Hero Header */
+    .legal-hero {
+      padding: 60px 24px 40px;
+      text-align: center;
+      background: radial-gradient(circle at 50% 0%, rgba(124, 109, 248, 0.18) 0%, rgba(6, 7, 9, 0) 70%);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .legal-pill-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 20px;
+      background: rgba(88, 101, 242, 0.12);
+      border: 1px solid rgba(88, 101, 242, 0.3);
+      color: #8892f7;
+      font-size: 0.82rem;
+      font-weight: 600;
+      margin-bottom: 16px;
+    }
+    .legal-hero h1 {
+      font-size: 2.5rem;
+      font-weight: 800;
+      color: #ffffff;
+      margin: 0 0 12px;
+      letter-spacing: -0.5px;
+    }
+    .legal-hero-sub {
+      max-width: 680px;
+      margin: 0 auto 24px;
+      color: #9ca3af;
+      font-size: 1rem;
+      line-height: 1.6;
+    }
+    .legal-meta-row {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .meta-badge {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.82rem;
+      color: #cbd5e1;
+      background: rgba(255, 255, 255, 0.05);
+      padding: 5px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    /* Main Container */
+    .legal-container {
+      max-width: 1200px;
+      margin: 40px auto 80px;
+      padding: 0 24px;
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      gap: 40px;
+      width: 100%;
+    }
+
+    /* Sidebar Navigation */
+    .legal-sidebar {
+      position: sticky;
+      top: 90px;
+      height: fit-content;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .toc-card {
+      background: rgba(18, 13, 28, 0.95);
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 20px;
+      contain: paint;
+    }
+    .toc-title {
+      font-size: 0.85rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #9ca3af;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .toc-nav {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .toc-link {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      color: #94a3b8;
+      font-size: 0.85rem;
+      font-weight: 500;
+      text-decoration: none;
+      transition: all 0.2s;
+    }
+    .toc-link:hover {
+      background: rgba(88, 101, 242, 0.12);
+      color: #ffffff;
+      transform: translateX(4px);
+    }
+    .toc-link .num {
+      width: 20px;
+      height: 20px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.06);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: #cbd5e1;
+      flex-shrink: 0;
+    }
+    .action-card {
+      background: rgba(18, 13, 28, 0.85);
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .btn-legal-action {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: all 0.2s;
+      text-decoration: none;
+    }
+    .btn-legal-print {
+      background: rgba(255, 255, 255, 0.06);
+      color: #e2e8f0;
+      border-color: rgba(255, 255, 255, 0.1);
+    }
+    .btn-legal-print:hover { background: rgba(255, 255, 255, 0.12); color: #ffffff; }
+    .btn-legal-support {
+      background: #5865f2;
+      color: #ffffff;
+    }
+    .btn-legal-support:hover { background: #4752c4; }
+
+    /* Content Body */
+    .legal-body {
+      display: flex;
+      flex-direction: column;
+      gap: 32px;
+    }
+
+    /* Summary Card */
+    .summary-box {
+      background: linear-gradient(135deg, rgba(88, 101, 242, 0.15) 0%, rgba(30, 20, 50, 0.95) 100%);
+      border: 1px solid rgba(88, 101, 242, 0.3);
+      border-radius: 16px;
+      padding: 24px 28px;
+      contain: paint;
+    }
+    .summary-title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: #ffffff;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .summary-list {
+      margin: 0;
+      padding-left: 20px;
+      color: #cbd5e1;
+      font-size: 0.92rem;
+      line-height: 1.7;
+    }
+
+    /* Section Card */
+    .section-card {
+      background: rgba(18, 13, 28, 0.95);
+      border-radius: 16px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 32px;
+      contain: paint;
+      scroll-margin-top: 90px;
+      transition: border-color 0.2s ease;
+    }
+    .section-card:hover {
+      border-color: rgba(88, 101, 242, 0.3);
+    }
+    .section-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .section-num {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #5865f2, #7289da);
+      color: #ffffff;
+      font-size: 0.9rem;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 4px 12px rgba(88, 101, 242, 0.3);
+    }
+    .section-title {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: #ffffff;
+      margin: 0;
+    }
+    .section-p {
+      font-size: 0.95rem;
+      line-height: 1.8;
+      color: #cbd5e1;
+      margin-bottom: 14px;
+    }
+    .section-p:last-child { margin-bottom: 0; }
+    .section-ul {
+      margin: 12px 0 16px;
+      padding-left: 22px;
+      color: #cbd5e1;
+      font-size: 0.93rem;
+      line-height: 1.8;
+    }
+    .section-ul li { margin-bottom: 8px; }
+
+    /* Alert Boxes */
+    .callout-box {
+      border-radius: 12px;
+      padding: 16px 20px;
+      margin: 16px 0;
+      font-size: 0.9rem;
+      line-height: 1.6;
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+    }
+    .callout-box.warning {
+      background: rgba(237, 66, 69, 0.1);
+      border: 1px solid rgba(237, 66, 69, 0.3);
+      color: #f87171;
+    }
+    .callout-box.info {
+      background: rgba(88, 101, 242, 0.1);
+      border: 1px solid rgba(88, 101, 242, 0.3);
+      color: #93c5fd;
+    }
+
+    /* Print Styles */
+    @media print {
+      .topbar, .legal-sidebar, .btn-legal-action { display: none !important; }
+      .legal-container { grid-template-columns: 1fr; margin: 0; padding: 0; }
+      body { background: #ffffff !important; color: #000000 !important; }
+      .section-card, .summary-box { background: none !important; border: 1px solid #ccc !important; color: #000000 !important; }
+      .section-title, .legal-hero h1 { color: #000000 !important; }
+    }
+
+    /* Responsive */
+    @media (max-width: 900px) {
+      .legal-container { grid-template-columns: 1fr; }
+      .legal-sidebar { position: static; }
+      .legal-hero h1 { font-size: 1.8rem; }
+      .section-card { padding: 20px; }
+    }
+  </style>
+  <link rel="canonical" href="https://zerynbot.id.vn/tos">
+</head>
+<body>
+
+<!-- Top bar -->
+<header class="topbar">
+  <a href="/" class="topbar-brand" style="text-decoration: none; color: inherit;">
+    <img src="/static/img/logo_v3.png" alt="Zeryn Logo" style="width: 24px; height: 24px; border-radius: 50%;">
+    Zeryn
+  </a>
+  <div class="topbar-nav" style="margin-left: auto; margin-right: 24px; display: flex; gap: 24px; align-items: center;">
+    <a href="https://github.com/namokla2005/ZerynBot" target="_blank" rel="noopener noreferrer" style="color: var(--text-secondary); text-decoration: none; font-weight: 500; font-size: 0.9rem; display: inline-flex; align-items: center; gap: 6px;">
+      <i class="bi bi-github"></i> GitHub
+    </a>
+    <a href="/tos" style="color: var(--text-primary); text-decoration: none; font-weight: 600;">Điều khoản</a>
+    <a href="/privacy" style="color: var(--text-secondary); text-decoration: none; font-weight: 500;">Bảo mật</a>
+  </div>
+  <div class="topbar-right" style="display:flex; gap:16px; align-items:center;">
+    <!-- Language Switcher -->
+    <div class="lang-switcher">
+      <button class="lang-switcher-btn">
+        <span>🌐 🇻🇳 Tiếng Việt</span>
+        <i class="bi bi-chevron-down" style="font-size:.75rem;"></i>
+      </button>
+      <div class="lang-dropdown">
+        <div class="lang-header">Chọn ngôn ngữ</div>
+
+        <a href="/public-language/en?next=/tos"
+           class="lang-option ">
+          <span>🇬🇧 English</span>
+
+        </a>
+
+        <a href="/public-language/es?next=/tos"
+           class="lang-option ">
+          <span>🇪🇸 Español</span>
+
+        </a>
+
+        <a href="/public-language/fr?next=/tos"
+           class="lang-option ">
+          <span>🇧🇪 Français</span>
+
+        </a>
+
+        <a href="/public-language/pt?next=/tos"
+           class="lang-option ">
+          <span>🇧🇷 Português</span>
+
+        </a>
+
+        <a href="/public-language/vi?next=/tos"
+           class="lang-option active">
+          <span>🇻🇳 Tiếng Việt</span>
+          <i class="bi bi-check2" style="color:var(--accent);"></i>
+        </a>
+
+        <a href="/public-language/zh?next=/tos"
+           class="lang-option ">
+          <span>🇨🇳 中文</span>
+
+        </a>
+
+      </div>
+    </div>
+
+
+      <a href="/login" class="btn btn-primary btn-sm">Đăng nhập</a>
+
+  </div>
+</header>
+
+<!-- Hero Banner -->
+<section class="legal-hero">
+  <div class="legal-pill-badge">
+    <i class="bi bi-shield-check"></i> Điều Khoản Dịch Vụ
+  </div>
+  <h1>Điều Khoản Dịch Vụ</h1>
+  <p class="legal-hero-sub">Vui lòng đọc kỹ các điều khoản dịch vụ này trước khi mời hoặc sử dụng Zeryn Bot trên máy chủ Discord của bạn.</p>
+  <div class="legal-meta-row">
+    <div class="meta-badge"><i class="bi bi-calendar3"></i> Cập nhật lần cuối: 17/08/2026</div>
+    <div class="meta-badge"><i class="bi bi-tag-fill"></i> Phiên bản 2.0 (Chính thức)</div>
+    <div class="meta-badge" style="color:#57f287;"><i class="bi bi-patch-check-fill"></i> Có hiệu lực</div>
+  </div>
+</section>
+
+<!-- Main Container -->
+<div class="legal-container">
+
+  <!-- Sidebar TOC -->
+  <aside class="legal-sidebar">
+    <div class="toc-card">
+      <div class="toc-title"><i class="bi bi-list-nested"></i> 📌 Tóm Tắt Nhanh</div>
+      <nav class="toc-nav">
+        <a href="#s1" class="toc-link"><span class="num">1</span> 1. Chấp Thuận Điều Khoản &amp; Điều Kiện Tham Gia</a>
+        <a href="#s2" class="toc-link"><span class="num">2</span> 2. Cấp Phép Sử Dụng &amp; Chính Sách Sử Dụng Hợp Lệ</a>
+        <a href="#s3" class="toc-link"><span class="num">3</span> 3. Trách Nhiệm Của Quản Trị Viên Máy Chủ</a>
+        <a href="#s4" class="toc-link"><span class="num">4</span> 4. Tính Sẵn Sàng Của Dịch Vụ &amp; Bảo Trì System</a>
+        <a href="#s5" class="toc-link"><span class="num">5</span> 5. Quyền Tạm Ngưng &amp; Từ Chối Phục Vụ (Blacklist)</a>
+        <a href="#s6" class="toc-link"><span class="num">6</span> 6. Quyền Sở Hữu Trí Tuệ</a>
+        <a href="#s7" class="toc-link"><span class="num">7</span> 7. Giới Hạn Trách Nhiệm Pháp Lý</a>
+        <a href="#s8" class="toc-link"><span class="num">8</span> 8. Điều Khoản Thay Đổi &amp; Liên Hệ Hỗ Trợ</a>
+      </nav>
+    </div>
+
+    <div class="action-card">
+      <button class="btn-legal-action btn-legal-print" onclick="window.print()">
+        <i class="bi bi-printer"></i> In / Lưu PDF
+      </button>
+      <a href="https://discord.gg" target="_blank" class="btn-legal-action btn-legal-support">
+        <i class="bi bi-discord"></i> Discord Support
+      </a>
+    </div>
+  </aside>
+
+  <!-- Body Content -->
+  <main class="legal-body">
+
+    <!-- Summary Box -->
+    <div class="summary-box">
+      <div class="summary-title"><i class="bi bi-bookmark-star-fill" style="color:#fee75c;"></i> 📌 Tóm Tắt Nhanh</div>
+      <ul class="summary-list">
+        <li>Bằng việc sử dụng Zeryn Bot hoặc Web Dashboard, bạn đồng ý tuân thủ Điều Khoản này và Điều Khoản Dịch Vụ của Discord.</li>
+        <li>Nghiêm cấm lạm dụng bot, spam lệnh, khai thác lỗi hoặc phát tán nội dung vi phạm pháp luật.</li>
+        <li>Chúng tôi có quyền từ chối phục vụ hoặc đưa vào Blacklist đối với các máy chủ vi phạm quy định.</li>
+      </ul>
+    </div>
+
+    <!-- Section 1 -->
+    <div class="section-card" id="s1">
+      <div class="section-header">
+        <div class="section-num">1</div>
+        <h2 class="section-title">1. Chấp Thuận Điều Khoản &amp; Điều Kiện Tham Gia</h2>
+      </div>
+      <p class="section-p">Bằng việc mời Zeryn Bot vào máy chủ Discord của bạn, truy cập Web Dashboard, hoặc sử dụng bất kỳ tính năng nào của bot, bạn (và máy chủ do bạn quản lý) xác nhận đã đọc, hiểu và đồng ý bị ràng buộc bởi các Điều Khoản Dịch Vụ này. Nếu bạn không đồng ý với bất kỳ phần nào của điều khoản, bạn phải loại bỏ Zeryn Bot khỏi máy chủ của mình ngay lập tức. Việc sử dụng dịch vụ cũng đồng thời yêu cầu bạn tuân thủ Điều Khoản Dịch Vụ của Discord và Hướng Dẫn Cộng Đồng của Discord.</p>
+    </div>
+
+    <!-- Section 2 -->
+    <div class="section-card" id="s2">
+      <div class="section-header">
+        <div class="section-num">2</div>
+        <h2 class="section-title">2. Cấp Phép Sử Dụng &amp; Chính Sách Sử Dụng Hợp Lệ</h2>
+      </div>
+      <p class="section-p">Zeryn Bot cấp cho bạn quyền truy cập phi thương mại, không độc quyền và có thể thu hồi để sử dụng các tính năng quản trị, âm nhạc, tự động hóa và cấp độ. Bạn đồng ý KHÔNG thực hiện các hành vi sau:</p>
+      <ul class="section-ul">
+        <li>Sử dụng bot cho các hoạt động vi phạm pháp luật, phát tán phần mềm độc hại, lừa đảo hoặc gian lận.</li>
+        <li>Thử nghiệm khai thác lỗ hổng, spam lệnh (command spamming), hoặc tấn công từ chối dịch vụ (DoS/DDoS) vào hạ tầng bot.</li>
+        <li>Cố tình vượt qua hệ thống kiểm duyệt tự động (AutoMod) hoặc danh sách đen (Blacklist) của hệ thống.</li>
+        <li>Tự động hóa việc thu thập dữ liệu (scraping) hoặc bán lại quyền truy cập dịch vụ mà không có sự đồng ý bằng văn bản.</li>
+      </ul>
+      <div class="callout-box warning">
+        <i class="bi bi-exclamation-triangle-fill" style="font-size:1.2rem;flex-shrink:0;"></i>
+        <div>Việc cố tình lạm dụng lệnh hoặc tấn công hạ tầng Zeryn sẽ bị tự động đưa vào Blacklist toàn hệ thống ngay lập tức.</div>
+      </div>
+    </div>
+
+    <!-- Section 3 -->
+    <div class="section-card" id="s3">
+      <div class="section-header">
+        <div class="section-num">3</div>
+        <h2 class="section-title">3. Trách Nhiệm Của Quản Trị Viên Máy Chủ</h2>
+      </div>
+      <p class="section-p">Chủ sở hữu máy chủ (Server Owner) và Quản trị viên chịu trách nhiệm hoàn toàn đối với việc phân quyền cho Zeryn Bot trong máy chủ của mình. Bạn có trách nhiệm đảm bảo các thành viên trong máy chủ tuân thủ quy định chung. Chúng tôi không chịu trách nhiệm đối với các tổn thất hoặc xung đột nội bộ phát sinh do việc cấu hình sai quyền hạn của bot.</p>
+    </div>
+
+    <!-- Section 4 -->
+    <div class="section-card" id="s4">
+      <div class="section-header">
+        <div class="section-num">4</div>
+        <h2 class="section-title">4. Tính Sẵn Sàng Của Dịch Vụ &amp; Bảo Trì System</h2>
+      </div>
+      <p class="section-p">Mặc dù chúng tôi nỗ lực duy trì chỉ số thời gian hoạt động (Uptime) tối đa, Zeryn Bot được cung cấp trên cơ sở &#39;NGUYÊN TRẠNG&#39; (AS IS) và &#39;SẴN CÓ&#39; (AS AVAILABLE). Dịch vụ có thể bị gián đoạn tạm thời do sự cố hạ tầng, cập nhật hệ thống, hoặc sự cố phía Discord API mà không cần thông báo trước. Chúng tôi không chịu trách nhiệm cho bất kỳ gián đoạn nào.</p>
+      <div class="callout-box info">
+        <i class="bi bi-info-circle-fill" style="font-size:1.2rem;flex-shrink:0;"></i>
+        <div>Thời gian bảo trì định kỳ hoặc sự cố gián đoạn từ phía Discord Gateway API không thuộc trách nhiệm đền bù của Zeryn.</div>
+      </div>
+    </div>
+
+    <!-- Section 5 -->
+    <div class="section-card" id="s5">
+      <div class="section-header">
+        <div class="section-num">5</div>
+        <h2 class="section-title">5. Quyền Tạm Ngưng &amp; Từ Chối Phục Vụ (Blacklist)</h2>
+      </div>
+      <p class="section-p">Chúng tôi bảo lưu quyền đơn phương chấm dứt dịch vụ, tự động rời khỏi máy chủ, hoặc đưa máy chủ/người dùng vào Danh Sách Đen (Blacklist) mà không cần báo trước nếu phát hiện hành vi vi phạm Điều Khoản Dịch Vụ, lạm dụng tính năng, hoặc gây ảnh hưởng đến sự ổn định của hệ thống.</p>
+    </div>
+
+    <!-- Section 6 -->
+    <div class="section-card" id="s6">
+      <div class="section-header">
+        <div class="section-num">6</div>
+        <h2 class="section-title">6. Quyền Sở Hữu Trí Tuệ</h2>
+      </div>
+      <p class="section-p">Toàn bộ thương hiệu, logo, mã nguồn, đồ họa thẻ Rank Card, và tài nguyên của Zeryn Bot thuộc sở hữu trí tuệ độc quyền của đội ngũ phát triển Zeryn. Bạn không được sao chép, tái phân phối hoặc thương mại hóa mã nguồn và tài nguyên thiết kế khi chưa được cho phép.</p>
+    </div>
+
+    <!-- Section 7 -->
+    <div class="section-card" id="s7">
+      <div class="section-header">
+        <div class="section-num">7</div>
+        <h2 class="section-title">7. Giới Hạn Trách Nhiệm Pháp Lý</h2>
+      </div>
+      <p class="section-p">Trong mọi trường hợp, đội ngũ phát triển Zeryn Bot sẽ không chịu trách nhiệm cho bất kỳ thiệt hại trực tiếp, gián tiếp, ngẫu nhiên hoặc do hậu quả phát sinh từ việc sử dụng hoặc không thể sử dụng dịch vụ, bao gồm nhưng không giới hạn ở việc mất dữ liệu máy chủ, gián đoạn trò chuyện hoặc mất mát vai trò.</p>
+    </div>
+
+    <!-- Section 8 -->
+    <div class="section-card" id="s8">
+      <div class="section-header">
+        <div class="section-num">8</div>
+        <h2 class="section-title">8. Điều Khoản Thay Đổi &amp; Liên Hệ Hỗ Trợ</h2>
+      </div>
+      <p class="section-p">Chúng tôi có quyền sửa đổi các Điều khoản này bất kỳ lúc nào. Những thay đổi sẽ có hiệu lực ngay khi được đăng tải trên trang này.</p>
+    </div>
+
+  </main>
+</div>
+
+</body>
+</html>

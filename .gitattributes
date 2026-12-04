@@ -1,0 +1,2 @@
+# Public artifacts are reproducible exports; copied assets retain source whitespace.
+public_site/dist/** linguist-generated=true -whitespace

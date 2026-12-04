@@ -1,0 +1,2883 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tài Liệu Hướng Dẫn &amp; Danh Mục Lệnh — Zeryn</title>
+  <link rel="icon" type="image/png" href="/static/img/logo_v3.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <script>(function(){try{var m=localStorage.getItem('zeryn-theme');if(m!=='light'&&m!=='dark'){m=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}document.documentElement.setAttribute('data-theme',m);}catch(e){}})();</script>
+  <link rel="stylesheet" href="/static/css/style.css?v=20.2">
+  <style>
+    body {
+      background: var(--bg-body);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      margin: 0;
+      overflow-x: hidden;
+    }
+
+    /* ─── Topbar ─────────────────────────────────────────── */
+    .topbar {
+      height: 72px;
+      padding: 0 32px;
+      display: flex;
+      align-items: center;
+      background: var(--bg-sidebar);
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .topbar-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+      color: var(--text-primary);
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: 1.25rem;
+    }
+    .topbar-brand img {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+    }
+    .topbar-links {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      margin-left: 40px;
+    }
+    .topbar-link {
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.92rem;
+      transition: color 0.2s;
+    }
+    .topbar-link:hover, .topbar-link.active {
+      color: var(--text-primary);
+    }
+    .topbar-right {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .btn-pink-pill {
+      background: var(--grad-primary, linear-gradient(100deg, var(--accent), var(--accent-purple)));
+      color: #fff;
+      border-radius: var(--radius-pill, 9999px);
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: none;
+      cursor: pointer;
+      text-decoration: none;
+      box-shadow: 0 8px 22px -8px var(--accent-glow);
+      transition: var(--transition);
+    }
+    .btn-pink-pill:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 12px 26px -8px var(--accent-glow);
+      color: #fff;
+    }
+
+    /* Language Switcher */
+    .lang-dropdown { position: relative; }
+    .lang-btn {
+      background: var(--glass);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text-primary);
+      padding: 7px 14px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .lang-btn:hover { background: var(--bg-hover); border-color: var(--border-hover); }
+    .lang-menu {
+      position: absolute;
+      right: 0;
+      top: calc(100% + 8px);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 6px;
+      min-width: 150px;
+      display: none;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      z-index: 200;
+    }
+    .lang-menu.show { display: block; }
+    .lang-opt {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 0.85rem;
+      border-radius: 8px;
+      transition: all 0.15s;
+    }
+    .lang-opt:hover { background: var(--accent-light); color: var(--text-primary); }
+
+    /* ─── Hero Header ────────────────────────────────────── */
+    .docs-hero {
+      padding: 64px 24px 40px;
+      text-align: center;
+      background: radial-gradient(ellipse at 50% 0%, var(--accent-light) 0%, transparent 70%);
+      border-bottom: 1px solid var(--border);
+    }
+    .docs-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 16px;
+      border-radius: 999px;
+      background: var(--accent-light);
+      border: 1px solid var(--border-hover);
+      color: var(--accent);
+      font-size: 0.85rem;
+      font-weight: 700;
+      margin-bottom: 20px;
+    }
+    .docs-title {
+      font-family: var(--font-display);
+      font-size: 2.75rem;
+      font-weight: 800;
+      color: var(--text-primary);
+      margin: 0 0 16px;
+      letter-spacing: -0.02em;
+    }
+    .docs-subtitle {
+      max-width: 720px;
+      margin: 0 auto 32px;
+      color: var(--text-secondary);
+      font-size: 1.05rem;
+      line-height: 1.6;
+    }
+
+    /* Search Bar */
+    .search-wrap {
+      max-width: 580px;
+      margin: 0 auto;
+      position: relative;
+    }
+    .search-input {
+      width: 100%;
+      background: var(--glass);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 20px 14px 48px;
+      color: var(--text-primary);
+      font-size: 1rem;
+      font-family: inherit;
+      outline: none;
+      transition: all 0.2s ease;
+      box-shadow: var(--shadow-sm);
+      box-sizing: border-box;
+    }
+    .search-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 4px var(--accent-light);
+    }
+    .search-input::placeholder { color: var(--text-muted); }
+    .search-icon {
+      position: absolute;
+      left: 18px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      font-size: 1.15rem;
+    }
+
+    /* ─── Main Container & Category Tabs ─────────────────── */
+    .docs-container {
+      max-width: 1300px;
+      margin: 36px auto 80px;
+      padding: 0 24px;
+      width: 100%;
+      box-sizing: border-box;
+    }
+    .cat-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 32px;
+      justify-content: center;
+    }
+    .cat-tab-btn {
+      background: var(--glass-2);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      padding: 8px 16px;
+      border-radius: 12px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.2s ease;
+    }
+    .cat-tab-btn:hover {
+      background: var(--bg-hover);
+      border-color: var(--border-hover);
+      color: var(--text-primary);
+    }
+    .cat-tab-btn.active {
+      background: var(--grad-primary, linear-gradient(100deg, var(--accent), var(--accent-purple)));
+      border-color: transparent;
+      color: #fff;
+      box-shadow: 0 6px 18px -6px var(--accent-glow);
+    }
+    .cat-count {
+      background: var(--bg-hover);
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 0.75rem;
+    }
+    .cat-tab-btn.active .cat-count {
+      background: rgba(255, 255, 255, 0.22);
+      color: #fff;
+    }
+
+    /* ─── Commands Grid ──────────────────────────────────── */
+    .commands-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+      gap: 20px;
+    }
+    .cmd-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      cursor: pointer;
+      transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+      position: relative;
+      overflow: hidden;
+      contain: paint;
+      box-shadow: var(--shadow-sm);
+    }
+    .cmd-card:hover {
+      border-color: var(--border-hover);
+      transform: translateY(-4px);
+      box-shadow: var(--shadow);
+    }
+    .cmd-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .cmd-name-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .cmd-emoji {
+      font-size: 1.4rem;
+      line-height: 1;
+    }
+    .cmd-name {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .cmd-badge {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: rgba(88, 101, 242, 0.14);
+      border: 1px solid rgba(88, 101, 242, 0.30);
+      color: var(--accent-blue, #5865f2);
+    }
+    .cmd-desc {
+      color: var(--text-secondary);
+      font-size: 0.9rem;
+      line-height: 1.5;
+      margin-bottom: 16px;
+      flex-grow: 1;
+    }
+    .cmd-card-bottom {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-top: 1px solid var(--border-subtle);
+      padding-top: 12px;
+      margin-top: auto;
+    }
+    .cmd-usage-pill {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      color: var(--text-primary);
+      background: var(--glass-2);
+      padding: 5px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      max-width: 240px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .cmd-view-btn {
+      color: var(--accent);
+      font-size: 0.82rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    /* ─── Interactive Modal / Preview ────────────────────── */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(13, 11, 22, 0.65);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 1000;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+    .modal-overlay.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .modal-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      width: 100%;
+      max-width: 660px;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 28px;
+      color: var(--text-primary);
+      box-shadow: var(--shadow);
+      transform: scale(0.95);
+      transition: transform 0.25s ease;
+      box-sizing: border-box;
+    }
+    .modal-overlay.active .modal-card {
+      transform: scale(1);
+    }
+    .modal-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 16px;
+    }
+    .modal-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .modal-close-btn {
+      background: var(--bg-hover);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      cursor: pointer;
+      font-size: 1.1rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s;
+    }
+    .modal-close-btn:hover { background: var(--bg-active); color: var(--text-primary); }
+
+    .modal-section-title {
+      font-size: 0.85rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      margin: 18px 0 8px;
+    }
+
+    /* Discord Simulation Box (intentional dark Discord surface) */
+    .discord-chat-bar {
+      background: #383a40;
+      border-radius: 8px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+      color: #dbdee1;
+      margin-bottom: 18px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .discord-chat-prefix { color: #5865f2; font-weight: 700; }
+    .discord-arg-tag {
+      background: rgba(88, 101, 242, 0.25);
+      color: #85b0f2;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 0.75rem;
+    }
+
+    .discord-embed-wrap {
+      background: #313338;
+      border-radius: 12px;
+      padding: 18px;
+      display: flex;
+      gap: 14px;
+      align-items: flex-start;
+    }
+    .discord-avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: var(--grad-primary, linear-gradient(135deg, #7c6cf0, #ff8a9b));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.2rem;
+      color: #fff;
+      flex-shrink: 0;
+    }
+    .discord-body { flex: 1; min-width: 0; }
+    .discord-author-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+    .discord-author-name {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: #00b0f4;
+    }
+    .discord-bot-tag {
+      font-size: 0.6rem;
+      font-weight: 700;
+      background: #5865f2;
+      color: #fff;
+      padding: 1px 5px;
+      border-radius: 3px;
+    }
+    .discord-embed-card {
+      background: #2b2d31;
+      border-left: 4px solid var(--accent-purple);
+      border-radius: 6px;
+      padding: 14px 16px;
+      margin-top: 6px;
+    }
+    .discord-embed-title {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: #fff;
+      margin-bottom: 6px;
+    }
+    .discord-embed-desc {
+      font-size: 0.85rem;
+      color: #dbdee1;
+      line-height: 1.5;
+    }
+    .discord-fields-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .discord-field-name {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #fff;
+    }
+    .discord-field-val {
+      font-size: 0.8rem;
+      color: #dbdee1;
+    }
+
+    /* Args list */
+    .args-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .arg-item {
+      background: var(--glass-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .arg-name {
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--accent);
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+    .arg-desc {
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+      margin-left: 12px;
+    }
+
+    @media (max-width: 768px) {
+      .topbar { padding: 0 16px; }
+      .topbar-links { display: none; }
+      .docs-title { font-size: 2rem; }
+      .commands-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+  <link rel="canonical" href="https://zerynbot.id.vn/docs">
+</head>
+<body>
+  <div class="iridescent-blob" aria-hidden="true"></div>
+
+  <!-- Topbar -->
+  <header class="topbar">
+    <a href="/" class="topbar-brand">
+      <img src="/static/img/logo_v3.png" alt="Zeryn Logo">
+      <span>Zeryn</span>
+    </a>
+
+    <div class="topbar-links">
+      <a href="/" class="topbar-link">Trang chủ</a>
+      <a href="/docs" class="topbar-link active">Tài Liệu</a>
+      <a href="/dashboard" class="topbar-link">Dashboard</a>
+      <a href="/support" class="topbar-link">Hỗ Trợ 24/7</a>
+    </div>
+
+    <div class="topbar-right">
+      <button type="button" class="theme-toggle-btn" data-theme-toggle aria-label="Đổi giao diện (Sáng / Tối / Tự động)" title="Đổi giao diện (Sáng / Tối / Tự động)"><span class="theme-toggle-icon" aria-hidden="true">☾</span><span class="theme-toggle-text"></span></button>
+      <!-- Language Dropdown -->
+      <div class="lang-dropdown">
+        <button class="lang-btn" onclick="toggleLangMenu()">
+          <i class="bi bi-translate"></i>
+          <span>VI</span>
+          <i class="bi bi-chevron-down" style="font-size: 0.75rem;"></i>
+        </button>
+        <div class="lang-menu" id="lang-menu">
+          <a href="/public-language/vi?next=/docs" class="lang-opt">🇻🇳 Tiếng Việt</a>
+          <a href="/public-language/en?next=/docs" class="lang-opt">🇺🇸 English</a>
+          <a href="/public-language/zh?next=/docs" class="lang-opt">🇨🇳 中文</a>
+          <a href="/public-language/es?next=/docs" class="lang-opt">🇪🇸 Español</a>
+          <a href="/public-language/pt?next=/docs" class="lang-opt">🇧🇷 Português</a>
+          <a href="/public-language/fr?next=/docs" class="lang-opt">🇫🇷 Français</a>
+        </div>
+      </div>
+
+
+        <a href="/login" class="btn-pink-pill" style="padding: 8px 18px; font-size: 0.88rem;">
+          <i class="bi bi-discord" style="margin-right: 6px;"></i> Đăng nhập
+        </a>
+
+    </div>
+  </header>
+
+  <!-- Hero Section -->
+  <section class="docs-hero">
+    <div class="docs-badge">
+      <i class="bi bi-book-half"></i> Tài Liệu Hướng Dẫn &amp; Danh Mục Lệnh
+    </div>
+    <h1 class="docs-title">Khám Phá Toàn Bộ Sức Mạnh Của ZerynBot</h1>
+    <p class="docs-subtitle">
+      Tra cứu 110 lệnh thuộc 17 danh mục với bộ mô phỏng cú pháp nhập liệu và phản hồi Discord Embed trực quan.
+    </p>
+
+    <!-- Search Input -->
+    <div class="search-wrap">
+      <i class="bi bi-search search-icon"></i>
+      <input type="text" id="cmd-search" class="search-input" placeholder="Tìm kiếm theo tên lệnh hoặc mô tả... (ví dụ: /play, /ban, /rank)" oninput="filterCommands()">
+    </div>
+  </section>
+
+  <!-- Main Content -->
+  <main class="docs-container">
+    <!-- Category Filter Tabs -->
+    <div class="cat-tabs" id="cat-tabs">
+      <button class="cat-tab-btn active" onclick="selectCategory('all', this)">
+        <span>✨ Tất Cả</span>
+        <span class="cat-count">128</span>
+      </button>
+
+      <button class="cat-tab-btn" onclick="selectCategory('0', this)">
+        <span>⚙️ Tổng quát</span>
+        <span class="cat-count">14</span>
+      </button>
+
+      <button class="cat-tab-btn" onclick="selectCategory('1', this)">
+        <span>✨ Reaction Roles</span>
+        <span class="cat-count">1</span>
+      </button>
+
+      <button class="cat-tab-btn" onclick="selectCategory('2', this)">
+        <span>🪪 Tự động cấp Role</span>
+        <span class="cat-count">1</span>
+      </button>
+
+      <button class="cat-tab-btn" onclick="selectCategory('3', this)">
+        <span>🛡️ Kiểm duyệt tự động</span>
+        <span class="cat-count">3</span>
+      </button>
+
+      <button class="cat-tab-btn" onclick="selectCategory('4', this)">
+        <span>🔐 Xác thực thành viên</span>
+        <span class="cat-count">10</span>
+      </button>
+
+      <button class="cat-tab-btn" onclick="selectCategory('5', this)">
+        <span>🌟 Cấp bậc &amp; XP</span>
+        <span class="cat-count">5</span>
+      </button>
+
+      <button class="cat-tab-btn" onclick="selectCategory('6', this)">
+        <span>🎁 Phát quà Giveaway</span>
+        <span class="cat-count">3</span>
+      </button>
+
+      <button class="cat-tab-btn" onclick="selectCategory('7', this)">
+        <span>🎫 Hỗ trợ Tickets</span>
+        <span class="cat-count">1</span>
+      </button>
+
+      <button class="cat-tab-btn" onclick="selectCategory('8', this)">
+        <span>ℹ️ Thông tin</span>
+        <span class="cat-count">6</span>
+      </button>
+
+      <button class="cat-tab-btn" onclick="selectCategory('9', this)">
+        <span>🎵 Âm nhạc 🎵</span>
+        <span class="cat-count">29</span>
+      </button>
+
+      <button class="cat-tab-btn" onclick="selectCategory('10', this)">
+        <span>🪙 Kinh tế &amp; Shop</span>
+        <span class="cat-count">16</span>
+      </button>
+
+      <button class="cat-tab-btn" onclick="selectCategory('11', this)">
+        <span>🎙️ Voice Tạm thời</span>
+        <span class="cat-count">4</span>
+      </button>
+
+      <button class="cat-tab-btn" onclick="selectCategory('12', this)">
+        <span>⚡ Lệnh Tùy biến</span>
+        <span class="cat-count">3</span>
+      </button>
+
+      <button class="cat-tab-btn" onclick="selectCategory('13', this)">
+        <span>🤖 Trợ lý AI</span>
+        <span class="cat-count">2</span>
+      </button>
+
+      <button class="cat-tab-btn" onclick="selectCategory('14', this)">
+        <span>🛡️ Điều hành</span>
+        <span class="cat-count">12</span>
+      </button>
+
+      <button class="cat-tab-btn" onclick="selectCategory('15', this)">
+        <span>🎭 Vui vẻ &amp; Tình cảm</span>
+        <span class="cat-count">14</span>
+      </button>
+
+      <button class="cat-tab-btn" onclick="selectCategory('16', this)">
+        <span>🎂 Sinh nhật</span>
+        <span class="cat-count">4</span>
+      </button>
+
+    </div>
+
+    <!-- Commands List Grid -->
+    <div class="commands-grid" id="commands-grid">
+
+
+
+        <div class="cmd-card" data-cat="0" data-name="help" data-desc="xem danh sách tất cả lệnh của bot" onclick='openModal({"args": [], "desc": "Xem danh s\u00e1ch t\u1ea5t c\u1ea3 l\u1ec7nh c\u1ee7a bot", "emoji": "\ud83d\udcd6", "example": "/help", "name": "help", "preview": {"color": "#5865f2", "desc": "**T\u1ed5ng qu\u00e1t:** /help, /ping, /membercount\u003cbr\u003e**Info:** /serverinfo, /userinfo, /avatar\u003cbr\u003e**Music:** /play, /search, /stop, /loop...", "title": "\ud83d\udcd6 Danh s\u00e1ch l\u1ec7nh", "type": "embed"}, "usage": "/help"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">📖</span>
+              <span class="cmd-name">/help</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Xem danh sách tất cả lệnh của bot</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/help</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="0" data-name="ping" data-desc="kiểm tra độ trễ (latency) của bot" onclick='openModal({"args": [], "desc": "Ki\u1ec3m tra \u0111\u1ed9 tr\u1ec5 (latency) c\u1ee7a bot", "emoji": "\ud83c\udfd3", "example": "/ping", "name": "ping", "preview": {"color": "#57F287", "desc": "**\u0110\u1ed9 tr\u1ec5:** `42ms`\u003cbr\u003e**API Discord:** `38ms`", "title": "\ud83c\udfd3 Pong!", "type": "embed"}, "usage": "/ping"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🏓</span>
+              <span class="cmd-name">/ping</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Kiểm tra độ trễ (latency) của bot</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/ping</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="0" data-name="membercount" data-desc="xem tổng số thành viên trong server" onclick='openModal({"args": [], "desc": "Xem t\u1ed5ng s\u1ed1 th\u00e0nh vi\u00ean trong server", "emoji": "\ud83d\udc65", "example": "/membercount", "name": "membercount", "preview": {"color": "#5865f2", "desc": "**T\u1ed5ng c\u1ed9ng:** `142`\u003cbr\u003e**\u0110ang online:** `38`\u003cbr\u003e**Bot:** `4`", "title": "\ud83d\udc65 Th\u00e0nh vi\u00ean server", "type": "embed"}, "usage": "/membercount"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">👥</span>
+              <span class="cmd-name">/membercount</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Xem tổng số thành viên trong server</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/membercount</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="0" data-name="poll" data-desc="tạo một cuộc bình chọn nhanh" onclick='openModal({"args": [{"desc": "C\u00e2u h\u1ecfi b\u00ecnh ch\u1ecdn", "name": "question", "required": true, "type": "Text"}], "desc": "T\u1ea1o m\u1ed9t cu\u1ed9c b\u00ecnh ch\u1ecdn nhanh", "emoji": "\ud83d\udcca", "example": "/poll T\u1ed1i nay \u0103n g\u00ec?", "name": "poll", "preview": {"color": "#5865f2", "desc": "**T\u1ed1i nay \u0103n g\u00ec?**\u003cbr\u003e\u003cbr\u003eTh\u1ea3 c\u1ea3m x\u00fac b\u00ean d\u01b0\u1edbi \u0111\u1ec3 b\u00ecnh ch\u1ecdn!", "title": "\ud83d\udcca B\u00ecnh ch\u1ecdn", "type": "embed"}, "usage": "/poll [c\u00e2u h\u1ecfi]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">📊</span>
+              <span class="cmd-name">/poll</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Tạo một cuộc bình chọn nhanh</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/poll [câu hỏi]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="0" data-name="roll" data-desc="tung xúc xắc (ngẫu nhiên từ 1 đến số chỉ định)" onclick='openModal({"args": [{"desc": "S\u1ed1 l\u1edbn nh\u1ea5t (m\u1eb7c \u0111\u1ecbnh: 100)", "name": "max_number", "required": false, "type": "Number"}], "desc": "Tung x\u00fac x\u1eafc (ng\u1eabu nhi\u00ean t\u1eeb 1 \u0111\u1ebfn s\u1ed1 ch\u1ec9 \u0111\u1ecbnh)", "emoji": "\ud83c\udfb2", "example": "/roll 100", "name": "roll", "preview": {"color": "#FEE75C", "desc": "B\u1ea1n \u0111\u00e3 tung ra s\u1ed1: **42** (1 - 100)", "title": "\ud83c\udfb2 Tung x\u00fac x\u1eafc", "type": "embed"}, "usage": "/roll [s\u1ed1]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🎲</span>
+              <span class="cmd-name">/roll</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Tung xúc xắc (ngẫu nhiên từ 1 đến số chỉ định)</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/roll [số]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="0" data-name="choose" data-desc="bot sẽ chọn ngẫu nhiên giúp bạn một phương án" onclick='openModal({"args": [{"desc": "C\u00e1c ph\u01b0\u01a1ng \u00e1n (c\u00e1ch nhau b\u1edfi d\u1ea5u ph\u1ea9y)", "name": "options", "required": true, "type": "Text"}], "desc": "Bot s\u1ebd ch\u1ecdn ng\u1eabu nhi\u00ean gi\u00fap b\u1ea1n m\u1ed9t ph\u01b0\u01a1ng \u00e1n", "emoji": "\ud83e\udd14", "example": "/choose \u0102n c\u01a1m, \u0102n ph\u1edf", "name": "choose", "preview": {"color": "#5865f2", "desc": "Gi\u1eefa c\u00e1c ph\u01b0\u01a1ng \u00e1n: `\u0102n c\u01a1m, \u0102n ph\u1edf`\u003cbr\u003e\u003cbr\u003e\ud83c\udfaf M\u00ecnh ch\u1ecdn: **\u0102n ph\u1edf**", "title": "\ud83e\udd14 L\u1ef1a ch\u1ecdn ng\u1eabu nhi\u00ean", "type": "embed"}, "usage": "/choose [c\u00e1c l\u1ef1a ch\u1ecdn]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🤔</span>
+              <span class="cmd-name">/choose</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Bot sẽ chọn ngẫu nhiên giúp bạn một phương án</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/choose [các lựa chọn]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="0" data-name="embed" data-desc="gửi embed đã lưu từ web dashboard vào kênh hiện tại" onclick='openModal({"args": [{"desc": "T\u00ean embed \u0111\u00e3 l\u01b0u tr\u00ean Web Dashboard", "name": "name", "required": true, "type": "Text"}], "desc": "G\u1eedi embed \u0111\u00e3 l\u01b0u t\u1eeb Web Dashboard v\u00e0o k\u00eanh hi\u1ec7n t\u1ea1i", "emoji": "\ud83d\udcac", "example": "/embed thong_bao", "name": "embed", "preview": {"color": "#5865f2", "desc": "N\u1ed9i dung th\u00f4ng b\u00e1o embed \u0111\u01b0\u1ee3c g\u1eedi tr\u1ef1c ti\u1ebfp t\u1eeb Web Dashboard Studio!", "title": "\ud83d\udcac Embed Th\u00f4ng B\u00e1o", "type": "embed"}, "usage": "/embed [t\u00ean]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">💬</span>
+              <span class="cmd-name">/embed</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Gửi embed đã lưu từ Web Dashboard vào kênh hiện tại</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/embed [tên]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="0" data-name="remindme" data-desc="đặt lịch nhắc nhở bạn sau một khoảng thời gian hoặc mốc giờ" onclick='openModal({"args": [{"desc": "Th\u1eddi gian nh\u1eafc (VD: 10m, 1h, 20:30)", "name": "time", "required": true, "type": "Text"}, {"desc": "N\u1ed9i dung c\u1ea7n nh\u1eafc", "name": "reason", "required": true, "type": "Text"}, {"desc": "G\u1eedi tin nh\u1eafn ri\u00eang qua DM", "name": "dm", "required": false, "type": "Boolean"}], "desc": "\u0110\u1eb7t l\u1ecbch nh\u1eafc nh\u1edf b\u1ea1n sau m\u1ed9t kho\u1ea3ng th\u1eddi gian ho\u1eb7c m\u1ed1c gi\u1edd", "emoji": "\u23f0", "example": "/remindme time:10m reason:U\u1ed1ng n\u01b0\u1edbc", "name": "remindme", "preview": {"color": "#57F287", "desc": "\ud83d\udcdd **N\u1ed9i dung:** U\u1ed1ng n\u01b0\u1edbc\u003cbr\u003e\u23f3 **Th\u1eddi gian:** 10 ph\u00fat n\u1eefa\u003cbr\u003e\ud83d\udccd **N\u01a1i nh\u1eadn:** \ud83d\udcac #general", "title": "\u23f0 \u0110\u00e3 \u0110\u1eb7t L\u1ecbch Nh\u1eafc Nh\u1edf Th\u00e0nh C\u00f4ng!", "type": "embed"}, "usage": "/remindme [th\u1eddi gian] [n\u1ed9i dung]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">⏰</span>
+              <span class="cmd-name">/remindme</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Đặt lịch nhắc nhở bạn sau một khoảng thời gian hoặc mốc giờ</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/remindme [thời gian] [nội dung]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="0" data-name="reminders" data-desc="xem danh sách các lời nhắc hẹn giờ đang chờ của bạn" onclick='openModal({"args": [], "desc": "Xem danh s\u00e1ch c\u00e1c l\u1eddi nh\u1eafc h\u1eb9n gi\u1edd \u0111ang ch\u1edd c\u1ee7a b\u1ea1n", "emoji": "\ud83d\udccb", "example": "/reminders", "name": "reminders", "preview": {"color": "#5865F2", "desc": "**`#1`** \u2022 trong 10 ph\u00fat n\u1eefa\u003cbr\u003e\u2514 \ud83d\udcdd *U\u1ed1ng n\u01b0\u1edbc*", "title": "\ud83d\udccb Danh S\u00e1ch Nh\u1eafc Nh\u1edf", "type": "embed"}, "usage": "/reminders"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">📋</span>
+              <span class="cmd-name">/reminders</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Xem danh sách các lời nhắc hẹn giờ đang chờ của bạn</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/reminders</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="0" data-name="delreminder" data-desc="hủy một lời nhắc hẹn giờ theo id" onclick='openModal({"args": [{"desc": "ID c\u1ee7a l\u1eddi nh\u1eafc (xem qua /reminders)", "name": "reminder_id", "required": true, "type": "Number"}], "desc": "H\u1ee7y m\u1ed9t l\u1eddi nh\u1eafc h\u1eb9n gi\u1edd theo ID", "emoji": "\ud83d\uddd1\ufe0f", "example": "/delreminder reminder_id:1", "name": "delreminder", "preview": {"desc": "\u2705 \u0110\u00e3 h\u1ee7y l\u1eddi nh\u1eafc `#1` th\u00e0nh c\u00f4ng!", "text": "", "type": "text"}, "usage": "/delreminder [id]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🗑️</span>
+              <span class="cmd-name">/delreminder</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Hủy một lời nhắc hẹn giờ theo ID</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/delreminder [id]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="0" data-name="lang" data-desc="thay đổi ngôn ngữ trả lời của bot trong server (vi, en, zh, es, pt, fr)" onclick='openModal({"args": [{"desc": "Ng\u00f4n ng\u1eef (vi, en, zh, es, pt, fr)", "name": "language", "required": true, "type": "String"}], "desc": "Thay \u0111\u1ed5i ng\u00f4n ng\u1eef tr\u1ea3 l\u1eddi c\u1ee7a bot trong server (vi, en, zh, es, pt, fr)", "emoji": "\ud83c\udf10", "example": "/lang language:en", "name": "lang", "preview": {"desc": "\ud83c\uddec\ud83c\udde7 Server language has been changed to **English**!", "text": "", "type": "text"}, "usage": "/lang [ngon_ngu]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🌐</span>
+              <span class="cmd-name">/lang</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Thay đổi ngôn ngữ trả lời của bot trong server (vi, en, zh, es, pt, fr)</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/lang [ngon_ngu]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="0" data-name="config" data-desc="xem cài đặt hiện tại của server kèm link truy cập web dashboard" onclick='openModal({"args": [], "desc": "Xem c\u00e0i \u0111\u1eb7t hi\u1ec7n t\u1ea1i c\u1ee7a server k\u00e8m link truy c\u1eadp Web Dashboard", "emoji": "\ud83d\udee0\ufe0f", "example": "/config", "name": "config", "preview": {"color": "#5865f2", "desc": "**Ng\u00f4n ng\u1eef:** vi \u2022 **Prefix:** @Bot\u003cbr\u003e\ud83d\udd17 Dashboard: `https://zerynbot.id.vn/dashboard/\u003cserver_id\u003e`", "title": "\ud83d\udee0\ufe0f C\u1ea5u h\u00ecnh server", "type": "embed"}, "usage": "/config"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🛠️</span>
+              <span class="cmd-name">/config</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Xem cài đặt hiện tại của server kèm link truy cập Web Dashboard</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/config</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="0" data-name="sync" data-desc="đồng bộ lại danh sách slash command lên discord ngay lập tức" onclick='openModal({"args": [], "desc": "\u0110\u1ed3ng b\u1ed9 l\u1ea1i danh s\u00e1ch slash command l\u00ean Discord ngay l\u1eadp t\u1ee9c", "emoji": "\ud83d\udd04", "example": "/sync", "name": "sync", "preview": {"desc": "\u2705 \u0110\u00e3 \u0111\u1ed3ng b\u1ed9 **116** slash command l\u00ean Discord.", "text": "", "type": "text"}, "usage": "/sync"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔄</span>
+              <span class="cmd-name">/sync</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Đồng bộ lại danh sách slash command lên Discord ngay lập tức</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/sync</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="0" data-name="backup" data-desc="[chủ bot] sao lưu cơ sở dữ liệu bot.db và gửi về webhook backup_db riêng tư" onclick='openModal({"args": [], "desc": "[Ch\u1ee7 Bot] Sao l\u01b0u c\u01a1 s\u1edf d\u1eef li\u1ec7u bot.db v\u00e0 g\u1eedi v\u1ec1 webhook BACKUP_DB ri\u00eang t\u01b0", "emoji": "\ud83d\udcbe", "example": "/backup", "name": "backup", "preview": {"color": "#57F287", "desc": "\ud83d\udcc1 **File:** `ZerynBot_backup_2026-10-10_030000.zip`\u003cbr\u003e\ud83d\udcca **Dung l\u01b0\u1ee3ng:** `98.4 KB`", "title": "\ud83d\udce6 Sao L\u01b0u C\u01a1 S\u1edf D\u1eef Li\u1ec7u Th\u00e0nh C\u00f4ng", "type": "embed"}, "usage": "/backup"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">💾</span>
+              <span class="cmd-name">/backup</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">[Chủ Bot] Sao lưu cơ sở dữ liệu bot.db và gửi về webhook BACKUP_DB riêng tư</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/backup</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+
+
+
+        <div class="cmd-card" data-cat="1" data-name="reactionroles" data-desc="quản lý reaction roles panel qua web dashboard" onclick='openModal({"args": [], "desc": "Qu\u1ea3n l\u00fd Reaction Roles Panel qua Web Dashboard", "emoji": "\u2728", "example": "Dashboard", "name": "reactionroles", "preview": {"color": "#5865f2", "desc": "T\u00ednh n\u0103ng Reaction Roles ho\u00e0n to\u00e0n \u0111\u01b0\u1ee3c qu\u1ea3n l\u00fd t\u1ef1 \u0111\u1ed9ng th\u00f4ng qua Dashboard c\u1ee7a bot.", "title": "\u2728 Reaction Roles", "type": "embed"}, "usage": "(Dashboard)"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">✨</span>
+              <span class="cmd-name">/reactionroles</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Quản lý Reaction Roles Panel qua Web Dashboard</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">(Dashboard)</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+
+
+
+        <div class="cmd-card" data-cat="2" data-name="autorole show" data-desc="xem cấu hình auto roles hiện tại" onclick='openModal({"args": [], "desc": "Xem c\u1ea5u h\u00ecnh Auto Roles hi\u1ec7n t\u1ea1i", "emoji": "\ud83e\udeaa", "example": "/autorole show", "name": "autorole show", "preview": {"color": "#5865f2", "desc": "**Tr\u1ea1ng th\u00e1i:** \u2705 \u0110\u00e3 b\u1eadt\u003cbr\u003e**Roles cho Th\u00e0nh vi\u00ean:** @Member\u003cbr\u003e**Roles cho Bot:** @Bot", "title": "\u2699\ufe0f C\u1ea5u h\u00ecnh Auto Roles", "type": "embed"}, "usage": "/autorole show"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🪪</span>
+              <span class="cmd-name">/autorole show</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Xem cấu hình Auto Roles hiện tại</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/autorole show</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+
+
+
+        <div class="cmd-card" data-cat="3" data-name="automods show" data-desc="xem cấu hình automods hiện tại" onclick='openModal({"args": [], "desc": "Xem c\u1ea5u h\u00ecnh Automods hi\u1ec7n t\u1ea1i", "emoji": "\ud83d\udee1\ufe0f", "example": "/automods show", "name": "automods show", "preview": {"color": "#5865f2", "desc": "**Tr\u1ea1ng th\u00e1i:** \ud83d\udfe2 \u0110ang Ho\u1ea1t \u0110\u1ed9ng\u003cbr\u003e*(\u0110\u1ec3 tu\u1ef3 ch\u1ec9nh chi ti\u1ebft, vui l\u00f2ng d\u00f9ng Dashboard)*", "title": "\ud83d\udee1\ufe0f Automods \u2014 My Server", "type": "embed"}, "usage": "/automods show"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🛡️</span>
+              <span class="cmd-name">/automods show</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Xem cấu hình Automods hiện tại</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/automods show</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="3" data-name="automods raidlock" data-desc="khoá server (lockdown) khi có raid/nuke" onclick='openModal({"args": [], "desc": "Kho\u00e1 server (lockdown) khi c\u00f3 raid/nuke", "emoji": "\ud83d\udd12", "example": "/automods raidlock", "name": "automods raidlock", "preview": {"color": "#ED4245", "desc": "\u0110\u00e3 ch\u1eb7n @everyone g\u1eedi tin tr\u00ean to\u00e0n server.\u003cbr\u003eD\u00f9ng `/automods raidunlock` \u0111\u1ec3 m\u1edf l\u1ea1i.", "title": "\ud83d\udd12 Server Lockdown", "type": "embed"}, "usage": "/automods raidlock"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔒</span>
+              <span class="cmd-name">/automods raidlock</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Khoá server (lockdown) khi có raid/nuke</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/automods raidlock</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="3" data-name="automods raidunlock" data-desc="mở khoá server sau lockdown, khôi phục overwrites" onclick='openModal({"args": [], "desc": "M\u1edf kho\u00e1 server sau lockdown, kh\u00f4i ph\u1ee5c overwrites", "emoji": "\ud83d\udd13", "example": "/automods raidunlock", "name": "automods raidunlock", "preview": {"color": "#57F287", "desc": "\u0110\u00e3 kh\u00f4i ph\u1ee5c quy\u1ec1n g\u1eedi tin cho @everyone.", "title": "\ud83d\udd13 Server M\u1edf L\u1ea1i", "type": "embed"}, "usage": "/automods raidunlock"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔓</span>
+              <span class="cmd-name">/automods raidunlock</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Mở khoá server sau lockdown, khôi phục overwrites</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/automods raidunlock</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+
+
+
+        <div class="cmd-card" data-cat="4" data-name="verify status" data-desc="xem trạng thái verify gate" onclick='openModal({"args": [], "desc": "Xem tr\u1ea1ng th\u00e1i Verify Gate", "emoji": "\ud83d\udd10", "example": "/verify status", "name": "verify status", "preview": {"color": "#5865f2", "desc": "**Tr\u1ea1ng th\u00e1i:** \ud83d\udfe2 B\u1eacT (hard gate)\u003cbr\u003e**K\u00eanh x\u00e1c th\u1ef1c:** #xac-thuc\u003cbr\u003e**Vai tr\u00f2 \u0111\u00e3 x\u00e1c th\u1ef1c:** @Member", "title": "\ud83d\udd10 Verify Gate", "type": "embed"}, "usage": "/verify status"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔐</span>
+              <span class="cmd-name">/verify status</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Xem trạng thái Verify Gate</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/verify status</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="4" data-name="verify enable" data-desc="bật verify gate (hard gate)" onclick='openModal({"args": [], "desc": "B\u1eacT Verify Gate (hard gate)", "emoji": "\u2705", "example": "/verify enable", "name": "verify enable", "preview": {"color": "#57F287", "desc": "Th\u00e0nh vi\u00ean m\u1edbi s\u1ebd ch\u1ec9 th\u1ea5y k\u00eanh x\u00e1c th\u1ef1c.", "title": "\u2705 Verify Gate B\u1eadt", "type": "embed"}, "usage": "/verify enable"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">✅</span>
+              <span class="cmd-name">/verify enable</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">BẬT Verify Gate (hard gate)</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/verify enable</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="4" data-name="verify disable" data-desc="tắt verify gate và khôi phục overrides" onclick='openModal({"args": [], "desc": "T\u1eaeT Verify Gate v\u00e0 kh\u00f4i ph\u1ee5c overrides", "emoji": "\ud83d\udd34", "example": "/verify disable", "name": "verify disable", "preview": {"color": "#ed4245", "desc": "\u0110\u00e3 kh\u00f4i ph\u1ee5c overrides cho c\u00e1c k\u00eanh.", "title": "\ud83d\udd34 Verify Gate T\u1eaft", "type": "embed"}, "usage": "/verify disable"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔴</span>
+              <span class="cmd-name">/verify disable</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">TẮT Verify Gate và khôi phục overrides</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/verify disable</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="4" data-name="verify channel" data-desc="đặt kênh xác thực" onclick='openModal({"args": [{"desc": "K\u00eanh d\u00f9ng l\u00e0m k\u00eanh x\u00e1c th\u1ef1c", "name": "channel", "required": true, "type": "Channel"}], "desc": "\u0110\u1eb7t k\u00eanh x\u00e1c th\u1ef1c", "emoji": "\ud83d\udccc", "example": "/verify channel #xac-thuc", "name": "verify channel", "preview": {"color": "#5865f2", "desc": "\u2705 \u0110\u00e3 \u0111\u1eb7t k\u00eanh x\u00e1c th\u1ef1c: #xac-thuc", "title": "\ud83d\udccc K\u00eanh x\u00e1c th\u1ef1c", "type": "embed"}, "usage": "/verify channel #k\u00eanh"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">📌</span>
+              <span class="cmd-name">/verify channel</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Đặt kênh xác thực</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/verify channel #kênh</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="4" data-name="verify role" data-desc="đặt vai trò thành viên đã xác thực" onclick='openModal({"args": [{"desc": "Vai tr\u00f2 \u0111\u01b0\u1ee3c g\u00e1n sau khi x\u00e1c th\u1ef1c", "name": "role", "required": true, "type": "Role"}], "desc": "\u0110\u1eb7t vai tr\u00f2 th\u00e0nh vi\u00ean \u0111\u00e3 x\u00e1c th\u1ef1c", "emoji": "\ud83c\udf96\ufe0f", "example": "/verify role @Member", "name": "verify role", "preview": {"color": "#5865f2", "desc": "\u2705 \u0110\u00e3 \u0111\u1eb7t vai tr\u00f2 x\u00e1c th\u1ef1c: @Member", "title": "\ud83c\udf96\ufe0f Vai tr\u00f2 x\u00e1c th\u1ef1c", "type": "embed"}, "usage": "/verify role @Member"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🎖️</span>
+              <span class="cmd-name">/verify role</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Đặt vai trò thành viên đã xác thực</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/verify role @Member</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="4" data-name="verify panel" data-desc="gửi bảng xác thực (nút bấm) vào kênh xác thực" onclick='openModal({"args": [], "desc": "G\u1eedi b\u1ea3ng x\u00e1c th\u1ef1c (n\u00fat b\u1ea5m) v\u00e0o k\u00eanh x\u00e1c th\u1ef1c", "emoji": "\ud83d\udce2", "example": "/verify panel", "name": "verify panel", "preview": {"color": "#57F287", "desc": "Ch\u00e0o m\u1eebng! B\u1ea5m n\u00fat b\u00ean d\u01b0\u1edbi \u0111\u1ec3 x\u00e1c th\u1ef1c.\u003cbr\u003e**[\u2705 T\u00f4i \u0111\u00e3 \u0111\u1ecdc n\u1ed9i quy \u0026 X\u00e1c th\u1ef1c]**", "title": "\ud83d\udd10 X\u00e1c th\u1ef1c th\u00e0nh vi\u00ean", "type": "embed"}, "usage": "/verify panel"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">📢</span>
+              <span class="cmd-name">/verify panel</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Gửi bảng xác thực (nút bấm) vào kênh xác thực</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/verify panel</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="4" data-name="verify text" data-desc="đặt nội dung thông điệp xác thực" onclick='openModal({"args": [{"desc": "N\u1ed9i dung (h\u1ed7 tr\u1ee3 {server})", "name": "content", "required": true, "type": "String"}], "desc": "\u0110\u1eb7t n\u1ed9i dung th\u00f4ng \u0111i\u1ec7p x\u00e1c th\u1ef1c", "emoji": "\ud83d\udcac", "example": "/verify text Ch\u00e0o m\u1eebng!", "name": "verify text", "preview": {"color": "#5865f2", "desc": "\u2705 \u0110\u00e3 \u0111\u1eb7t n\u1ed9i dung x\u00e1c th\u1ef1c.", "title": "\ud83d\udcac N\u1ed9i dung", "type": "embed"}, "usage": "/verify text (n\u1ed9i dung)"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">💬</span>
+              <span class="cmd-name">/verify text</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Đặt nội dung thông điệp xác thực</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/verify text (nội dung)</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="4" data-name="verify button" data-desc="đặt nhãn nút xác thực" onclick='openModal({"args": [{"desc": "Ch\u1eef hi\u1ec3n th\u1ecb tr\u00ean n\u00fat", "name": "label", "required": true, "type": "String"}], "desc": "\u0110\u1eb7t nh\u00e3n n\u00fat x\u00e1c th\u1ef1c", "emoji": "\ud83d\udd18", "example": "/verify button T\u00f4i \u0111\u00e3 \u0111\u1ecdc n\u1ed9i quy", "name": "verify button", "preview": {"color": "#5865f2", "desc": "\u2705 \u0110\u00e3 \u0111\u1eb7t nh\u00e3n n\u00fat: **T\u00f4i \u0111\u00e3 \u0111\u1ecdc n\u1ed9i quy**", "title": "\ud83d\udd18 Nh\u00e3n n\u00fat", "type": "embed"}, "usage": "/verify button (nh\u00e3n)"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔘</span>
+              <span class="cmd-name">/verify button</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Đặt nhãn nút xác thực</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/verify button (nhãn)</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="4" data-name="verify hide" data-desc="bật/tắt chế độ ẩn kênh (hard gate)" onclick='openModal({"args": [{"desc": "on/off", "name": "state", "required": true, "type": "String"}], "desc": "B\u1eadt/t\u1eaft ch\u1ebf \u0111\u1ed9 \u1ea9n k\u00eanh (hard gate)", "emoji": "\ud83d\udc41\ufe0f", "example": "/verify hide on", "name": "verify hide", "preview": {"color": "#5865f2", "desc": "\u2705 \u0110\u00e3 b\u1eadt ch\u1ebf \u0111\u1ed9 hard gate.", "title": "\ud83d\udc41\ufe0f Ch\u1ebf \u0111\u1ed9 \u1ea9n k\u00eanh", "type": "embed"}, "usage": "/verify hide on|off"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">👁️</span>
+              <span class="cmd-name">/verify hide</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Bật/tắt chế độ ẩn kênh (hard gate)</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/verify hide on|off</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="4" data-name="verify pending" data-desc="đặt vai trò chờ (pending) gán cho thành viên chưa xác thực" onclick='openModal({"args": [{"desc": "Vai tr\u00f2 \u0111\u1ea1i di\u1ec7n cho th\u00e0nh vi\u00ean ch\u01b0a x\u00e1c th\u1ef1c", "name": "role", "required": false, "type": "Role"}], "desc": "\u0110\u1eb7t vai tr\u00f2 ch\u1edd (pending) g\u00e1n cho th\u00e0nh vi\u00ean ch\u01b0a x\u00e1c th\u1ef1c", "emoji": "\u23f3", "example": "/verify pending @Ch\u01b0a x\u00e1c th\u1ef1c", "name": "verify pending", "preview": {"color": "#5865f2", "desc": "\u2705 \u0110\u00e3 \u0111\u1eb7t vai tr\u00f2 ch\u1edd: **@Ch\u01b0a x\u00e1c th\u1ef1c**", "title": "\u23f3 Vai tr\u00f2 ch\u1edd", "type": "embed"}, "usage": "/verify pending [@vai_tr\u00f2]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">⏳</span>
+              <span class="cmd-name">/verify pending</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Đặt vai trò chờ (pending) gán cho thành viên chưa xác thực</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/verify pending [@vai_trò]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+
+
+
+        <div class="cmd-card" data-cat="5" data-name="rank" data-desc="xem cấp độ và hạng của bạn hoặc người khác" onclick='openModal({"args": [{"desc": "Ng\u01b0\u1eddi d\u00f9ng c\u1ea7n xem (m\u1eb7c \u0111\u1ecbnh: b\u1ea1n)", "name": "member", "required": false, "type": "Mention"}], "desc": "Xem c\u1ea5p \u0111\u1ed9 v\u00e0 h\u1ea1ng c\u1ee7a b\u1ea1n ho\u1eb7c ng\u01b0\u1eddi kh\u00e1c", "emoji": "\ud83c\udf1f", "example": "/rank @Nam", "name": "rank", "preview": {"color": "#5865f2", "desc": "**Rank:** #1 | **Level:** 5\n**XP:** 450 / 550\n`[\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2591\u2591\u2591\u2591\u2591\u2591\u2591\u2591\u2591\u2591]` 80%", "title": "C\u1ea5p \u0111\u1ed9 c\u1ee7a Nam", "type": "embed"}, "usage": "/rank [ng\u01b0\u1eddi_d\u00f9ng]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🌟</span>
+              <span class="cmd-name">/rank</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Xem cấp độ và hạng của bạn hoặc người khác</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/rank [người_dùng]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="5" data-name="leaderboard" data-desc="xem bảng xếp hạng cấp độ của server" onclick='openModal({"args": [], "desc": "Xem b\u1ea3ng x\u1ebfp h\u1ea1ng c\u1ea5p \u0111\u1ed9 c\u1ee7a server", "emoji": "\ud83c\udfc6", "example": "/leaderboard", "name": "leaderboard", "preview": {"color": "#5865f2", "desc": "\ud83e\udd47 **#1** | @Nam \u2022 **Lvl 5** (450 XP)\n\ud83e\udd48 **#2** | @User \u2022 **Lvl 3** (200 XP)", "title": "\ud83c\udfc6 B\u1ea3ng x\u1ebfp h\u1ea1ng", "type": "embed"}, "usage": "/leaderboard"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🏆</span>
+              <span class="cmd-name">/leaderboard</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Xem bảng xếp hạng cấp độ của server</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/leaderboard</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="5" data-name="xp add" data-desc="cộng thêm xp thưởng cho một thành viên" onclick='openModal({"args": [{"desc": "Ng\u01b0\u1eddi d\u00f9ng", "name": "member", "required": true, "type": "Mention"}, {"desc": "S\u1ed1 XP c\u1ea7n c\u1ed9ng th\u00eam (\u003e 0)", "name": "amount", "required": true, "type": "Number"}], "desc": "C\u1ed9ng th\u00eam XP th\u01b0\u1edfng cho m\u1ed9t th\u00e0nh vi\u00ean", "emoji": "\u2795", "example": "/xp add @Nam 100", "name": "xp add", "preview": {"content": "\u2705 \u0110\u00e3 c\u1ed9ng **100** XP cho @Nam. T\u1ed5ng: **550 XP** (C\u1ea5p \u0111\u1ed9: **7**).", "text": "", "type": "text"}, "usage": "/xp add [ng\u01b0\u1eddi_d\u00f9ng] [xp]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">➕</span>
+              <span class="cmd-name">/xp add</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Cộng thêm XP thưởng cho một thành viên</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/xp add [người_dùng] [xp]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="5" data-name="xp set" data-desc="thiết lập điểm kinh nghiệm cho một thành viên" onclick='openModal({"args": [{"desc": "Ng\u01b0\u1eddi d\u00f9ng", "name": "member", "required": true, "type": "Mention"}, {"desc": "S\u1ed1 \u0111i\u1ec3m XP m\u1edbi", "name": "amount", "required": true, "type": "Number"}], "desc": "Thi\u1ebft l\u1eadp \u0111i\u1ec3m kinh nghi\u1ec7m cho m\u1ed9t th\u00e0nh vi\u00ean", "emoji": "\u2699\ufe0f", "example": "/xp set @Nam 1000", "name": "xp set", "preview": {"content": "\u2705 \u0110\u00e3 \u0111\u1eb7t XP c\u1ee7a @Nam th\u00e0nh **1000** (C\u1ea5p \u0111\u1ed9: **10**).", "text": "", "type": "text"}, "usage": "/xp set [ng\u01b0\u1eddi_d\u00f9ng] [xp]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">⚙️</span>
+              <span class="cmd-name">/xp set</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Thiết lập điểm kinh nghiệm cho một thành viên</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/xp set [người_dùng] [xp]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="5" data-name="xp reset" data-desc="xóa toàn bộ điểm kinh nghiệm của một thành viên" onclick='openModal({"args": [{"desc": "Ng\u01b0\u1eddi d\u00f9ng", "name": "member", "required": true, "type": "Mention"}], "desc": "X\u00f3a to\u00e0n b\u1ed9 \u0111i\u1ec3m kinh nghi\u1ec7m c\u1ee7a m\u1ed9t th\u00e0nh vi\u00ean", "emoji": "\ud83d\uddd1\ufe0f", "example": "/xp reset @Nam", "name": "xp reset", "preview": {"content": "\u2705 \u0110\u00e3 x\u00f3a to\u00e0n b\u1ed9 XP c\u1ee7a @Nam.", "text": "", "type": "text"}, "usage": "/xp reset [ng\u01b0\u1eddi_d\u00f9ng]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🗑️</span>
+              <span class="cmd-name">/xp reset</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Xóa toàn bộ điểm kinh nghiệm của một thành viên</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/xp reset [người_dùng]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+
+
+
+        <div class="cmd-card" data-cat="6" data-name="giveaway start" data-desc="tạo một giveaway mới" onclick='openModal({"args": [{"desc": "Th\u1eddi gian (vd: 1m, 1h, 1d)", "name": "duration", "required": true, "type": "String"}, {"desc": "S\u1ed1 ng\u01b0\u1eddi th\u1eafng", "name": "winners", "required": true, "type": "Number"}, {"desc": "Ph\u1ea7n th\u01b0\u1edfng", "name": "prize", "required": true, "type": "String"}], "desc": "T\u1ea1o m\u1ed9t Giveaway m\u1edbi", "emoji": "\ud83c\udf89", "example": "/giveaway start 1h 2 Nitro Classic", "name": "giveaway start", "preview": {"color": "#5865f2", "desc": "B\u1ea5m v\u00e0o n\u00fat **\ud83c\udf89 Tham gia** b\u00ean d\u01b0\u1edbi \u0111\u1ec3 nh\u1eadn c\u01a1 h\u1ed9i tr\u00fang gi\u1ea3i nh\u00e9!\n\n**\ud83c\udf81 Ph\u1ea7n th\u01b0\u1edfng:** Nitro Classic\n**\ud83c\udfc6 S\u1ed1 ng\u01b0\u1eddi th\u1eafng:** 2\n**\ud83d\udc65 S\u1ed1 ng\u01b0\u1eddi tham gia:** 15 ng\u01b0\u1eddi\n**\u23f0 K\u1ebft th\u00fac:** trong 1 gi\u1edd", "title": "\ud83c\udf89 GIVEAWAY: Nitro Classic", "type": "embed"}, "usage": "/giveaway start [th\u1eddi_gian] [ng\u01b0\u1eddi_th\u1eafng] [gi\u1ea3i_th\u01b0\u1edfng]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🎉</span>
+              <span class="cmd-name">/giveaway start</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Tạo một Giveaway mới</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/giveaway start [thời_gian] [người_thắng] [giải_thưởng]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="6" data-name="giveaway reroll" data-desc="chọn lại người thắng mới" onclick='openModal({"args": [{"desc": "ID c\u1ee7a tin nh\u1eafn Giveaway", "name": "message_id", "required": true, "type": "String"}], "desc": "Ch\u1ecdn l\u1ea1i ng\u01b0\u1eddi th\u1eafng m\u1edbi", "emoji": "\ud83c\udfb2", "example": "/giveaway reroll 1234567890", "name": "giveaway reroll", "preview": {"content": "\ud83c\udf89 **REROLL**: Ch\u00fac m\u1eebng @Nam \u0111\u00e3 tr\u00fang gi\u1ea3i **Nitro Classic**!", "text": "", "type": "text"}, "usage": "/giveaway reroll [message_id]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🎲</span>
+              <span class="cmd-name">/giveaway reroll</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Chọn lại người thắng mới</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/giveaway reroll [message_id]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="6" data-name="giveaway end" data-desc="kết thúc sớm một giveaway" onclick='openModal({"args": [{"desc": "ID c\u1ee7a tin nh\u1eafn Giveaway", "name": "message_id", "required": true, "type": "String"}], "desc": "K\u1ebft th\u00fac s\u1edbm m\u1ed9t Giveaway", "emoji": "\ud83d\uded1", "example": "/giveaway end 1234567890", "name": "giveaway end", "preview": {"content": "\u2705 \u0110ang ti\u1ebfn h\u00e0nh quay s\u1ed1 v\u00e0 k\u1ebft th\u00fac Giveaway...", "text": "", "type": "text"}, "usage": "/giveaway end [message_id]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🛑</span>
+              <span class="cmd-name">/giveaway end</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Kết thúc sớm một Giveaway</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/giveaway end [message_id]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+
+
+
+        <div class="cmd-card" data-cat="7" data-name="ticket" data-desc="nhận link web dashboard để tạo/quản lý panel ticket" onclick='openModal({"args": [], "desc": "Nh\u1eadn link Web Dashboard \u0111\u1ec3 t\u1ea1o/qu\u1ea3n l\u00fd Panel ticket", "emoji": "\ud83c\udfab", "example": "/ticket", "name": "ticket", "preview": {"color": "#5865f2", "desc": "H\u1ec7 th\u1ed1ng Ticket \u0111\u01b0\u1ee3c qu\u1ea3n l\u00fd t\u1ef1 \u0111\u1ed9ng th\u00f4ng qua Dashboard c\u1ee7a bot.", "title": "\ud83c\udfab Ticket System", "type": "embed"}, "usage": "/ticket"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🎫</span>
+              <span class="cmd-name">/ticket</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Nhận link Web Dashboard để tạo/quản lý Panel ticket</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/ticket</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+
+
+
+        <div class="cmd-card" data-cat="8" data-name="serverinfo" data-desc="hiển thị thông tin chi tiết về server" onclick='openModal({"args": [], "desc": "Hi\u1ec3n th\u1ecb th\u00f4ng tin chi ti\u1ebft v\u1ec1 server", "emoji": "\ud83c\udfe0", "example": "/serverinfo", "name": "serverinfo", "preview": {"color": "#5865f2", "desc": "Th\u00f4ng tin v\u1ec1 server hi\u1ec7n t\u1ea1i", "fields": [{"name": "\ud83d\udccb T\u00ean", "value": "My Server"}, {"name": "\ud83d\udc51 Ch\u1ee7 s\u1edf h\u1eefu", "value": "@Admin"}, {"name": "\ud83d\udc65 Th\u00e0nh vi\u00ean", "value": "142"}, {"name": "\ud83d\udcc5 Ng\u00e0y t\u1ea1o", "value": "01/01/2023"}], "title": "\ud83c\udfe0 Server Info", "type": "embed"}, "usage": "/serverinfo"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🏠</span>
+              <span class="cmd-name">/serverinfo</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Hiển thị thông tin chi tiết về server</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/serverinfo</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="8" data-name="userinfo" data-desc="xem thông tin của một thành viên" onclick='openModal({"args": [{"desc": "Th\u00e0nh vi\u00ean c\u1ea7n xem (m\u1eb7c \u0111\u1ecbnh: b\u1ea1n)", "name": "member", "required": false, "type": "Mention"}], "desc": "Xem th\u00f4ng tin c\u1ee7a m\u1ed9t th\u00e0nh vi\u00ean", "emoji": "\ud83d\udc64", "example": "/userinfo @Nam", "name": "userinfo", "preview": {"color": "#5865f2", "desc": "Th\u00f4ng tin chi ti\u1ebft c\u1ee7a th\u00e0nh vi\u00ean", "fields": [{"name": "\ud83c\udff7\ufe0f Username", "value": "Nam#0001"}, {"name": "\ud83d\udcc5 Tham gia", "value": "15/06/2023"}, {"name": "\ud83c\udfad Roles", "value": "@Admin, @Member"}, {"name": "\ud83c\udd94 ID", "value": "123456789"}], "title": "\ud83d\udc64 User Info", "type": "embed"}, "usage": "/userinfo [@member]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">👤</span>
+              <span class="cmd-name">/userinfo</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Xem thông tin của một thành viên</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/userinfo [@member]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="8" data-name="avatar" data-desc="xem avatar của một thành viên với đường link tải về" onclick='openModal({"args": [{"desc": "Th\u00e0nh vi\u00ean c\u1ea7n xem avatar (m\u1eb7c \u0111\u1ecbnh: b\u1ea1n)", "name": "member", "required": false, "type": "Mention"}], "desc": "Xem avatar c\u1ee7a m\u1ed9t th\u00e0nh vi\u00ean v\u1edbi \u0111\u01b0\u1eddng link t\u1ea3i v\u1ec1", "emoji": "\ud83d\uddbc\ufe0f", "example": "/avatar @Nam", "name": "avatar", "preview": {"color": "#5865f2", "desc": "[PNG](https://...) | [JPG](https://...) | [WebP](https://...)", "image": "https://cdn.discordapp.com/embed/avatars/0.png", "title": "\ud83d\uddbc\ufe0f Avatar c\u1ee7a Nam", "type": "embed"}, "usage": "/avatar [@member]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🖼️</span>
+              <span class="cmd-name">/avatar</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Xem avatar của một thành viên với đường link tải về</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/avatar [@member]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="8" data-name="botinfo" data-desc="hiển thị thông số kỹ thuật và trạng thái của bot" onclick='openModal({"args": [], "desc": "Hi\u1ec3n th\u1ecb th\u00f4ng s\u1ed1 k\u1ef9 thu\u1eadt v\u00e0 tr\u1ea1ng th\u00e1i c\u1ee7a bot", "emoji": "\ud83e\udd16", "example": "/botinfo", "name": "botinfo", "preview": {"color": "#5865f2", "desc": "**\u2699\ufe0f CPU:** `2.5%` | **\ud83d\uddc4\ufe0f RAM:** `45.2 MB`\u003cbr\u003e**\ud83d\udc0d Python:** `3.10.0` | **\ud83c\udff0 Servers:** `5`", "title": "\ud83e\udd16 Th\u00f4ng tin Bot", "type": "embed"}, "usage": "/botinfo"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🤖</span>
+              <span class="cmd-name">/botinfo</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Hiển thị thông số kỹ thuật và trạng thái của bot</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/botinfo</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="8" data-name="roleinfo" data-desc="hiển thị thông tin về một role" onclick='openModal({"args": [{"desc": "Role c\u1ea7n xem th\u00f4ng tin", "name": "role", "required": true, "type": "Mention"}], "desc": "Hi\u1ec3n th\u1ecb th\u00f4ng tin v\u1ec1 m\u1ed9t Role", "emoji": "\ud83c\udfad", "example": "/roleinfo @Admin", "name": "roleinfo", "preview": {"color": "#5865f2", "desc": "**\ud83e\udeaa ID:** `123456789`\u003cbr\u003e**\ud83d\udc65 S\u1ed1 ng\u01b0\u1eddi c\u00f3:** `5`\u003cbr\u003e**\ud83d\udccc C\u00f3 th\u1ec3 tag:** \u2705", "title": "\ud83c\udfad Th\u00f4ng tin Role: Admin", "type": "embed"}, "usage": "/roleinfo [@role]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🎭</span>
+              <span class="cmd-name">/roleinfo</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Hiển thị thông tin về một Role</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/roleinfo [@role]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="8" data-name="channelinfo" data-desc="hiển thị thông tin về một kênh" onclick='openModal({"args": [{"desc": "K\u00eanh c\u1ea7n xem th\u00f4ng tin (m\u1eb7c \u0111\u1ecbnh: k\u00eanh hi\u1ec7n t\u1ea1i)", "name": "channel", "required": false, "type": "Mention"}], "desc": "Hi\u1ec3n th\u1ecb th\u00f4ng tin v\u1ec1 m\u1ed9t K\u00eanh", "emoji": "\ud83d\udcfa", "example": "/channelinfo #general", "name": "channelinfo", "preview": {"color": "#5865f2", "desc": "**\ud83e\udeaa ID:** `987654321`\u003cbr\u003e**\ud83d\udcc2 Th\u1ec3 lo\u1ea1i:** `text`\u003cbr\u003e**\ud83d\udd1e NSFW:** \u274c", "title": "\ud83d\udcfa Th\u00f4ng tin K\u00eanh: general", "type": "embed"}, "usage": "/channelinfo [#channel]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">📺</span>
+              <span class="cmd-name">/channelinfo</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Hiển thị thông tin về một Kênh</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/channelinfo [#channel]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+
+
+
+        <div class="cmd-card" data-cat="9" data-name="play" data-desc="phát nhạc từ youtube. nhập tên bài hoặc link trực tiếp" onclick='openModal({"args": [{"desc": "T\u00ean b\u00e0i h\u00e1t \u0111\u1ec3 t\u00ecm ki\u1ebfm, ho\u1eb7c link YouTube", "name": "query", "required": true, "type": "Text"}], "desc": "Ph\u00e1t nh\u1ea1c t\u1eeb YouTube. Nh\u1eadp t\u00ean b\u00e0i ho\u1eb7c link tr\u1ef1c ti\u1ebfp", "emoji": "\u25b6\ufe0f", "example": "/play \u0110en - B\u1ed1 Gi\u00e0  |  /play https://youtu.be/...", "name": "play", "preview": {"color": "#57F287", "desc": "[\u0110en - B\u1ed1 Gi\u00e0](https://youtu.be/...)", "fields": [{"name": "\u23f1 Th\u1eddi l\u01b0\u1ee3ng", "value": "4:32"}, {"name": "\ud83d\udcfa K\u00eanh", "value": "\u0110en V\u00e2u"}], "title": "\ud83c\udfb5 \u0110ang ph\u00e1t", "type": "embed"}, "usage": "/play [t\u00ean b\u00e0i ho\u1eb7c link]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">▶️</span>
+              <span class="cmd-name">/play</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Phát nhạc từ YouTube. Nhập tên bài hoặc link trực tiếp</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/play [tên bài hoặc link]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="search" data-desc="tìm kiếm nhạc và hiển thị kết quả để chọn" onclick='openModal({"args": [{"desc": "T\u00ean b\u00e0i h\u00e1t c\u1ea7n t\u00ecm ki\u1ebfm", "name": "query", "required": true, "type": "Text"}], "desc": "T\u00ecm ki\u1ebfm nh\u1ea1c v\u00e0 hi\u1ec3n th\u1ecb k\u1ebft qu\u1ea3 \u0111\u1ec3 ch\u1ecdn", "emoji": "\ud83d\udd0d", "example": "/search S\u01a1n T\u00f9ng MTP", "name": "search", "preview": {"desc": "1\ufe0f\u20e3 **H\u00e3y Trao Cho Anh** \u2014 `4:12`\u003cbr\u003e2\ufe0f\u20e3 **Mu\u1ed9n R\u1ed3i M\u00e0 Sao C\u00f2n** \u2014 `4:01`\u003cbr\u003e3\ufe0f\u20e3 **Ch\u1ea1y Ngay \u0110i** \u2014 `3:48`", "options": ["H\u00e3y Trao Cho Anh \u2014 4:12 | S\u01a1n T\u00f9ng MTP", "Mu\u1ed9n R\u1ed3i M\u00e0 Sao C\u00f2n \u2014 4:01 | S\u01a1n T\u00f9ng MTP", "Ch\u1ea1y Ngay \u0110i \u2014 3:48 | S\u01a1n T\u00f9ng MTP", "Kh\u00f4ng Ph\u1ea3i D\u1ea1ng V\u1eeba \u0110\u00e2u \u2014 3:55 | S\u01a1n T\u00f9ng MTP", "N\u01a1i N\u00e0y C\u00f3 Anh \u2014 4:20 | S\u01a1n T\u00f9ng MTP"], "type": "select"}, "usage": "/search [t\u00ean b\u00e0i]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔍</span>
+              <span class="cmd-name">/search</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Tìm kiếm nhạc và hiển thị kết quả để chọn</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/search [tên bài]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="stop" data-desc="dừng nhạc và xóa toàn bộ hàng chờ" onclick='openModal({"args": [], "desc": "D\u1eebng nh\u1ea1c v\u00e0 x\u00f3a to\u00e0n b\u1ed9 h\u00e0ng ch\u1edd", "emoji": "\u23f9\ufe0f", "example": "/stop", "name": "stop", "preview": {"text": "\u23f9\ufe0f \u0110\u00e3 d\u1eebng nh\u1ea1c v\u00e0 x\u00f3a h\u00e0ng ch\u1edd!", "type": "text"}, "usage": "/stop"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">⏹️</span>
+              <span class="cmd-name">/stop</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Dừng nhạc và xóa toàn bộ hàng chờ</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/stop</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="resume" data-desc="tiếp tục phát nhạc đang bị tạm dừng" onclick='openModal({"args": [], "desc": "Ti\u1ebfp t\u1ee5c ph\u00e1t nh\u1ea1c \u0111ang b\u1ecb t\u1ea1m d\u1eebng", "emoji": "\u25b6\ufe0f", "example": "/resume", "name": "resume", "preview": {"text": "\u25b6\ufe0f \u0110\u00e3 ti\u1ebfp t\u1ee5c ph\u00e1t!", "type": "text"}, "usage": "/resume"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">▶️</span>
+              <span class="cmd-name">/resume</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Tiếp tục phát nhạc đang bị tạm dừng</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/resume</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="pause" data-desc="tạm dừng bài hát đang phát" onclick='openModal({"args": [], "desc": "T\u1ea1m d\u1eebng b\u00e0i h\u00e1t \u0111ang ph\u00e1t", "emoji": "\u23f8\ufe0f", "example": "/pause", "name": "pause", "preview": {"text": "\u23f8\ufe0f \u0110\u00e3 t\u1ea1m d\u1eebng!", "type": "text"}, "usage": "/pause"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">⏸️</span>
+              <span class="cmd-name">/pause</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Tạm dừng bài hát đang phát</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/pause</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="skip" data-desc="bỏ qua bài hát hiện tại, chuyển sang bài kế tiếp" onclick='openModal({"args": [], "desc": "B\u1ecf qua b\u00e0i h\u00e1t hi\u1ec7n t\u1ea1i, chuy\u1ec3n sang b\u00e0i k\u1ebf ti\u1ebfp", "emoji": "\u23ed\ufe0f", "example": "/skip", "name": "skip", "preview": {"text": "\u23ed\ufe0f \u0110\u00e3 b\u1ecf qua b\u00e0i h\u00e1t!", "type": "text"}, "usage": "/skip"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">⏭️</span>
+              <span class="cmd-name">/skip</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Bỏ qua bài hát hiện tại, chuyển sang bài kế tiếp</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/skip</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="nowplaying" data-desc="xem bài hát đang phát kèm thanh tiến trình (có bí danh /np)" onclick='openModal({"args": [], "desc": "Xem b\u00e0i h\u00e1t \u0111ang ph\u00e1t k\u00e8m thanh ti\u1ebfn tr\u00ecnh (c\u00f3 b\u00ed danh /np)", "emoji": "\ud83c\udfa7", "example": "/nowplaying", "name": "nowplaying", "preview": {"color": "#5865f2", "desc": "`[01:12/03:32]` \u2593\u2593\u2593\u2593\u2593\u2593\u2591\u2591\u2591\u2591\u2591\u2591\u2591\u003cbr\u003e\ud83d\udd01 L\u1eb7p: **T\u1eaft** \u2022 \ud83d\udd0a \u00c2m l\u01b0\u1ee3ng: **100%** \u2022 \ud83d\udcc3 H\u00e0ng ch\u1edd: **12 b\u00e0i**", "title": "\ud83c\udfa7 \u0110ang ph\u00e1t: L\u1ea1c Tr\u00f4i \u2014 S\u01a1n T\u00f9ng M-TP", "type": "embed"}, "usage": "/nowplaying"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🎧</span>
+              <span class="cmd-name">/nowplaying</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Xem bài hát đang phát kèm thanh tiến trình (có bí danh /np)</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/nowplaying</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="queue" data-desc="xem hàng chờ nhạc (bài đang phát + 10 bài kế tiếp)" onclick='openModal({"args": [], "desc": "Xem h\u00e0ng ch\u1edd nh\u1ea1c (b\u00e0i \u0111ang ph\u00e1t + 10 b\u00e0i k\u1ebf ti\u1ebfp)", "emoji": "\ud83d\udcc3", "example": "/queue", "name": "queue", "preview": {"color": "#5865f2", "desc": "\ud83c\udfb6 **\u0110ang ph\u00e1t:** [B\u00e0i h\u00e1t A](https://youtu.be/abc) `3:45`\u003cbr\u003e\ud83d\udccb **Danh s\u00e1ch ti\u1ebfp theo:**\u003cbr\u003e` 1.` [B\u00e0i h\u00e1t B](https://youtu.be/def) `4:02`\u003cbr\u003e` 2.` [B\u00e0i h\u00e1t C](https://youtu.be/ghi) `3:10`", "title": "\ud83c\udfb6 H\u00e0ng Ch\u1edd Ph\u00e1t Nh\u1ea1c", "type": "embed"}, "usage": "/queue"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">📃</span>
+              <span class="cmd-name">/queue</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Xem hàng chờ nhạc (bài đang phát + 10 bài kế tiếp)</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/queue</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="shuffle" data-desc="xáo trộn ngẫu nhiên thứ tự bài hát trong hàng chờ" onclick='openModal({"args": [], "desc": "X\u00e1o tr\u1ed9n ng\u1eabu nhi\u00ean th\u1ee9 t\u1ef1 b\u00e0i h\u00e1t trong h\u00e0ng ch\u1edd", "emoji": "\ud83d\udd00", "example": "/shuffle", "name": "shuffle", "preview": {"text": "\ud83d\udd00 \u0110\u00e3 tr\u1ed9n ng\u1eabu nhi\u00ean **12** b\u00e0i h\u00e1t trong h\u00e0ng ch\u1edd!", "type": "text"}, "usage": "/shuffle"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔀</span>
+              <span class="cmd-name">/shuffle</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Xáo trộn ngẫu nhiên thứ tự bài hát trong hàng chờ</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/shuffle</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="volume" data-desc="xem hoặc đặt âm lượng phát nhạc (1-150%)" onclick='openModal({"args": [{"desc": "M\u1ee9c \u00e2m l\u01b0\u1ee3ng (1 - 150)", "name": "level", "required": false, "type": "Number"}], "desc": "Xem ho\u1eb7c \u0111\u1eb7t \u00e2m l\u01b0\u1ee3ng ph\u00e1t nh\u1ea1c (1-150%)", "emoji": "\ud83d\udd0a", "example": "/volume 80", "name": "volume", "preview": {"text": "\ud83d\udd0a \u0110\u00e3 \u0111i\u1ec1u ch\u1ec9nh \u00e2m l\u01b0\u1ee3ng th\u00e0nh **80%**!", "type": "text"}, "usage": "/volume [s\u1ed1]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔊</span>
+              <span class="cmd-name">/volume</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Xem hoặc đặt âm lượng phát nhạc (1-150%)</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/volume [số]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="loop" data-desc="bật/tắt chế độ lặp lại bài hiện tại" onclick='openModal({"args": [], "desc": "B\u1eadt/t\u1eaft ch\u1ebf \u0111\u1ed9 l\u1eb7p l\u1ea1i b\u00e0i hi\u1ec7n t\u1ea1i", "emoji": "\ud83d\udd02", "example": "/loop", "name": "loop", "preview": {"text": "\ud83d\udd02 \u0110\u00e3 **b\u1eadt** ch\u1ebf \u0111\u1ed9 l\u1eb7p l\u1ea1i!", "type": "text"}, "usage": "/loop"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔂</span>
+              <span class="cmd-name">/loop</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Bật/tắt chế độ lặp lại bài hiện tại</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/loop</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="autoplay" data-desc="bật/tắt tự động phát bài tiếp theo khi hết queue" onclick='openModal({"args": [], "desc": "B\u1eadt/t\u1eaft t\u1ef1 \u0111\u1ed9ng ph\u00e1t b\u00e0i ti\u1ebfp theo khi h\u1ebft queue", "emoji": "\u267e\ufe0f", "example": "/autoplay", "name": "autoplay", "preview": {"text": "\u267e\ufe0f \u0110\u00e3 **b\u1eadt** Autoplay!", "type": "text"}, "usage": "/autoplay"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">♾️</span>
+              <span class="cmd-name">/autoplay</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Bật/tắt tự động phát bài tiếp theo khi hết queue</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/autoplay</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="replay" data-desc="phát lại bài hát hiện tại từ đầu" onclick='openModal({"args": [], "desc": "Ph\u00e1t l\u1ea1i b\u00e0i h\u00e1t hi\u1ec7n t\u1ea1i t\u1eeb \u0111\u1ea7u", "emoji": "\ud83d\udd01", "example": "/replay", "name": "replay", "preview": {"text": "\ud83d\udd01 \u0110ang ph\u00e1t l\u1ea1i b\u00e0i hi\u1ec7n t\u1ea1i...", "type": "text"}, "usage": "/replay"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔁</span>
+              <span class="cmd-name">/replay</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Phát lại bài hát hiện tại từ đầu</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/replay</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="lofi" data-desc="phát stream lofi girl 24/7" onclick='openModal({"args": [], "desc": "Ph\u00e1t stream Lofi Girl 24/7", "emoji": "\ud83d\udcfb", "example": "/lofi", "name": "lofi", "preview": {"text": "\ud83d\udcfb **Lofi Girl 24/7** \u0111ang b\u1eadt... \u2615\ud83c\udf19", "type": "text"}, "usage": "/lofi"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">📻</span>
+              <span class="cmd-name">/lofi</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Phát stream Lofi Girl 24/7</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/lofi</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="join" data-desc="bot vào kênh voice đang ngồi của bạn" onclick='openModal({"args": [], "desc": "Bot v\u00e0o k\u00eanh voice \u0111ang ng\u1ed3i c\u1ee7a b\u1ea1n", "emoji": "\ud83d\udd0a", "example": "/join", "name": "join", "preview": {"text": "\u2705 \u0110\u00e3 v\u00e0o **\ud83c\udfb6 music**!", "type": "text"}, "usage": "/join"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔊</span>
+              <span class="cmd-name">/join</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Bot vào kênh voice đang ngồi của bạn</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/join</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="leave" data-desc="bot rời kênh voice và xóa hàng chờ" onclick='openModal({"args": [], "desc": "Bot r\u1eddi k\u00eanh voice v\u00e0 x\u00f3a h\u00e0ng ch\u1edd", "emoji": "\ud83d\udeaa", "example": "/leave", "name": "leave", "preview": {"text": "\ud83d\udc4b \u0110\u00e3 r\u1eddi k\u00eanh voice!", "type": "text"}, "usage": "/leave"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🚪</span>
+              <span class="cmd-name">/leave</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Bot rời kênh voice và xóa hàng chờ</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/leave</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="playlist create" data-desc="tạo một playlist mới trong server" onclick='openModal({"args": [{"desc": "T\u00ean playlist", "name": "name", "required": true, "type": "Text"}], "desc": "T\u1ea1o m\u1ed9t playlist m\u1edbi trong server", "emoji": "\ud83c\udd95", "example": "/playlist create Nh\u1ea1c Tr\u1ebb", "name": "playlist create", "preview": {"text": "\u2705 \u0110\u00e3 t\u1ea1o playlist m\u1edbi: **Nh\u1ea1c Tr\u1ebb**!", "type": "text"}, "usage": "/playlist create [t\u00ean]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🆕</span>
+              <span class="cmd-name">/playlist create</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Tạo một playlist mới trong server</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/playlist create [tên]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="playlist add" data-desc="thêm một bài hát vào playlist đã có" onclick='openModal({"args": [{"desc": "Link nh\u1ea1c ho\u1eb7c t\u00ean b\u00e0i h\u00e1t (d\u00e0nh cho add)", "name": "query", "required": true, "type": "Text"}, {"desc": "T\u00ean playlist", "name": "name", "required": true, "type": "Text"}], "desc": "Th\u00eam m\u1ed9t b\u00e0i h\u00e1t v\u00e0o playlist \u0111\u00e3 c\u00f3", "emoji": "\u2795", "example": "/playlist add S\u01a1n T\u00f9ng L\u1ea1c Tr\u00f4i Nh\u1ea1c Tr\u1ebb", "name": "playlist add", "preview": {"text": "\u2705 \u0110\u00e3 th\u00eam **L\u1ea1c Tr\u00f4i \u2014 S\u01a1n T\u00f9ng M-TP** v\u00e0o playlist **Nh\u1ea1c Tr\u1ebb**!", "type": "text"}, "usage": "/playlist add [link/t\u00ean b\u00e0i] [t\u00ean]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">➕</span>
+              <span class="cmd-name">/playlist add</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Thêm một bài hát vào playlist đã có</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/playlist add [link/tên bài] [tên]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="playlist play" data-desc="phát toàn bộ playlist, xếp vào hàng chờ" onclick='openModal({"args": [{"desc": "T\u00ean playlist", "name": "name", "required": true, "type": "Text"}], "desc": "Ph\u00e1t to\u00e0n b\u1ed9 playlist, x\u1ebfp v\u00e0o h\u00e0ng ch\u1edd", "emoji": "\u25b6\ufe0f", "example": "/playlist play Nh\u1ea1c Tr\u1ebb", "name": "playlist play", "preview": {"text": "\ud83c\udfb5 \u0110\u00e3 th\u00eam **12** b\u00e0i h\u00e1t t\u1eeb playlist **Nh\u1ea1c Tr\u1ebb** v\u00e0o h\u00e0ng ch\u1edd!", "type": "text"}, "usage": "/playlist play [t\u00ean]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">▶️</span>
+              <span class="cmd-name">/playlist play</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Phát toàn bộ playlist, xếp vào hàng chờ</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/playlist play [tên]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="playlist show" data-desc="xem danh sách bài hát bên trong một playlist" onclick='openModal({"args": [{"desc": "T\u00ean playlist", "name": "name", "required": true, "type": "Text"}], "desc": "Xem danh s\u00e1ch b\u00e0i h\u00e1t b\u00ean trong m\u1ed9t playlist", "emoji": "\ud83d\udccb", "example": "/playlist show Nh\u1ea1c Tr\u1ebb", "name": "playlist show", "preview": {"color": "#5865f2", "desc": "1. **B\u00e0i h\u00e1t A** \u2014 `3:45`\u003cbr\u003e2. **B\u00e0i h\u00e1t B** \u2014 `4:02`\u003cbr\u003e... v\u00e0 10 b\u00e0i h\u00e1t kh\u00e1c.", "title": "\ud83d\udcc2 Playlist: Nh\u1ea1c Tr\u1ebb", "type": "embed"}, "usage": "/playlist show [t\u00ean]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">📋</span>
+              <span class="cmd-name">/playlist show</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Xem danh sách bài hát bên trong một playlist</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/playlist show [tên]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="playlist remove" data-desc="xóa hẳn một playlist do bạn tạo" onclick='openModal({"args": [{"desc": "T\u00ean playlist", "name": "name", "required": true, "type": "Text"}], "desc": "X\u00f3a h\u1eb3n m\u1ed9t playlist do b\u1ea1n t\u1ea1o", "emoji": "\ud83d\uddd1\ufe0f", "example": "/playlist remove Nh\u1ea1c Tr\u1ebb", "name": "playlist remove", "preview": {"text": "\ud83d\uddd1\ufe0f \u0110\u00e3 x\u00f3a playlist **Nh\u1ea1c Tr\u1ebb**!", "type": "text"}, "usage": "/playlist remove [t\u00ean]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🗑️</span>
+              <span class="cmd-name">/playlist remove</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Xóa hẳn một playlist do bạn tạo</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/playlist remove [tên]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="playlist removesong" data-desc="xóa một bài hát khỏi playlist (chọn bài từ danh sách)" onclick='openModal({"args": [{"desc": "T\u00ean playlist", "name": "name", "required": true, "type": "Text"}], "desc": "X\u00f3a m\u1ed9t b\u00e0i h\u00e1t kh\u1ecfi playlist (ch\u1ecdn b\u00e0i t\u1eeb danh s\u00e1ch)", "emoji": "\u2716\ufe0f", "example": "/playlist removesong Nh\u1ea1c Tr\u1ebb", "name": "playlist removesong", "preview": {"desc": "\ud83d\uddd1\ufe0f X\u00f3a Playlist \u2014 ch\u1ecdn b\u00e0i h\u00e1t c\u1ea7n g\u1ee1 kh\u1ecfi **Nh\u1ea1c Tr\u1ebb**:", "options": ["B\u00e0i h\u00e1t A \u2014 3:45", "B\u00e0i h\u00e1t B \u2014 4:02", "B\u00e0i h\u00e1t C \u2014 3:10"], "type": "select"}, "usage": "/playlist removesong [t\u00ean]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">✖️</span>
+              <span class="cmd-name">/playlist removesong</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Xóa một bài hát khỏi playlist (chọn bài từ danh sách)</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/playlist removesong [tên]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="playlist loop" data-desc="đổi chế độ lặp lại hàng chờ (tắt → bài hiện tại → toàn bộ)" onclick='openModal({"args": [], "desc": "\u0110\u1ed5i ch\u1ebf \u0111\u1ed9 l\u1eb7p l\u1ea1i h\u00e0ng ch\u1edd (T\u1eaft \u2192 b\u00e0i hi\u1ec7n t\u1ea1i \u2192 to\u00e0n b\u1ed9)", "emoji": "\ud83d\udd01", "example": "/playlist loop", "name": "playlist loop", "preview": {"text": "\ud83d\udd01 \u0110ang l\u1eb7p l\u1ea1i to\u00e0n b\u1ed9 h\u00e0ng ch\u1edd!", "type": "text"}, "usage": "/playlist loop"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔁</span>
+              <span class="cmd-name">/playlist loop</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Đổi chế độ lặp lại hàng chờ (Tắt → bài hiện tại → toàn bộ)</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/playlist loop</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="seek" data-desc="tua đến vị trí chỉ định trong bài hát (vd: 1:30 hoặc 90)" onclick='openModal({"args": [{"desc": "V\u1ecb tr\u00ed th\u1eddi gian c\u1ea7n tua (VD: 1:30 ho\u1eb7c 90)", "name": "position", "required": true, "type": "Text"}], "desc": "Tua \u0111\u1ebfn v\u1ecb tr\u00ed ch\u1ec9 \u0111\u1ecbnh trong b\u00e0i h\u00e1t (VD: 1:30 ho\u1eb7c 90)", "emoji": "\u23e9", "example": "/seek 1:30", "name": "seek", "preview": {"text": "\u23e9 \u0110\u00e3 tua b\u00e0i h\u00e1t \u0111\u1ebfn `01:30`.", "type": "text"}, "usage": "/seek [v\u1ecb_tr\u00ed]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">⏩</span>
+              <span class="cmd-name">/seek</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Tua đến vị trí chỉ định trong bài hát (VD: 1:30 hoặc 90)</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/seek [vị_trí]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="remove" data-desc="xóa một bài hát khỏi hàng chờ theo vị trí" onclick='openModal({"args": [{"desc": "S\u1ed1 th\u1ee9 t\u1ef1 c\u1ee7a b\u00e0i h\u00e1t trong h\u00e0ng ch\u1edd", "name": "position", "required": true, "type": "Number"}], "desc": "X\u00f3a m\u1ed9t b\u00e0i h\u00e1t kh\u1ecfi h\u00e0ng ch\u1edd theo v\u1ecb tr\u00ed", "emoji": "\ud83d\uddd1\ufe0f", "example": "/remove 2", "name": "remove", "preview": {"text": "\ud83d\uddd1\ufe0f \u0110\u00e3 x\u00f3a b\u00e0i h\u00e1t kh\u1ecfi h\u00e0ng ch\u1edd.", "type": "text"}, "usage": "/remove [v\u1ecb_tr\u00ed]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🗑️</span>
+              <span class="cmd-name">/remove</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Xóa một bài hát khỏi hàng chờ theo vị trí</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/remove [vị_trí]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="clearqueue" data-desc="xóa sạch toàn bộ bài hát trong hàng chờ (giữ bài đang phát)" onclick='openModal({"args": [], "desc": "X\u00f3a s\u1ea1ch to\u00e0n b\u1ed9 b\u00e0i h\u00e1t trong h\u00e0ng ch\u1edd (gi\u1eef b\u00e0i \u0111ang ph\u00e1t)", "emoji": "\ud83e\uddf9", "example": "/clearqueue", "name": "clearqueue", "preview": {"text": "\ud83e\uddf9 \u0110\u00e3 x\u00f3a s\u1ea1ch 5 b\u00e0i h\u00e1t trong h\u00e0ng ch\u1edd.", "type": "text"}, "usage": "/clearqueue"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🧹</span>
+              <span class="cmd-name">/clearqueue</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Xóa sạch toàn bộ bài hát trong hàng chờ (giữ bài đang phát)</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/clearqueue</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="jump" data-desc="nhảy ngay tới bài hát chỉ định trong hàng chờ" onclick='openModal({"args": [{"desc": "S\u1ed1 th\u1ee9 t\u1ef1 c\u1ee7a b\u00e0i h\u00e1t mu\u1ed1n nh\u1ea3y t\u1edbi", "name": "position", "required": true, "type": "Number"}], "desc": "Nh\u1ea3y ngay t\u1edbi b\u00e0i h\u00e1t ch\u1ec9 \u0111\u1ecbnh trong h\u00e0ng ch\u1edd", "emoji": "\u23ed\ufe0f", "example": "/jump 3", "name": "jump", "preview": {"text": "\u23ed\ufe0f \u0110\u00e3 nh\u1ea3y t\u1edbi b\u00e0i h\u00e1t ch\u1ec9 \u0111\u1ecbnh.", "type": "text"}, "usage": "/jump [v\u1ecb_tr\u00ed]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">⏭️</span>
+              <span class="cmd-name">/jump</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Nhảy ngay tới bài hát chỉ định trong hàng chờ</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/jump [vị_trí]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="topmusic" data-desc="bảng xếp hạng các bài hát được nghe nhiều nhất trong server" onclick='openModal({"args": [], "desc": "B\u1ea3ng x\u1ebfp h\u1ea1ng c\u00e1c b\u00e0i h\u00e1t \u0111\u01b0\u1ee3c nghe nhi\u1ec1u nh\u1ea5t trong server", "emoji": "\ud83c\udfc6", "example": "/topmusic", "name": "topmusic", "preview": {"color": "#5865F2", "desc": "\ud83e\udd47 **B\u00e0i h\u00e1t A** \u2014 **45** l\u1ea7n nghe\u003cbr\u003e\ud83e\udd48 **B\u00e0i h\u00e1t B** \u2014 **32** l\u1ea7n nghe\u003cbr\u003e\ud83e\udd49 **B\u00e0i h\u00e1t C** \u2014 **18** l\u1ea7n nghe", "title": "\ud83c\udfc6 Top B\u00e0i H\u00e1t Nghe Nhi\u1ec1u Nh\u1ea5t", "type": "embed"}, "usage": "/topmusic"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🏆</span>
+              <span class="cmd-name">/topmusic</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Bảng xếp hạng các bài hát được nghe nhiều nhất trong server</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/topmusic</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="lyrics" data-desc="xem lời bài hát đang phát hoặc tìm theo tên với phân trang" onclick='openModal({"args": [{"desc": "T\u00ean b\u00e0i h\u00e1t c\u1ea7n xem l\u1eddi (b\u1ecf tr\u1ed1ng \u0111\u1ec3 l\u1ea5y b\u00e0i \u0111ang ph\u00e1t)", "name": "query", "required": false, "type": "Text"}], "desc": "Xem l\u1eddi b\u00e0i h\u00e1t \u0111ang ph\u00e1t ho\u1eb7c t\u00ecm theo t\u00ean v\u1edbi ph\u00e2n trang", "emoji": "\ud83d\udcdc", "example": "/lyrics \u0110en - N\u1ea5u \u0102n Cho Em", "name": "lyrics", "preview": {"color": "#5865F2", "desc": "M\u1eb7t tr\u1eddi soi r\u1ea1ng ng\u1eddi tr\u00ean n\u01b0\u01a1ng cao...\u003cbr\u003eNh\u1eefng n\u1ee5 c\u01b0\u1eddi em th\u01a1 \u0111\u00f3n ch\u00e0o n\u1eafng s\u1edbm...", "title": "\ud83d\udcdc \u0110en - N\u1ea5u \u0102n Cho Em", "type": "embed"}, "usage": "/lyrics [t\u00ean b\u00e0i]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">📜</span>
+              <span class="cmd-name">/lyrics</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Xem lời bài hát đang phát hoặc tìm theo tên với phân trang</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/lyrics [tên bài]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+
+
+
+        <div class="cmd-card" data-cat="10" data-name="daily" data-desc="điểm danh hàng ngày nhận tiền thưởng và chuỗi streak" onclick='openModal({"args": [], "desc": "\u0110i\u1ec3m danh h\u00e0ng ng\u00e0y nh\u1eadn ti\u1ec1n th\u01b0\u1edfng v\u00e0 chu\u1ed7i streak", "emoji": "\ud83d\udcc5", "example": "/daily", "name": "daily", "preview": {"color": "#FEE75C", "desc": "\ud83c\udf89 B\u1ea1n \u0111\u00e3 nh\u1eadn \u0111\u01b0\u1ee3c **+100** \ud83e\ude99!\u003cbr\u003e\ud83d\udd25 Chu\u1ed7i \u0111i\u1ec3m danh: **3 ng\u00e0y li\u00ean ti\u1ebfp**", "title": "\ud83d\udcc5 \u0110i\u1ec3m Danh H\u00e0ng Ng\u00e0y", "type": "embed"}, "usage": "/daily"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">📅</span>
+              <span class="cmd-name">/daily</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Điểm danh hàng ngày nhận tiền thưởng và chuỗi streak</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/daily</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="10" data-name="balance" data-desc="xem số dư ví tiền mặt, ngân hàng và tổng tài sản" onclick='openModal({"args": [{"desc": "Th\u00e0nh vi\u00ean c\u1ea7n xem s\u1ed1 d\u01b0", "name": "member", "required": false, "type": "Mention"}], "desc": "Xem s\u1ed1 d\u01b0 v\u00ed ti\u1ec1n m\u1eb7t, ng\u00e2n h\u00e0ng v\u00e0 t\u1ed5ng t\u00e0i s\u1ea3n", "emoji": "\ud83d\udcb0", "example": "/balance @Nam", "name": "balance", "preview": {"color": "#5865F2", "desc": "\ud83d\udcb5 **V\u00ed:** `500 \ud83e\ude99`\u003cbr\u003e\ud83c\udfe6 **Ng\u00e2n h\u00e0ng:** `2,500 \ud83e\ude99`\u003cbr\u003e\ud83d\udc8e **T\u1ed5ng t\u00e0i s\u1ea3n:** `3,000 \ud83e\ude99`", "title": "V\u00ed Ti\u1ec1n \u0026 T\u00e0i S\u1ea3n \u2014 Nam", "type": "embed"}, "usage": "/balance [@member]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">💰</span>
+              <span class="cmd-name">/balance</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Xem số dư ví tiền mặt, ngân hàng và tổng tài sản</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/balance [@member]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="10" data-name="deposit" data-desc="nạp tiền mặt từ ví vào tài khoản ngân hàng" onclick='openModal({"args": [{"desc": "S\u1ed1 ti\u1ec1n c\u1ea7n n\u1ea1p (ho\u1eb7c g\u00f5 \u0027all\u0027 / \u0027max\u0027)", "name": "amount", "required": true, "type": "Text"}], "desc": "N\u1ea1p ti\u1ec1n m\u1eb7t t\u1eeb V\u00ed v\u00e0o t\u00e0i kho\u1ea3n Ng\u00e2n h\u00e0ng", "emoji": "\ud83c\udfe6", "example": "/deposit 500", "name": "deposit", "preview": {"color": "#57F287", "desc": "\u2705 \u0110\u00e3 n\u1ea1p th\u00e0nh c\u00f4ng **500** \ud83e\ude99 v\u00e0o Ng\u00e2n h\u00e0ng!\u003cbr\u003e\u003cbr\u003e\ud83d\udcb5 **V\u00ed (Wallet):** `0 \ud83e\ude99`\u003cbr\u003e\ud83c\udfe6 **Ng\u00e2n h\u00e0ng (Bank):** `3,000 \ud83e\ude99`", "title": "\ud83c\udfe6 N\u1ea1p Ti\u1ec1n V\u00e0o Ng\u00e2n H\u00e0ng", "type": "embed"}, "usage": "/deposit \u003camount\u003e"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🏦</span>
+              <span class="cmd-name">/deposit</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Nạp tiền mặt từ Ví vào tài khoản Ngân hàng</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/deposit &lt;amount&gt;</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="10" data-name="withdraw" data-desc="rút tiền từ ngân hàng về ví tiền mặt" onclick='openModal({"args": [{"desc": "S\u1ed1 ti\u1ec1n c\u1ea7n r\u00fat (ho\u1eb7c g\u00f5 \u0027all\u0027 / \u0027max\u0027)", "name": "amount", "required": true, "type": "Text"}], "desc": "R\u00fat ti\u1ec1n t\u1eeb Ng\u00e2n h\u00e0ng v\u1ec1 V\u00ed ti\u1ec1n m\u1eb7t", "emoji": "\ud83c\udfe7", "example": "/withdraw 500", "name": "withdraw", "preview": {"color": "#57F287", "desc": "\u2705 \u0110\u00e3 r\u00fat th\u00e0nh c\u00f4ng **500** \ud83e\ude99 v\u1ec1 V\u00ed!\u003cbr\u003e\u003cbr\u003e\ud83d\udcb5 **V\u00ed (Wallet):** `500 \ud83e\ude99`\u003cbr\u003e\ud83c\udfe6 **Ng\u00e2n h\u00e0ng (Bank):** `2,500 \ud83e\ude99`", "title": "\ud83c\udfe7 R\u00fat Ti\u1ec1n T\u1eeb Ng\u00e2n H\u00e0ng", "type": "embed"}, "usage": "/withdraw \u003camount\u003e"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🏧</span>
+              <span class="cmd-name">/withdraw</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Rút tiền từ Ngân hàng về Ví tiền mặt</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/withdraw &lt;amount&gt;</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="10" data-name="pay" data-desc="chuyển tiền mặt cho thành viên khác trong server" onclick='openModal({"args": [{"desc": "Th\u00e0nh vi\u00ean nh\u1eadn ti\u1ec1n", "name": "member", "required": true, "type": "Mention"}, {"desc": "S\u1ed1 ti\u1ec1n c\u1ea7n chuy\u1ec3n", "name": "amount", "required": true, "type": "Number"}], "desc": "Chuy\u1ec3n ti\u1ec1n m\u1eb7t cho th\u00e0nh vi\u00ean kh\u00e1c trong server", "emoji": "\ud83d\udcb8", "example": "/pay @Nam 200", "name": "pay", "preview": {"color": "#57F287", "desc": "\u2705 B\u1ea1n \u0111\u00e3 chuy\u1ec3n th\u00e0nh c\u00f4ng **200 \ud83e\ude99** cho @Nam!", "title": "\ud83d\udcb8 Chuy\u1ec3n Ti\u1ec1n Th\u00e0nh C\u00f4ng", "type": "embed"}, "usage": "/pay \u003c@member\u003e \u003camount\u003e"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">💸</span>
+              <span class="cmd-name">/pay</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Chuyển tiền mặt cho thành viên khác trong server</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/pay &lt;@member&gt; &lt;amount&gt;</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="10" data-name="rich" data-desc="bảng xếp hạng đại gia tiền tệ trong server" onclick='openModal({"args": [], "desc": "B\u1ea3ng x\u1ebfp h\u1ea1ng \u0111\u1ea1i gia ti\u1ec1n t\u1ec7 trong server", "emoji": "\ud83c\udfc6", "example": "/rich", "name": "rich", "preview": {"color": "#FEE75C", "desc": "\ud83e\udd47 **Nam** \u2014 `15,400 \ud83e\ude99`\u003cbr\u003e\ud83e\udd48 **Alex** \u2014 `9,850 \ud83e\ude99`\u003cbr\u003e\ud83e\udd49 **C\u00fa** \u2014 `5,200 \ud83e\ude99`", "title": "\ud83c\udfc6 B\u1ea3ng X\u1ebfp H\u1ea1ng \u0110\u1ea1i Gia", "type": "embed"}, "usage": "/rich"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🏆</span>
+              <span class="cmd-name">/rich</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Bảng xếp hạng đại gia tiền tệ trong server</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/rich</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="10" data-name="coinflip" data-desc="cược tiền trò chơi tung đồng xu (ngửa / sấp)" onclick='openModal({"args": [{"desc": "Ch\u1ecdn M\u1eb7t Ng\u1eeda (heads) ho\u1eb7c M\u1eb7t S\u1ea5p (tails)", "name": "choice", "required": true, "type": "Choice"}, {"desc": "S\u1ed1 ti\u1ec1n c\u01b0\u1ee3c", "name": "bet", "required": true, "type": "Number"}], "desc": "C\u01b0\u1ee3c ti\u1ec1n tr\u00f2 ch\u01a1i tung \u0111\u1ed3ng xu (Ng\u1eeda / S\u1ea5p)", "emoji": "\ud83e\ude99", "example": "/coinflip heads 50", "name": "coinflip", "preview": {"color": "#57F287", "desc": "\u0110\u1ed3ng xu r\u01a1i v\u00e0o m\u1eb7t **Ng\u1eeda**!\u003cbr\u003e\ud83c\udf89 B\u1ea1n nh\u1eadn \u0111\u01b0\u1ee3c **+100 \ud83e\ude99**!", "title": "\ud83e\ude99 Th\u1eafng C\u01b0\u1ee3c Tung \u0110\u1ed3ng Xu!", "type": "embed"}, "usage": "/coinflip \u003cheads/tails\u003e \u003cbet\u003e"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🪙</span>
+              <span class="cmd-name">/coinflip</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Cược tiền trò chơi tung đồng xu (Ngửa / Sấp)</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/coinflip &lt;heads/tails&gt; &lt;bet&gt;</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="10" data-name="slots" data-desc="quay hũ slot machine may mắn với nhiều mức nhân thưởng" onclick='openModal({"args": [{"desc": "S\u1ed1 ti\u1ec1n c\u01b0\u1ee3c", "name": "bet", "required": true, "type": "Number"}], "desc": "Quay h\u0169 Slot Machine may m\u1eafn v\u1edbi nhi\u1ec1u m\u1ee9c nh\u00e2n th\u01b0\u1edfng", "emoji": "\ud83c\udfb0", "example": "/slots 50", "name": "slots", "preview": {"color": "#57F287", "desc": "[ \ud83d\udc8e | \ud83d\udc8e | \ud83d\udc8e ]\u003cbr\u003e\ud83c\udf89 B\u1ea1n tr\u00fang x5 v\u00e0 nh\u1eadn \u0111\u01b0\u1ee3c **+250 \ud83e\ude99**!", "title": "\ud83c\udfb0 Th\u1eafng L\u1edbn Slot Machine!", "type": "embed"}, "usage": "/slots \u003cbet\u003e"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🎰</span>
+              <span class="cmd-name">/slots</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Quay hũ Slot Machine may mắn với nhiều mức nhân thưởng</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/slots &lt;bet&gt;</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="10" data-name="blackjack" data-desc="đánh bài xì dách 21 điểm với nhà cái tương tác bằng nút bấm" onclick='openModal({"args": [{"desc": "S\u1ed1 ti\u1ec1n c\u01b0\u1ee3c", "name": "bet", "required": true, "type": "Number"}], "desc": "\u0110\u00e1nh b\u00e0i X\u00ec D\u00e1ch 21 \u0111i\u1ec3m v\u1edbi Nh\u00e0 C\u00e1i t\u01b0\u01a1ng t\u00e1c b\u1eb1ng n\u00fat b\u1ea5m", "emoji": "\ud83c\udccf", "example": "/blackjack 100", "name": "blackjack", "preview": {"color": "#5865F2", "desc": "**B\u00e0i c\u1ee7a b\u1ea1n:** \ud83c\udca1 \ud83c\udcaa (21 \u0111i\u1ec3m)\u003cbr\u003e**Nh\u00e0 c\u00e1i:** \ud83c\udcb1 \ud83c\udcb8 (19 \u0111i\u1ec3m)\u003cbr\u003e\ud83c\udf89 **B\u1ea0N TH\u1eaeNG!** Nh\u1eadn \u0111\u01b0\u1ee3c **+200 \ud83e\ude99**!", "title": "\ud83c\udccf \u0110\u00e1nh B\u00e0i X\u00ec D\u00e1ch (Blackjack)", "type": "embed"}, "usage": "/blackjack \u003cbet\u003e"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🃏</span>
+              <span class="cmd-name">/blackjack</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Đánh bài Xì Dách 21 điểm với Nhà Cái tương tác bằng nút bấm</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/blackjack &lt;bet&gt;</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="10" data-name="shop" data-desc="xem danh sách các role đang được bán trong shop server" onclick='openModal({"args": [], "desc": "Xem danh s\u00e1ch c\u00e1c Role \u0111ang \u0111\u01b0\u1ee3c b\u00e1n trong shop server", "emoji": "\ud83d\uded2", "example": "/shop", "name": "shop", "preview": {"color": "#5865F2", "desc": "\u2022 **`#1` VIP Member** \u2014 `500 \ud83e\ude99` (C\u00f2n 10)\u003cbr\u003e\u2022 **`#2` Pro Gamer** \u2014 `1,000 \ud83e\ude99` (V\u00f4 h\u1ea1n)\u003cbr\u003e\u003cbr\u003eD\u00f9ng `/buy \u003cID\u003e` \u0111\u1ec3 mua.", "title": "\ud83d\uded2 C\u1eeda H\u00e0ng Server", "type": "embed"}, "usage": "/shop"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🛒</span>
+              <span class="cmd-name">/shop</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Xem danh sách các Role đang được bán trong shop server</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/shop</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="10" data-name="buy" data-desc="mua role trong shop server bằng tiền ảo" onclick='openModal({"args": [{"desc": "ID v\u1eadt ph\u1ea9m trong shop", "name": "item_id", "required": true, "type": "Number"}], "desc": "Mua Role trong shop server b\u1eb1ng ti\u1ec1n \u1ea3o", "emoji": "\ud83d\udecd\ufe0f", "example": "/buy 1", "name": "buy", "preview": {"text": "\ud83c\udf89 B\u1ea1n \u0111\u00e3 mua th\u00e0nh c\u00f4ng **VIP Member**!", "type": "text"}, "usage": "/buy \u003citem_id\u003e"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🛍️</span>
+              <span class="cmd-name">/buy</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Mua Role trong shop server bằng tiền ảo</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/buy &lt;item_id&gt;</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="10" data-name="work" data-desc="lao động nghề nghiệp kiếm tiền lương vào ví (cooldown 1 giờ)" onclick='openModal({"args": [], "desc": "Lao \u0111\u1ed9ng ngh\u1ec1 nghi\u1ec7p ki\u1ebfm ti\u1ec1n l\u01b0\u01a1ng v\u00e0o v\u00ed (Cooldown 1 gi\u1edd)", "emoji": "\ud83d\udcbc", "example": "/work", "name": "work", "preview": {"color": "#57F287", "desc": "@Nam \u0111\u00e3 l\u00e0m c\u00f4ng vi\u1ec7c **L\u1eadp tr\u00ecnh vi\u00ean Fullstack \ud83d\udcbb** v\u00e0 nh\u1eadn \u0111\u01b0\u1ee3c ti\u1ec1n l\u01b0\u01a1ng **+180 \ud83e\ude99**!", "title": "\ud83d\udcbc Lao \u0110\u1ed9ng H\u0103ng Say", "type": "embed"}, "usage": "/work"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">💼</span>
+              <span class="cmd-name">/work</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Lao động nghề nghiệp kiếm tiền lương vào ví (Cooldown 1 giờ)</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/work</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="10" data-name="fish" data-desc="câu cá thư giãn và tìm kiếm các loài thủy hải sản quý hiếm (cooldown 15 phút)" onclick='openModal({"args": [], "desc": "C\u00e2u c\u00e1 th\u01b0 gi\u00e3n v\u00e0 t\u00ecm ki\u1ebfm c\u00e1c lo\u00e0i th\u1ee7y h\u1ea3i s\u1ea3n qu\u00fd hi\u1ebfm (Cooldown 15 ph\u00fat)", "emoji": "\ud83c\udfa3", "example": "/fish", "name": "fish", "preview": {"color": "#3498DB", "desc": "\ud83c\udf0a B\u1ea1n \u0111\u00e3 qu\u0103ng c\u1ea7n v\u00e0 c\u00e2u \u0111\u01b0\u1ee3c **\ud83c\udf63 C\u00e1 H\u1ed3i Nauy** (*Hi\u1ebfm*)!\u003cbr\u003e\ud83d\udcb0 Gi\u00e1 tr\u1ecb \u01b0\u1edbc t\u00ednh: **120 \ud83e\ude99** (\u0111\u00e3 l\u01b0u v\u00e0o t\u00fai \u0111\u1ed3).", "title": "\ud83c\udfa3 \u0110i C\u00e2u C\u00e1 Th\u01b0 Gi\u00e3n", "type": "embed"}, "usage": "/fish"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🎣</span>
+              <span class="cmd-name">/fish</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Câu cá thư giãn và tìm kiếm các loài thủy hải sản quý hiếm (Cooldown 15 phút)</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/fish</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="10" data-name="hunt" data-desc="đi săn thú trong rừng và tìm kiếm các loài sinh vật quý hiếm (cooldown 15 phút)" onclick='openModal({"args": [], "desc": "\u0110i s\u0103n th\u00fa trong r\u1eebng v\u00e0 t\u00ecm ki\u1ebfm c\u00e1c lo\u00e0i sinh v\u1eadt qu\u00fd hi\u1ebfm (Cooldown 15 ph\u00fat)", "emoji": "\ud83c\udff9", "example": "/hunt", "name": "hunt", "preview": {"color": "#E67E22", "desc": "\ud83c\udf32 B\u1ea1n \u0111\u00e3 ti\u1ebfn v\u00e0o r\u1eebng s\u00e2u v\u00e0 s\u0103n \u0111\u01b0\u1ee3c **\ud83e\udd8c H\u01b0\u01a1u Sao \u0110\u1ed1m B\u1ea1c** (*Hi\u1ebfm*)!\u003cbr\u003e\ud83d\udcb0 Gi\u00e1 tr\u1ecb \u01b0\u1edbc t\u00ednh: **130 \ud83e\ude99** (\u0111\u00e3 l\u01b0u v\u00e0o t\u00fai \u0111\u1ed3).", "title": "\ud83c\udff9 \u0110i S\u0103n B\u1eafn Trong R\u1eebng", "type": "embed"}, "usage": "/hunt"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🏹</span>
+              <span class="cmd-name">/hunt</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Đi săn thú trong rừng và tìm kiếm các loài sinh vật quý hiếm (Cooldown 15 phút)</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/hunt</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="10" data-name="inventory" data-desc="xem túi đồ cá nhân và quản lý các vật phẩm bạn đang sở hữu" onclick='openModal({"args": [], "desc": "Xem t\u00fai \u0111\u1ed3 c\u00e1 nh\u00e2n v\u00e0 qu\u1ea3n l\u00fd c\u00e1c v\u1eadt ph\u1ea9m b\u1ea1n \u0111ang s\u1edf h\u1eefu", "emoji": "\ud83c\udf92", "example": "/inventory", "name": "inventory", "preview": {"color": "#5865F2", "desc": "\ud83d\udfe1 **Huy\u1ec1n Tho\u1ea1i:**\u003cbr\u003e\u2022 **\ud83d\udc09 R\u1ed3ng Bi\u1ec3n Leviathan** x1 (3,000 \ud83e\ude99/m\u00f3n)\u003cbr\u003e\u003cbr\u003e\ud83d\udfe2 **Hi\u1ebfm:**\u003cbr\u003e\u2022 **\ud83c\udf63 C\u00e1 H\u1ed3i Nauy** x2 (120 \ud83e\ude99/m\u00f3n)", "title": "\ud83c\udf92 T\u00fai \u0110\u1ed3 C\u00e1 Nh\u00e2n \u2014 Nam", "type": "embed"}, "usage": "/inventory"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🎒</span>
+              <span class="cmd-name">/inventory</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Xem túi đồ cá nhân và quản lý các vật phẩm bạn đang sở hữu</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/inventory</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="10" data-name="sell" data-desc="bán vật phẩm trong túi đồ của bạn để thu tiền mặt vào ví" onclick='openModal({"args": [{"desc": "M\u00e3 ho\u1eb7c t\u00ean v\u1eadt ph\u1ea9m c\u1ea7n b\u00e1n (h\u1ed7 tr\u1ee3 autocomplete)", "name": "item_id", "required": true, "type": "Choice"}, {"desc": "S\u1ed1 l\u01b0\u1ee3ng c\u1ea7n b\u00e1n (m\u1eb7c \u0111\u1ecbnh: 1)", "name": "quantity", "required": false, "type": "Number"}], "desc": "B\u00e1n v\u1eadt ph\u1ea9m trong t\u00fai \u0111\u1ed3 c\u1ee7a b\u1ea1n \u0111\u1ec3 thu ti\u1ec1n m\u1eb7t v\u00e0o v\u00ed", "emoji": "\ud83c\udff7\ufe0f", "example": "/sell ca_hoi 2", "name": "sell", "preview": {"color": "#57F287", "desc": "\u2705 B\u1ea1n \u0111\u00e3 b\u00e1n th\u00e0nh c\u00f4ng **2x \ud83c\udf63 C\u00e1 H\u1ed3i Nauy** v\u00e0 nh\u1eadn \u0111\u01b0\u1ee3c **+240 \ud83e\ude99** v\u00e0o v\u00ed!", "title": "\ud83d\udcb0 B\u00e1n V\u1eadt Ph\u1ea9m Th\u00e0nh C\u00f4ng", "type": "embed"}, "usage": "/sell \u003citem_id\u003e [quantity]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🏷️</span>
+              <span class="cmd-name">/sell</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Bán vật phẩm trong túi đồ của bạn để thu tiền mặt vào ví</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/sell &lt;item_id&gt; [quantity]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+
+
+
+        <div class="cmd-card" data-cat="11" data-name="voice lock" data-desc="khóa phòng voice cá nhân (chỉ người được mời mới vào được)" onclick='openModal({"args": [], "desc": "Kh\u00f3a ph\u00f2ng voice c\u00e1 nh\u00e2n (ch\u1ec9 ng\u01b0\u1eddi \u0111\u01b0\u1ee3c m\u1eddi m\u1edbi v\u00e0o \u0111\u01b0\u1ee3c)", "emoji": "\ud83d\udd12", "example": "/voice lock", "name": "voice lock", "preview": {"text": "\ud83d\udd12 \u0110\u00e3 KH\u00d3A ph\u00f2ng voice ri\u00eang c\u1ee7a b\u1ea1n!", "type": "text"}, "usage": "/voice lock"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔒</span>
+              <span class="cmd-name">/voice lock</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Khóa phòng voice cá nhân (chỉ người được mời mới vào được)</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/voice lock</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="11" data-name="voice unlock" data-desc="mở khóa phòng voice cá nhân cho mọi người cùng vào" onclick='openModal({"args": [], "desc": "M\u1edf kh\u00f3a ph\u00f2ng voice c\u00e1 nh\u00e2n cho m\u1ecdi ng\u01b0\u1eddi c\u00f9ng v\u00e0o", "emoji": "\ud83d\udd13", "example": "/voice unlock", "name": "voice unlock", "preview": {"text": "\ud83d\udd13 \u0110\u00e3 M\u1ede KH\u00d3A ph\u00f2ng voice cho t\u1ea5t c\u1ea3 th\u00e0nh vi\u00ean!", "type": "text"}, "usage": "/voice unlock"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔓</span>
+              <span class="cmd-name">/voice unlock</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Mở khóa phòng voice cá nhân cho mọi người cùng vào</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/voice unlock</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="11" data-name="voice limit" data-desc="đặt giới hạn số lượng người tối đa trong phòng voice" onclick='openModal({"args": [{"desc": "S\u1ed1 ng\u01b0\u1eddi t\u1ed1i \u0111a (0 = v\u00f4 h\u1ea1n)", "name": "limit", "required": true, "type": "Number"}], "desc": "\u0110\u1eb7t gi\u1edbi h\u1ea1n s\u1ed1 l\u01b0\u1ee3ng ng\u01b0\u1eddi t\u1ed1i \u0111a trong ph\u00f2ng voice", "emoji": "\ud83d\udc65", "example": "/voice limit 5", "name": "voice limit", "preview": {"text": "\u2705 \u0110\u00e3 \u0111\u1eb7t gi\u1edbi h\u1ea1n ph\u00f2ng th\u00e0nh **5 ng\u01b0\u1eddi**!", "type": "text"}, "usage": "/voice limit \u003cnumber\u003e"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">👥</span>
+              <span class="cmd-name">/voice limit</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Đặt giới hạn số lượng người tối đa trong phòng voice</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/voice limit &lt;number&gt;</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="11" data-name="voice rename" data-desc="đổi tên phòng voice cá nhân của bạn" onclick='openModal({"args": [{"desc": "T\u00ean ph\u00f2ng m\u1edbi", "name": "name", "required": true, "type": "Text"}], "desc": "\u0110\u1ed5i t\u00ean ph\u00f2ng voice c\u00e1 nh\u00e2n c\u1ee7a b\u1ea1n", "emoji": "\u270f\ufe0f", "example": "/voice rename Ph\u00f2ng Ch\u01a1i Game", "name": "voice rename", "preview": {"text": "\u2705 \u0110\u00e3 \u0111\u1ed5i t\u00ean ph\u00f2ng voice th\u00e0nh: **Ph\u00f2ng Ch\u01a1i Game**!", "type": "text"}, "usage": "/voice rename \u003cname\u003e"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">✏️</span>
+              <span class="cmd-name">/voice rename</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Đổi tên phòng voice cá nhân của bạn</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/voice rename &lt;name&gt;</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+
+
+
+        <div class="cmd-card" data-cat="12" data-name="customcmd list" data-desc="xem danh sách các lệnh tùy biến và auto-responders trong server" onclick='openModal({"args": [], "desc": "Xem danh s\u00e1ch c\u00e1c l\u1ec7nh t\u00f9y bi\u1ebfn v\u00e0 auto-responders trong server", "emoji": "\ud83d\udccb", "example": "/customcmd list", "name": "customcmd list", "preview": {"color": "#5865F2", "desc": "\u2022 **`!ip`** `[exact]` \u2014 45 l\u1ea7n s\u1eed d\u1ee5ng\u003cbr\u003e\u2022 **`!rules`** `[exact]` \u2014 120 l\u1ea7n s\u1eed d\u1ee5ng", "title": "\u26a1 Danh S\u00e1ch L\u1ec7nh T\u00f9y Bi\u1ebfn", "type": "embed"}, "usage": "/customcmd list"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">📋</span>
+              <span class="cmd-name">/customcmd list</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Xem danh sách các lệnh tùy biến và auto-responders trong server</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/customcmd list</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="12" data-name="customcmd add" data-desc="thêm một lệnh phản hồi tự động nhanh bằng văn bản" onclick='openModal({"args": [{"desc": "T\u1eeb kh\u00f3a k\u00edch ho\u1ea1t (VD: !ip)", "name": "trigger", "required": true, "type": "Text"}, {"desc": "N\u1ed9i dung ph\u1ea3n h\u1ed3i (h\u1ed7 tr\u1ee3 {user}, {server})", "name": "response", "required": true, "type": "Text"}], "desc": "Th\u00eam m\u1ed9t l\u1ec7nh ph\u1ea3n h\u1ed3i t\u1ef1 \u0111\u1ed9ng nhanh b\u1eb1ng v\u0103n b\u1ea3n", "emoji": "\u2795", "example": "/customcmd add !ip IP server l\u00e0 play.example.com", "name": "customcmd add", "preview": {"text": "\u2705 \u0110\u00e3 t\u1ea1o l\u1ec7nh t\u00f9y bi\u1ebfn m\u1edbi: **`!ip`**!", "type": "text"}, "usage": "/customcmd add \u003ctrigger\u003e \u003cresponse\u003e"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">➕</span>
+              <span class="cmd-name">/customcmd add</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Thêm một lệnh phản hồi tự động nhanh bằng văn bản</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/customcmd add &lt;trigger&gt; &lt;response&gt;</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="12" data-name="customcmd delete" data-desc="xóa một lệnh tùy biến trong server" onclick='openModal({"args": [{"desc": "T\u1eeb kh\u00f3a c\u1ee7a l\u1ec7nh c\u1ea7n x\u00f3a", "name": "trigger", "required": true, "type": "Text"}], "desc": "X\u00f3a m\u1ed9t l\u1ec7nh t\u00f9y bi\u1ebfn trong server", "emoji": "\ud83d\uddd1\ufe0f", "example": "/customcmd delete !ip", "name": "customcmd delete", "preview": {"text": "\ud83d\uddd1\ufe0f \u0110\u00e3 x\u00f3a l\u1ec7nh t\u00f9y bi\u1ebfn: **`!ip`**!", "type": "text"}, "usage": "/customcmd delete \u003ctrigger\u003e"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🗑️</span>
+              <span class="cmd-name">/customcmd delete</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Xóa một lệnh tùy biến trong server</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/customcmd delete &lt;trigger&gt;</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+
+
+
+        <div class="cmd-card" data-cat="13" data-name="ask" data-desc="đặt câu hỏi thông minh cho trợ lý ai google gemini 2.0" onclick='openModal({"args": [{"desc": "C\u00e2u h\u1ecfi c\u1ea7n gi\u1ea3i \u0111\u00e1p", "name": "prompt", "required": true, "type": "Text"}, {"desc": "H\u00ecnh \u1ea3nh \u0111\u00ednh k\u00e8m \u0111\u1ec3 ph\u00e2n t\u00edch", "name": "image", "required": false, "type": "Attachment"}, {"desc": "B\u1eadt tra c\u1ee9u Internet qua DuckDuckGo (True/False)", "name": "web", "required": false, "type": "Boolean"}], "desc": "\u0110\u1eb7t c\u00e2u h\u1ecfi th\u00f4ng minh cho tr\u1ee3 l\u00fd AI Google Gemini 2.0", "emoji": "\ud83d\udca1", "example": "/ask Tin t\u1ee9c c\u00f4ng ngh\u1ec7 h\u00f4m nay web:True", "name": "ask", "preview": {"color": "#5865F2", "desc": "H\u1ed1 \u0111en l\u00e0 m\u1ed9t v\u00f9ng kh\u00f4ng gian c\u00f3 tr\u01b0\u1eddng h\u1ea5p d\u1eabn m\u1ea1nh \u0111\u1ebfn m\u1ee9c kh\u00f4ng v\u1eadt ch\u1ea5t hay b\u1ee9c x\u1ea1 n\u00e0o c\u00f3 th\u1ec3 tho\u00e1t ra...", "title": "\ud83e\udd16 Tr\u1ee3 L\u00fd AI Zeryn", "type": "embed"}, "usage": "/ask \u003cprompt\u003e [image] [web]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">💡</span>
+              <span class="cmd-name">/ask</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Đặt câu hỏi thông minh cho trợ lý AI Google Gemini 2.0</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/ask &lt;prompt&gt; [image] [web]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="13" data-name="summarize" data-desc="đọc và tóm tắt ngắn gọn các tin nhắn gần nhất trong kênh chat" onclick='openModal({"args": [{"desc": "S\u1ed1 l\u01b0\u1ee3ng tin nh\u1eafn c\u1ea7n t\u00f3m t\u1eaft (10-50)", "name": "limit", "required": false, "type": "Number"}, {"desc": "\u0110\u01b0\u1eddng link URL b\u00e0i vi\u1ebft c\u1ea7n t\u00f3m t\u1eaft", "name": "url", "required": false, "type": "Text"}], "desc": "\u0110\u1ecdc v\u00e0 t\u00f3m t\u1eaft ng\u1eafn g\u1ecdn c\u00e1c tin nh\u1eafn g\u1ea7n nh\u1ea5t trong k\u00eanh chat", "emoji": "\ud83d\udccb", "example": "/summarize url:https://vnexpress.net/...", "name": "summarize", "preview": {"color": "#FEE75C", "desc": "\u2022 **Ch\u1ee7 \u0111\u1ec1 ch\u00ednh:** M\u1ecdi ng\u01b0\u1eddi \u0111ang b\u00e0n v\u1ec1 k\u1ebf ho\u1ea1ch ch\u01a1i game cu\u1ed1i tu\u1ea7n.\u003cbr\u003e\u2022 **Quy\u1ebft \u0111\u1ecbnh:** Th\u1ed1ng nh\u1ea5t ch\u01a1i Valorant l\u00fac 20h t\u1ed1i th\u1ee9 7.", "title": "\ud83d\udccb T\u00f3m T\u1eaft Cu\u1ed9c Tr\u00f2 Chuy\u1ec7n", "type": "embed"}, "usage": "/summarize [limit] [url]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">📋</span>
+              <span class="cmd-name">/summarize</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Đọc và tóm tắt ngắn gọn các tin nhắn gần nhất trong kênh chat</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/summarize [limit] [url]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+
+
+
+        <div class="cmd-card" data-cat="14" data-name="kick" data-desc="đuổi thành viên khỏi server" onclick='openModal({"args": [{"desc": "Th\u00e0nh vi\u00ean c\u1ea7n kick", "name": "member", "required": true, "type": "User"}, {"desc": "L\u00fd do \u0111u\u1ed5i", "name": "reason", "required": false, "type": "Text"}], "desc": "\u0110u\u1ed5i th\u00e0nh vi\u00ean kh\u1ecfi server", "emoji": "\ud83d\udd28", "example": "/kick @User Vi ph\u1ea1m n\u1ed9i quy", "name": "kick", "preview": {"text": "\ud83d\udd28 @User \u0111\u00e3 b\u1ecb \u0111u\u1ed5i kh\u1ecfi server.", "type": "text"}, "usage": "/kick [member] [reason]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔨</span>
+              <span class="cmd-name">/kick</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Đuổi thành viên khỏi server</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/kick [member] [reason]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="14" data-name="ban" data-desc="cấm thành viên khỏi server" onclick='openModal({"args": [{"desc": "Th\u00e0nh vi\u00ean c\u1ea7n c\u1ea5m", "name": "member", "required": true, "type": "User"}, {"desc": "L\u00fd do c\u1ea5m", "name": "reason", "required": false, "type": "Text"}, {"desc": "S\u1ed1 ng\u00e0y tin nh\u1eafn c\u1ea7n x\u00f3a (0-7)", "name": "delete_days", "required": false, "type": "Number"}], "desc": "C\u1ea5m th\u00e0nh vi\u00ean kh\u1ecfi server", "emoji": "\u26d4", "example": "/ban @User Spam ph\u00e1 ho\u1ea1i 1", "name": "ban", "preview": {"text": "\u26d4 @User \u0111\u00e3 b\u1ecb c\u1ea5m kh\u1ecfi server.", "type": "text"}, "usage": "/ban [member] [reason] [delete_days]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">⛔</span>
+              <span class="cmd-name">/ban</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Cấm thành viên khỏi server</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/ban [member] [reason] [delete_days]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="14" data-name="unban" data-desc="hủy cấm người dùng theo id" onclick='openModal({"args": [{"desc": "ID ng\u01b0\u1eddi d\u00f9ng", "name": "user_id", "required": true, "type": "Text"}, {"desc": "L\u00fd do h\u1ee7y c\u1ea5m", "name": "reason", "required": false, "type": "Text"}], "desc": "H\u1ee7y c\u1ea5m ng\u01b0\u1eddi d\u00f9ng theo ID", "emoji": "\u2705", "example": "/unban 123456789 H\u1ebft h\u1ea1n ph\u1ea1t", "name": "unban", "preview": {"text": "\u2705 \u0110\u00e3 h\u1ee7y c\u1ea5m th\u00e0nh c\u00f4ng cho ID 123456789.", "type": "text"}, "usage": "/unban [user_id] [reason]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">✅</span>
+              <span class="cmd-name">/unban</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Hủy cấm người dùng theo ID</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/unban [user_id] [reason]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="14" data-name="timeout" data-desc="khóa chat tạm thời (mute)" onclick='openModal({"args": [{"desc": "Th\u00e0nh vi\u00ean c\u1ea7n mute", "name": "member", "required": true, "type": "User"}, {"desc": "Th\u1eddi l\u01b0\u1ee3ng (10m, 2h, 1d)", "name": "duration", "required": true, "type": "Text"}, {"desc": "L\u00fd do kh\u00f3a chat", "name": "reason", "required": false, "type": "Text"}], "desc": "Kh\u00f3a chat t\u1ea1m th\u1eddi (Mute)", "emoji": "\ud83d\udd07", "example": "/timeout @User 10m Spam chat", "name": "timeout", "preview": {"text": "\ud83d\udd07 @User \u0111\u00e3 b\u1ecb kh\u00f3a chat 10m.", "type": "text"}, "usage": "/timeout [member] [duration] [reason]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔇</span>
+              <span class="cmd-name">/timeout</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Khóa chat tạm thời (Mute)</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/timeout [member] [duration] [reason]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="14" data-name="untimeout" data-desc="gỡ khóa chat" onclick='openModal({"args": [{"desc": "Th\u00e0nh vi\u00ean c\u1ea7n g\u1ee1 mute", "name": "member", "required": true, "type": "User"}, {"desc": "L\u00fd do", "name": "reason", "required": false, "type": "Text"}], "desc": "G\u1ee1 kh\u00f3a chat", "emoji": "\ud83d\udd0a", "example": "/untimeout @User \u00c2n x\u00e1", "name": "untimeout", "preview": {"text": "\ud83d\udd0a \u0110\u00e3 g\u1ee1 kh\u00f3a chat cho @User.", "type": "text"}, "usage": "/untimeout [member] [reason]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔊</span>
+              <span class="cmd-name">/untimeout</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Gỡ khóa chat</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/untimeout [member] [reason]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="14" data-name="warn" data-desc="cảnh cáo thành viên" onclick='openModal({"args": [{"desc": "Th\u00e0nh vi\u00ean b\u1ecb c\u1ea3nh c\u00e1o", "name": "member", "required": true, "type": "User"}, {"desc": "L\u00fd do c\u1ea3nh c\u00e1o", "name": "reason", "required": true, "type": "Text"}], "desc": "C\u1ea3nh c\u00e1o th\u00e0nh vi\u00ean", "emoji": "\u26a0\ufe0f", "example": "/warn @User D\u00f9ng t\u1eeb ng\u1eef kh\u00f4ng ph\u00f9 h\u1ee3p", "name": "warn", "preview": {"color": "#FEE75C", "desc": "**Th\u00e0nh vi\u00ean:** @User\u003cbr\u003e**L\u00fd do:** D\u00f9ng t\u1eeb ng\u1eef kh\u00f4ng ph\u00f9 h\u1ee3p\u003cbr\u003e**T\u1ed5ng c\u1ea3nh c\u00e1o:** 1", "title": "\u26a0\ufe0f C\u1ea3nh C\u00e1o Th\u00e0nh Vi\u00ean", "type": "embed"}, "usage": "/warn [member] [reason]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">⚠️</span>
+              <span class="cmd-name">/warn</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Cảnh cáo thành viên</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/warn [member] [reason]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="14" data-name="warnings" data-desc="xem lịch sử cảnh cáo" onclick='openModal({"args": [{"desc": "Th\u00e0nh vi\u00ean c\u1ea7n xem (m\u1eb7c \u0111\u1ecbnh: b\u1ea3n th\u00e2n)", "name": "member", "required": false, "type": "User"}], "desc": "Xem l\u1ecbch s\u1eed c\u1ea3nh c\u00e1o", "emoji": "\ud83d\udccb", "example": "/warnings @User", "name": "warnings", "preview": {"color": "#FEE75C", "desc": "`#1` \u2014 D\u00f9ng t\u1eeb ng\u1eef kh\u00f4ng ph\u00f9 h\u1ee3p (10 ph\u00fat tr\u01b0\u1edbc)", "title": "\ud83d\udccb C\u1ea3nh c\u00e1o c\u1ee7a User", "type": "embed"}, "usage": "/warnings [member]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">📋</span>
+              <span class="cmd-name">/warnings</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Xem lịch sử cảnh cáo</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/warnings [member]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="14" data-name="delwarn" data-desc="xóa cảnh cáo theo id" onclick='openModal({"args": [{"desc": "ID c\u1ea3nh c\u00e1o c\u1ea7n x\u00f3a", "name": "warn_id", "required": true, "type": "Number"}], "desc": "X\u00f3a c\u1ea3nh c\u00e1o theo ID", "emoji": "\ud83d\uddd1\ufe0f", "example": "/delwarn 1", "name": "delwarn", "preview": {"text": "\u2705 \u0110\u00e3 x\u00f3a c\u1ea3nh c\u00e1o #1.", "type": "text"}, "usage": "/delwarn [warn_id]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🗑️</span>
+              <span class="cmd-name">/delwarn</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Xóa cảnh cáo theo ID</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/delwarn [warn_id]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="14" data-name="clear" data-desc="xóa tin nhắn hàng loạt" onclick='openModal({"args": [{"desc": "S\u1ed1 tin nh\u1eafn c\u1ea7n x\u00f3a (1-100)", "name": "amount", "required": true, "type": "Number"}, {"desc": "Ch\u1ec9 x\u00f3a tin c\u1ee7a ng\u01b0\u1eddi n\u00e0y", "name": "member", "required": false, "type": "User"}], "desc": "X\u00f3a tin nh\u1eafn h\u00e0ng lo\u1ea1t", "emoji": "\ud83e\uddf9", "example": "/clear 20", "name": "clear", "preview": {"text": "\ud83d\uddd1\ufe0f \u0110\u00e3 x\u00f3a 20 tin nh\u1eafn.", "type": "text"}, "usage": "/clear [amount] [member]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🧹</span>
+              <span class="cmd-name">/clear</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Xóa tin nhắn hàng loạt</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/clear [amount] [member]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="14" data-name="slowmode" data-desc="đặt chế độ chat chậm" onclick='openModal({"args": [{"desc": "Th\u1eddi gian ch\u1edd (0 = t\u1eaft)", "name": "seconds", "required": true, "type": "Number"}, {"desc": "K\u00eanh \u00e1p d\u1ee5ng", "name": "channel", "required": false, "type": "Channel"}], "desc": "\u0110\u1eb7t ch\u1ebf \u0111\u1ed9 chat ch\u1eadm", "emoji": "\ud83d\udc0c", "example": "/slowmode 5", "name": "slowmode", "preview": {"text": "\ud83d\udc0c \u0110\u00e3 b\u1eadt slowmode 5s.", "type": "text"}, "usage": "/slowmode [seconds] [channel]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🐌</span>
+              <span class="cmd-name">/slowmode</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Đặt chế độ chat chậm</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/slowmode [seconds] [channel]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="14" data-name="lock" data-desc="khóa kênh chat" onclick='openModal({"args": [{"desc": "K\u00eanh c\u1ea7n kh\u00f3a", "name": "channel", "required": false, "type": "Channel"}], "desc": "Kh\u00f3a k\u00eanh chat", "emoji": "\ud83d\udd12", "example": "/lock", "name": "lock", "preview": {"text": "\ud83d\udd12 K\u00eanh \u0111\u00e3 b\u1ecb kh\u00f3a.", "type": "text"}, "usage": "/lock [channel]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔒</span>
+              <span class="cmd-name">/lock</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Khóa kênh chat</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/lock [channel]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="14" data-name="unlock" data-desc="mở khóa kênh chat" onclick='openModal({"args": [{"desc": "K\u00eanh c\u1ea7n m\u1edf kh\u00f3a", "name": "channel", "required": false, "type": "Channel"}], "desc": "M\u1edf kh\u00f3a k\u00eanh chat", "emoji": "\ud83d\udd13", "example": "/unlock", "name": "unlock", "preview": {"text": "\ud83d\udd13 K\u00eanh \u0111\u00e3 \u0111\u01b0\u1ee3c m\u1edf kh\u00f3a.", "type": "text"}, "usage": "/unlock [channel]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔓</span>
+              <span class="cmd-name">/unlock</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Mở khóa kênh chat</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/unlock [channel]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+
+
+
+        <div class="cmd-card" data-cat="15" data-name="hug" data-desc="ôm ai đó thật ấm áp" onclick='openModal({"args": [{"desc": "Ng\u01b0\u1eddi b\u1ea1n mu\u1ed1n \u00f4m", "name": "member", "required": true, "type": "User"}], "desc": "\u00d4m ai \u0111\u00f3 th\u1eadt \u1ea5m \u00e1p", "emoji": "\ud83e\udd17", "example": "/hug @Friend", "name": "hug", "preview": {"text": "\ud83e\udd17 @User \u00f4m @Friend th\u1eadt \u1ea5m \u00e1p!", "type": "text"}, "usage": "/hug [member]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🤗</span>
+              <span class="cmd-name">/hug</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Ôm ai đó thật ấm áp</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/hug [member]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="15" data-name="pat" data-desc="xoa đầu ai đó" onclick='openModal({"args": [{"desc": "Ng\u01b0\u1eddi b\u1ea1n mu\u1ed1n xoa \u0111\u1ea7u", "name": "member", "required": true, "type": "User"}], "desc": "Xoa \u0111\u1ea7u ai \u0111\u00f3", "emoji": "\ud83d\ude0a", "example": "/pat @Friend", "name": "pat", "preview": {"text": "\ud83d\ude0a @User xoa \u0111\u1ea7u @Friend th\u1eadt d\u1ec5 th\u01b0\u01a1ng!", "type": "text"}, "usage": "/pat [member]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">😊</span>
+              <span class="cmd-name">/pat</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Xoa đầu ai đó</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/pat [member]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="15" data-name="kiss" data-desc="hôn ai đó" onclick='openModal({"args": [{"desc": "Ng\u01b0\u1eddi b\u1ea1n mu\u1ed1n h\u00f4n", "name": "member", "required": true, "type": "User"}], "desc": "H\u00f4n ai \u0111\u00f3", "emoji": "\ud83d\ude18", "example": "/kiss @Crush", "name": "kiss", "preview": {"text": "\ud83d\ude18 @User h\u00f4n @Crush! \ud83d\udc8b", "type": "text"}, "usage": "/kiss [member]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">😘</span>
+              <span class="cmd-name">/kiss</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Hôn ai đó</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/kiss [member]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="15" data-name="slap" data-desc="tát ai đó" onclick='openModal({"args": [{"desc": "Ng\u01b0\u1eddi b\u1ecb t\u00e1t", "name": "member", "required": true, "type": "User"}], "desc": "T\u00e1t ai \u0111\u00f3", "emoji": "\ud83d\udc4b", "example": "/slap @Friend", "name": "slap", "preview": {"text": "\ud83d\udc4b @User t\u00e1t @Friend! Ouch!", "type": "text"}, "usage": "/slap [member]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">👋</span>
+              <span class="cmd-name">/slap</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Tát ai đó</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/slap [member]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="15" data-name="feed" data-desc="đút cho ai đó ăn" onclick='openModal({"args": [{"desc": "Ng\u01b0\u1eddi \u0111\u01b0\u1ee3c \u0111\u00fat \u0103n", "name": "member", "required": true, "type": "User"}], "desc": "\u0110\u00fat cho ai \u0111\u00f3 \u0103n", "emoji": "\ud83c\udf59", "example": "/feed @Friend", "name": "feed", "preview": {"text": "\ud83c\udf59 @User \u0111\u00fat cho @Friend \u0103n! Ngon kh\u00f4ng?", "type": "text"}, "usage": "/feed [member]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🍙</span>
+              <span class="cmd-name">/feed</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Đút cho ai đó ăn</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/feed [member]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="15" data-name="cuddle" data-desc="ôm ấp ai đó" onclick='openModal({"args": [{"desc": "Ng\u01b0\u1eddi b\u1ea1n mu\u1ed1n c\u01b0ng n\u1ef1ng", "name": "member", "required": true, "type": "User"}], "desc": "\u00d4m \u1ea5p ai \u0111\u00f3", "emoji": "\ud83e\uddf8", "example": "/cuddle @Friend", "name": "cuddle", "preview": {"text": "\ud83e\uddf8 @User c\u01b0ng n\u1ef1ng @Friend th\u1eadt \u0111\u00e1ng y\u00eau!", "type": "text"}, "usage": "/cuddle [member]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🧸</span>
+              <span class="cmd-name">/cuddle</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Ôm ấp ai đó</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/cuddle [member]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="15" data-name="poke" data-desc="chọc má ai đó" onclick='openModal({"args": [{"desc": "Ng\u01b0\u1eddi b\u1ecb ch\u1ecdc", "name": "member", "required": true, "type": "User"}], "desc": "Ch\u1ecdc m\u00e1 ai \u0111\u00f3", "emoji": "\ud83d\udc49", "example": "/poke @Friend", "name": "poke", "preview": {"text": "\ud83d\udc49 @User ch\u1ecdc m\u00e1 @Friend!", "type": "text"}, "usage": "/poke [member]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">👉</span>
+              <span class="cmd-name">/poke</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Chọc má ai đó</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/poke [member]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="15" data-name="highfive" data-desc="đập tay với ai đó" onclick='openModal({"args": [{"desc": "Ng\u01b0\u1eddi \u0111\u1eadp tay c\u00f9ng", "name": "member", "required": true, "type": "User"}], "desc": "\u0110\u1eadp tay v\u1edbi ai \u0111\u00f3", "emoji": "\u270b", "example": "/highfive @Friend", "name": "highfive", "preview": {"text": "\u270b @User \u0111\u1eadp tay v\u1edbi @Friend! \ud83c\udf89", "type": "text"}, "usage": "/highfive [member]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">✋</span>
+              <span class="cmd-name">/highfive</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Đập tay với ai đó</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/highfive [member]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="15" data-name="cry" data-desc="khóc biểu cảm" onclick='openModal({"args": [], "desc": "Kh\u00f3c bi\u1ec3u c\u1ea3m", "emoji": "\ud83d\ude22", "example": "/cry", "name": "cry", "preview": {"text": "\ud83d\ude22 @User \u0111ang kh\u00f3c... ai an \u1ee7i \u0111i!", "type": "text"}, "usage": "/cry"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">😢</span>
+              <span class="cmd-name">/cry</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Khóc biểu cảm</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/cry</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="15" data-name="dance" data-desc="nhảy múa vui vẻ" onclick='openModal({"args": [], "desc": "Nh\u1ea3y m\u00faa vui v\u1ebb", "emoji": "\ud83d\udc83", "example": "/dance", "name": "dance", "preview": {"text": "\ud83d\udc83 @User nh\u1ea3y m\u00faa vui v\u1ebb!", "type": "text"}, "usage": "/dance"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">💃</span>
+              <span class="cmd-name">/dance</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Nhảy múa vui vẻ</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/dance</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="15" data-name="ship" data-desc="đoán độ hợp đôi giữa hai người" onclick='openModal({"args": [{"desc": "Ng\u01b0\u1eddi th\u1ee9 nh\u1ea5t", "name": "user1", "required": true, "type": "User"}, {"desc": "Ng\u01b0\u1eddi th\u1ee9 hai (m\u1eb7c \u0111\u1ecbnh: b\u1ea1n)", "name": "user2", "required": false, "type": "User"}], "desc": "\u0110o\u00e1n \u0111\u1ed9 h\u1ee3p \u0111\u00f4i gi\u1eefa hai ng\u01b0\u1eddi", "emoji": "\ud83d\udc98", "example": "/ship @User1 @User2", "name": "ship", "preview": {"color": "#FF69B4", "desc": "**95%** Tr\u1eddi sinh m\u1ed9t c\u1eb7p! \ud83d\udc9e\u003cbr\u003e\u2764\ufe0f\u2764\ufe0f\u2764\ufe0f\u2764\ufe0f\u2764\ufe0f\u2764\ufe0f\u2764\ufe0f\u2764\ufe0f\u2764\ufe0f\ud83d\udda4", "title": "\ud83d\udc98 User1 \u00d7 User2", "type": "embed"}, "usage": "/ship [user1] [user2]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">💘</span>
+              <span class="cmd-name">/ship</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Đoán độ hợp đôi giữa hai người</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/ship [user1] [user2]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="15" data-name="marry" data-desc="cầu hôn ai đó" onclick='openModal({"args": [{"desc": "Ng\u01b0\u1eddi b\u1ea1n mu\u1ed1n c\u1ea7u h\u00f4n", "name": "member", "required": true, "type": "User"}], "desc": "C\u1ea7u h\u00f4n ai \u0111\u00f3", "emoji": "\ud83d\udc8d", "example": "/marry @Crush", "name": "marry", "preview": {"color": "#FF69B4", "desc": "\ud83d\udc8d @User \u0111\u00e3 c\u1ea7u h\u00f4n @Crush! B\u1ea1n c\u00f3 \u0111\u1ed3ng \u00fd kh\u00f4ng?", "title": "\ud83d\udc8d L\u1eddi c\u1ea7u h\u00f4n", "type": "embed"}, "usage": "/marry [member]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">💍</span>
+              <span class="cmd-name">/marry</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Cầu hôn ai đó</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/marry [member]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="15" data-name="divorce" data-desc="ly hôn" onclick='openModal({"args": [], "desc": "Ly h\u00f4n", "emoji": "\ud83d\udc94", "example": "/divorce", "name": "divorce", "preview": {"text": "\ud83d\udc94 @User \u0111\u00e3 ly h\u00f4n th\u00e0nh c\u00f4ng.", "type": "text"}, "usage": "/divorce"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">💔</span>
+              <span class="cmd-name">/divorce</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Ly hôn</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/divorce</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="15" data-name="profile" data-desc="xem thẻ hồ sơ tình cảm" onclick='openModal({"args": [{"desc": "Th\u00e0nh vi\u00ean c\u1ea7n xem", "name": "member", "required": false, "type": "User"}], "desc": "Xem th\u1ebb h\u1ed3 s\u01a1 t\u00ecnh c\u1ea3m", "emoji": "\ud83d\udc9d", "example": "/profile @User", "name": "profile", "preview": {"color": "#FF69B4", "desc": "\ud83d\udc8d **\u0110\u1ed1i t\u01b0\u1ee3ng:** @Partner\u003cbr\u003e\ud83d\udcc5 **Ng\u00e0y k\u1ebft h\u00f4n:** 15 ng\u00e0y\u003cbr\u003e\ud83d\udc96 **\u0110i\u1ec3m y\u00eau th\u01b0\u01a1ng:** 42", "title": "\ud83d\udc9d User", "type": "embed"}, "usage": "/profile [member]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">💝</span>
+              <span class="cmd-name">/profile</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Xem thẻ hồ sơ tình cảm</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/profile [member]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+
+
+
+        <div class="cmd-card" data-cat="16" data-name="birthday set" data-desc="đăng ký ngày sinh" onclick='openModal({"args": [{"desc": "Ng\u00e0y (1-31)", "name": "day", "required": true, "type": "Number"}, {"desc": "Th\u00e1ng (1-12)", "name": "month", "required": true, "type": "Number"}, {"desc": "N\u0103m sinh (t\u00f9y ch\u1ecdn)", "name": "year", "required": false, "type": "Number"}], "desc": "\u0110\u0103ng k\u00fd ng\u00e0y sinh", "emoji": "\ud83c\udf82", "example": "/birthday set 15 8 2000", "name": "birthday set", "preview": {"text": "\ud83c\udf82 \u0110\u00e3 l\u01b0u ng\u00e0y sinh c\u1ee7a b\u1ea1n: **15/08/2000**", "type": "text"}, "usage": "/birthday set [day] [month] [year]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🎂</span>
+              <span class="cmd-name">/birthday set</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Đăng ký ngày sinh</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/birthday set [day] [month] [year]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="16" data-name="birthday check" data-desc="xem ngày sinh và đếm ngược" onclick='openModal({"args": [{"desc": "Th\u00e0nh vi\u00ean c\u1ea7n xem", "name": "member", "required": false, "type": "User"}], "desc": "Xem ng\u00e0y sinh v\u00e0 \u0111\u1ebfm ng\u01b0\u1ee3c", "emoji": "\ud83d\udcc5", "example": "/birthday check @User", "name": "birthday check", "preview": {"color": "#FF69B4", "desc": "\ud83d\udcc5 **Ng\u00e0y sinh:** 15/08/2000\u003cbr\u003e\u23f3 **\u0110\u1ebfm ng\u01b0\u1ee3c:** 45 ng\u00e0y n\u1eefa\u003cbr\u003e\ud83c\udf88 **Tu\u1ed5i:** 26", "title": "\ud83c\udf82 User", "type": "embed"}, "usage": "/birthday check [member]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">📅</span>
+              <span class="cmd-name">/birthday check</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Xem ngày sinh và đếm ngược</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/birthday check [member]</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="16" data-name="birthday list" data-desc="xem 10 sinh nhật sắp tới" onclick='openModal({"args": [], "desc": "Xem 10 sinh nh\u1eadt s\u1eafp t\u1edbi", "emoji": "\ud83d\udccb", "example": "/birthday list", "name": "birthday list", "preview": {"color": "#FF69B4", "desc": "**1.** @User1 \u2014 `01/09` (12d)\u003cbr\u003e**2.** @User2 \u2014 `15/09` (26d)", "title": "\ud83c\udf82 Sinh nh\u1eadt s\u1eafp t\u1edbi", "type": "embed"}, "usage": "/birthday list"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">📋</span>
+              <span class="cmd-name">/birthday list</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Xem 10 sinh nhật sắp tới</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/birthday list</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="16" data-name="birthday remove" data-desc="xóa ngày sinh" onclick='openModal({"args": [], "desc": "X\u00f3a ng\u00e0y sinh", "emoji": "\ud83d\uddd1\ufe0f", "example": "/birthday remove", "name": "birthday remove", "preview": {"text": "\u2705 \u0110\u00e3 x\u00f3a ng\u00e0y sinh c\u1ee7a b\u1ea1n.", "type": "text"}, "usage": "/birthday remove"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🗑️</span>
+              <span class="cmd-name">/birthday remove</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Xóa ngày sinh</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/birthday remove</div>
+            <span class="cmd-view-btn">Xem Preview <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+
+    </div>
+  </main>
+
+  <!-- Interactive Modal / Preview -->
+  <div class="modal-overlay" id="cmd-modal" onclick="closeModal(event)">
+    <div class="modal-card" onclick="event.stopPropagation()">
+      <div class="modal-top">
+        <div class="modal-title-wrap">
+          <span id="m-emoji" style="font-size: 1.8rem;">📖</span>
+          <div>
+            <div id="m-name" style="font-size: 1.35rem; font-weight: 800; font-family: 'JetBrains Mono', monospace; color: var(--text-primary);">/help</div>
+            <div id="m-desc" style="font-size: 0.85rem; color: var(--text-muted); margin-top: 2px;"></div>
+          </div>
+        </div>
+        <button class="modal-close-btn" onclick="closeModal()"><i class="bi bi-x"></i></button>
+      </div>
+
+      <!-- Syntax & Input Simulation -->
+      <div class="modal-section-title">1. Cú pháp nhập liệu (Discord Slash)</div>
+      <div class="discord-chat-bar" id="m-input-box">
+        <span class="discord-chat-prefix">/</span>
+        <span id="m-input-cmd" style="font-weight: 600; color: #fff;"></span>
+        <span id="m-input-args"></span>
+      </div>
+
+      <!-- Arguments Table -->
+      <div id="m-args-section" style="display: none;">
+        <div class="modal-section-title">Các tham số (Arguments)</div>
+        <div class="args-list" id="m-args-list"></div>
+      </div>
+
+      <!-- Output Simulation -->
+      <div class="modal-section-title">2. Kết quả xuất ra (Discord Output Simulation)</div>
+      <div class="discord-embed-wrap">
+        <div class="discord-avatar">🤖</div>
+        <div class="discord-body">
+          <div class="discord-author-row">
+            <span class="discord-author-name">Zeryn</span>
+            <span class="discord-bot-tag">BOT</span>
+          </div>
+          <div class="discord-embed-card" id="m-embed-card">
+            <div class="discord-embed-title" id="m-embed-title"></div>
+            <div class="discord-embed-desc" id="m-embed-desc"></div>
+            <div class="discord-fields-grid" id="m-embed-fields"></div>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top: 24px; text-align: right;">
+        <button class="btn-pink-pill" style="padding: 10px 22px; font-size: 0.9rem;" onclick="closeModal()">
+          Đóng
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Language dropdown toggle
+    function toggleLangMenu() {
+      document.getElementById('lang-menu').classList.toggle('show');
+    }
+    window.addEventListener('click', (e) => {
+      if (!e.target.closest('.lang-dropdown')) {
+        const menu = document.getElementById('lang-menu');
+        if (menu) menu.classList.remove('show');
+      }
+    });
+
+    let currentCategory = 'all';
+
+    function selectCategory(catIdx, btn) {
+      currentCategory = catIdx;
+      document.querySelectorAll('.cat-tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      filterCommands();
+    }
+
+    function filterCommands() {
+      const q = document.getElementById('cmd-search').value.toLowerCase().trim();
+      const cards = document.querySelectorAll('.cmd-card');
+
+      cards.forEach(card => {
+        const cat = card.getAttribute('data-cat');
+        const name = card.getAttribute('data-name');
+        const desc = card.getAttribute('data-desc');
+
+        const matchesCat = (currentCategory === 'all' || cat === currentCategory);
+        const matchesQuery = (!q || name.includes(q) || desc.includes(q));
+
+        if (matchesCat && matchesQuery) {
+          card.style.display = 'flex';
+        } else {
+          card.style.display = 'none';
+        }
+      });
+    }
+
+    // Modal logic with safe DOM construction
+    function openModal(cmd) {
+      document.getElementById('m-emoji').textContent = cmd.emoji || '⚡';
+      document.getElementById('m-name').textContent = '/' + cmd.name;
+      document.getElementById('m-desc').textContent = cmd.desc || '';
+
+      // Input preview
+      document.getElementById('m-input-cmd').textContent = cmd.name;
+      const argsWrap = document.getElementById('m-input-args');
+      argsWrap.innerHTML = '';
+
+      const argsSection = document.getElementById('m-args-section');
+      const argsList = document.getElementById('m-args-list');
+      argsList.innerHTML = '';
+
+      if (cmd.args && cmd.args.length > 0) {
+        argsSection.style.display = 'block';
+        cmd.args.forEach(arg => {
+          // Chat tag
+          const tag = document.createElement('span');
+          tag.className = 'discord-arg-tag';
+          tag.textContent = arg.name + (arg.required ? '*' : '');
+          tag.style.marginRight = '6px';
+          argsWrap.appendChild(tag);
+
+          // Arg item
+          const item = document.createElement('div');
+          item.className = 'arg-item';
+          const left = document.createElement('div');
+          left.className = 'arg-name';
+          left.textContent = (arg.required ? '[Bắt buộc] ' : '[Tùy chọn] ') + arg.name;
+          const right = document.createElement('div');
+          right.className = 'arg-desc';
+          right.textContent = arg.desc || '';
+          item.appendChild(left);
+          item.appendChild(right);
+          argsList.appendChild(item);
+        });
+      } else {
+        argsSection.style.display = 'none';
+      }
+
+      // Output preview
+      const preview = cmd.preview || {};
+      const embedCard = document.getElementById('m-embed-card');
+      embedCard.style.borderLeftColor = preview.color || '#a855f7';
+
+      const titleEl = document.getElementById('m-embed-title');
+      titleEl.textContent = preview.title || ('/' + cmd.name);
+
+      const descEl = document.getElementById('m-embed-desc');
+      // Format markdown breaks cleanly without XSS
+      descEl.textContent = (preview.desc || cmd.desc || '').replace(/<br>/g, '\n').replace(/\*\*/g, '');
+
+      const fieldsEl = document.getElementById('m-embed-fields');
+      fieldsEl.innerHTML = '';
+      if (preview.fields && preview.fields.length > 0) {
+        fieldsEl.style.display = 'grid';
+        preview.fields.forEach(f => {
+          const fBox = document.createElement('div');
+          const fName = document.createElement('div');
+          fName.className = 'discord-field-name';
+          fName.textContent = f.name;
+          const fVal = document.createElement('div');
+          fVal.className = 'discord-field-val';
+          fVal.textContent = (f.value || '').replace(/\*\*/g, '');
+          fBox.appendChild(fName);
+          fBox.appendChild(fVal);
+          fieldsEl.appendChild(fBox);
+        });
+      } else {
+        fieldsEl.style.display = 'none';
+      }
+
+      document.getElementById('cmd-modal').classList.add('active');
+    }
+
+    function closeModal(e) {
+      if (!e || e.target === document.getElementById('cmd-modal') || e.target.closest('.modal-close-btn') || e.target.tagName === 'BUTTON') {
+        document.getElementById('cmd-modal').classList.remove('active');
+      }
+    }
+  </script>
+  <script id="theme-i18n" type="application/json">{"auto": "T\u1ef1 \u0111\u1ed9ng", "dark": "T\u1ed1i", "light": "S\u00e1ng", "tooltip": "\u0110\u1ed5i giao di\u1ec7n (S\u00e1ng / T\u1ed1i / T\u1ef1 \u0111\u1ed9ng)"}</script>
+  <script src="/static/js/theme.js?v=18.0"></script>
+</body>
+</html>

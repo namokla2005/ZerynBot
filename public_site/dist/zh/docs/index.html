@@ -1,0 +1,2883 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>使用文档与指令目录 — Zeryn</title>
+  <link rel="icon" type="image/png" href="/static/img/logo_v3.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <script>(function(){try{var m=localStorage.getItem('zeryn-theme');if(m!=='light'&&m!=='dark'){m=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}document.documentElement.setAttribute('data-theme',m);}catch(e){}})();</script>
+  <link rel="stylesheet" href="/static/css/style.css?v=20.2">
+  <style>
+    body {
+      background: var(--bg-body);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      margin: 0;
+      overflow-x: hidden;
+    }
+
+    /* ─── Topbar ─────────────────────────────────────────── */
+    .topbar {
+      height: 72px;
+      padding: 0 32px;
+      display: flex;
+      align-items: center;
+      background: var(--bg-sidebar);
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .topbar-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+      color: var(--text-primary);
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: 1.25rem;
+    }
+    .topbar-brand img {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+    }
+    .topbar-links {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      margin-left: 40px;
+    }
+    .topbar-link {
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.92rem;
+      transition: color 0.2s;
+    }
+    .topbar-link:hover, .topbar-link.active {
+      color: var(--text-primary);
+    }
+    .topbar-right {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .btn-pink-pill {
+      background: var(--grad-primary, linear-gradient(100deg, var(--accent), var(--accent-purple)));
+      color: #fff;
+      border-radius: var(--radius-pill, 9999px);
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: none;
+      cursor: pointer;
+      text-decoration: none;
+      box-shadow: 0 8px 22px -8px var(--accent-glow);
+      transition: var(--transition);
+    }
+    .btn-pink-pill:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 12px 26px -8px var(--accent-glow);
+      color: #fff;
+    }
+
+    /* Language Switcher */
+    .lang-dropdown { position: relative; }
+    .lang-btn {
+      background: var(--glass);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text-primary);
+      padding: 7px 14px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .lang-btn:hover { background: var(--bg-hover); border-color: var(--border-hover); }
+    .lang-menu {
+      position: absolute;
+      right: 0;
+      top: calc(100% + 8px);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 6px;
+      min-width: 150px;
+      display: none;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      z-index: 200;
+    }
+    .lang-menu.show { display: block; }
+    .lang-opt {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 0.85rem;
+      border-radius: 8px;
+      transition: all 0.15s;
+    }
+    .lang-opt:hover { background: var(--accent-light); color: var(--text-primary); }
+
+    /* ─── Hero Header ────────────────────────────────────── */
+    .docs-hero {
+      padding: 64px 24px 40px;
+      text-align: center;
+      background: radial-gradient(ellipse at 50% 0%, var(--accent-light) 0%, transparent 70%);
+      border-bottom: 1px solid var(--border);
+    }
+    .docs-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 16px;
+      border-radius: 999px;
+      background: var(--accent-light);
+      border: 1px solid var(--border-hover);
+      color: var(--accent);
+      font-size: 0.85rem;
+      font-weight: 700;
+      margin-bottom: 20px;
+    }
+    .docs-title {
+      font-family: var(--font-display);
+      font-size: 2.75rem;
+      font-weight: 800;
+      color: var(--text-primary);
+      margin: 0 0 16px;
+      letter-spacing: -0.02em;
+    }
+    .docs-subtitle {
+      max-width: 720px;
+      margin: 0 auto 32px;
+      color: var(--text-secondary);
+      font-size: 1.05rem;
+      line-height: 1.6;
+    }
+
+    /* Search Bar */
+    .search-wrap {
+      max-width: 580px;
+      margin: 0 auto;
+      position: relative;
+    }
+    .search-input {
+      width: 100%;
+      background: var(--glass);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 20px 14px 48px;
+      color: var(--text-primary);
+      font-size: 1rem;
+      font-family: inherit;
+      outline: none;
+      transition: all 0.2s ease;
+      box-shadow: var(--shadow-sm);
+      box-sizing: border-box;
+    }
+    .search-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 4px var(--accent-light);
+    }
+    .search-input::placeholder { color: var(--text-muted); }
+    .search-icon {
+      position: absolute;
+      left: 18px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      font-size: 1.15rem;
+    }
+
+    /* ─── Main Container & Category Tabs ─────────────────── */
+    .docs-container {
+      max-width: 1300px;
+      margin: 36px auto 80px;
+      padding: 0 24px;
+      width: 100%;
+      box-sizing: border-box;
+    }
+    .cat-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 32px;
+      justify-content: center;
+    }
+    .cat-tab-btn {
+      background: var(--glass-2);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      padding: 8px 16px;
+      border-radius: 12px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.2s ease;
+    }
+    .cat-tab-btn:hover {
+      background: var(--bg-hover);
+      border-color: var(--border-hover);
+      color: var(--text-primary);
+    }
+    .cat-tab-btn.active {
+      background: var(--grad-primary, linear-gradient(100deg, var(--accent), var(--accent-purple)));
+      border-color: transparent;
+      color: #fff;
+      box-shadow: 0 6px 18px -6px var(--accent-glow);
+    }
+    .cat-count {
+      background: var(--bg-hover);
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 0.75rem;
+    }
+    .cat-tab-btn.active .cat-count {
+      background: rgba(255, 255, 255, 0.22);
+      color: #fff;
+    }
+
+    /* ─── Commands Grid ──────────────────────────────────── */
+    .commands-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+      gap: 20px;
+    }
+    .cmd-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      cursor: pointer;
+      transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+      position: relative;
+      overflow: hidden;
+      contain: paint;
+      box-shadow: var(--shadow-sm);
+    }
+    .cmd-card:hover {
+      border-color: var(--border-hover);
+      transform: translateY(-4px);
+      box-shadow: var(--shadow);
+    }
+    .cmd-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .cmd-name-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .cmd-emoji {
+      font-size: 1.4rem;
+      line-height: 1;
+    }
+    .cmd-name {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .cmd-badge {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: rgba(88, 101, 242, 0.14);
+      border: 1px solid rgba(88, 101, 242, 0.30);
+      color: var(--accent-blue, #5865f2);
+    }
+    .cmd-desc {
+      color: var(--text-secondary);
+      font-size: 0.9rem;
+      line-height: 1.5;
+      margin-bottom: 16px;
+      flex-grow: 1;
+    }
+    .cmd-card-bottom {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-top: 1px solid var(--border-subtle);
+      padding-top: 12px;
+      margin-top: auto;
+    }
+    .cmd-usage-pill {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      color: var(--text-primary);
+      background: var(--glass-2);
+      padding: 5px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      max-width: 240px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .cmd-view-btn {
+      color: var(--accent);
+      font-size: 0.82rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    /* ─── Interactive Modal / Preview ────────────────────── */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(13, 11, 22, 0.65);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 1000;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+    .modal-overlay.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .modal-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      width: 100%;
+      max-width: 660px;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 28px;
+      color: var(--text-primary);
+      box-shadow: var(--shadow);
+      transform: scale(0.95);
+      transition: transform 0.25s ease;
+      box-sizing: border-box;
+    }
+    .modal-overlay.active .modal-card {
+      transform: scale(1);
+    }
+    .modal-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 16px;
+    }
+    .modal-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .modal-close-btn {
+      background: var(--bg-hover);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      cursor: pointer;
+      font-size: 1.1rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s;
+    }
+    .modal-close-btn:hover { background: var(--bg-active); color: var(--text-primary); }
+
+    .modal-section-title {
+      font-size: 0.85rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      margin: 18px 0 8px;
+    }
+
+    /* Discord Simulation Box (intentional dark Discord surface) */
+    .discord-chat-bar {
+      background: #383a40;
+      border-radius: 8px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+      color: #dbdee1;
+      margin-bottom: 18px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .discord-chat-prefix { color: #5865f2; font-weight: 700; }
+    .discord-arg-tag {
+      background: rgba(88, 101, 242, 0.25);
+      color: #85b0f2;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 0.75rem;
+    }
+
+    .discord-embed-wrap {
+      background: #313338;
+      border-radius: 12px;
+      padding: 18px;
+      display: flex;
+      gap: 14px;
+      align-items: flex-start;
+    }
+    .discord-avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: var(--grad-primary, linear-gradient(135deg, #7c6cf0, #ff8a9b));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.2rem;
+      color: #fff;
+      flex-shrink: 0;
+    }
+    .discord-body { flex: 1; min-width: 0; }
+    .discord-author-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+    .discord-author-name {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: #00b0f4;
+    }
+    .discord-bot-tag {
+      font-size: 0.6rem;
+      font-weight: 700;
+      background: #5865f2;
+      color: #fff;
+      padding: 1px 5px;
+      border-radius: 3px;
+    }
+    .discord-embed-card {
+      background: #2b2d31;
+      border-left: 4px solid var(--accent-purple);
+      border-radius: 6px;
+      padding: 14px 16px;
+      margin-top: 6px;
+    }
+    .discord-embed-title {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: #fff;
+      margin-bottom: 6px;
+    }
+    .discord-embed-desc {
+      font-size: 0.85rem;
+      color: #dbdee1;
+      line-height: 1.5;
+    }
+    .discord-fields-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .discord-field-name {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #fff;
+    }
+    .discord-field-val {
+      font-size: 0.8rem;
+      color: #dbdee1;
+    }
+
+    /* Args list */
+    .args-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .arg-item {
+      background: var(--glass-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .arg-name {
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--accent);
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+    .arg-desc {
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+      margin-left: 12px;
+    }
+
+    @media (max-width: 768px) {
+      .topbar { padding: 0 16px; }
+      .topbar-links { display: none; }
+      .docs-title { font-size: 2rem; }
+      .commands-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+  <link rel="canonical" href="https://zerynbot.id.vn/docs">
+</head>
+<body>
+  <div class="iridescent-blob" aria-hidden="true"></div>
+
+  <!-- Topbar -->
+  <header class="topbar">
+    <a href="/" class="topbar-brand">
+      <img src="/static/img/logo_v3.png" alt="Zeryn Logo">
+      <span>Zeryn</span>
+    </a>
+
+    <div class="topbar-links">
+      <a href="/" class="topbar-link">主页</a>
+      <a href="/docs" class="topbar-link active">文档</a>
+      <a href="/dashboard" class="topbar-link">控制面板</a>
+      <a href="/support" class="topbar-link">24/7 支持</a>
+    </div>
+
+    <div class="topbar-right">
+      <button type="button" class="theme-toggle-btn" data-theme-toggle aria-label="切换主题（浅色 / 深色 / 自动）" title="切换主题（浅色 / 深色 / 自动）"><span class="theme-toggle-icon" aria-hidden="true">☾</span><span class="theme-toggle-text"></span></button>
+      <!-- Language Dropdown -->
+      <div class="lang-dropdown">
+        <button class="lang-btn" onclick="toggleLangMenu()">
+          <i class="bi bi-translate"></i>
+          <span>ZH</span>
+          <i class="bi bi-chevron-down" style="font-size: 0.75rem;"></i>
+        </button>
+        <div class="lang-menu" id="lang-menu">
+          <a href="/public-language/vi?next=/docs" class="lang-opt">🇻🇳 Tiếng Việt</a>
+          <a href="/public-language/en?next=/docs" class="lang-opt">🇺🇸 English</a>
+          <a href="/public-language/zh?next=/docs" class="lang-opt">🇨🇳 中文</a>
+          <a href="/public-language/es?next=/docs" class="lang-opt">🇪🇸 Español</a>
+          <a href="/public-language/pt?next=/docs" class="lang-opt">🇧🇷 Português</a>
+          <a href="/public-language/fr?next=/docs" class="lang-opt">🇫🇷 Français</a>
+        </div>
+      </div>
+
+
+        <a href="/login" class="btn-pink-pill" style="padding: 8px 18px; font-size: 0.88rem;">
+          <i class="bi bi-discord" style="margin-right: 6px;"></i> 登录
+        </a>
+
+    </div>
+  </header>
+
+  <!-- Hero Section -->
+  <section class="docs-hero">
+    <div class="docs-badge">
+      <i class="bi bi-book-half"></i> 用户指南与指令目录
+    </div>
+    <h1 class="docs-title">探索 ZerynBot 的完整强大功能</h1>
+    <p class="docs-subtitle">
+      浏览 17 个分类下的 110 条指令，提供直观的输入语法模拟与 Discord Embed 效果预览。
+    </p>
+
+    <!-- Search Input -->
+    <div class="search-wrap">
+      <i class="bi bi-search search-icon"></i>
+      <input type="text" id="cmd-search" class="search-input" placeholder="按指令名称或描述搜索... (例如 /play, /ban, /rank)" oninput="filterCommands()">
+    </div>
+  </section>
+
+  <!-- Main Content -->
+  <main class="docs-container">
+    <!-- Category Filter Tabs -->
+    <div class="cat-tabs" id="cat-tabs">
+      <button class="cat-tab-btn active" onclick="selectCategory('all', this)">
+        <span>✨ 所有分类</span>
+        <span class="cat-count">128</span>
+      </button>
+
+      <button class="cat-tab-btn" onclick="selectCategory('0', this)">
+        <span>⚙️ 概览</span>
+        <span class="cat-count">14</span>
+      </button>
+
+      <button class="cat-tab-btn" onclick="selectCategory('1', this)">
+        <span>✨ 反应身份组</span>
+        <span class="cat-count">1</span>
+      </button>
+
+      <button class="cat-tab-btn" onclick="selectCategory('2', this)">
+        <span>🪪 自动身份组</span>
+        <span class="cat-count">1</span>
+      </button>
+
+      <button class="cat-tab-btn" onclick="selectCategory('3', this)">
+        <span>🛡️ 自动审核</span>
+        <span class="cat-count">3</span>
+      </button>
+
+      <button class="cat-tab-btn" onclick="selectCategory('4', this)">
+        <span>🔐 验证门禁</span>
+        <span class="cat-count">10</span>
+      </button>
+
+      <button class="cat-tab-btn" onclick="selectCategory('5', this)">
+        <span>🌟 等级与经验</span>
+        <span class="cat-count">5</span>
+      </button>
+
+      <button class="cat-tab-btn" onclick="selectCategory('6', this)">
+        <span>🎁 抽奖活动</span>
+        <span class="cat-count">3</span>
+      </button>
+
+      <button class="cat-tab-btn" onclick="selectCategory('7', this)">
+        <span>🎫 客服工单</span>
+        <span class="cat-count">1</span>
+      </button>
+
+      <button class="cat-tab-btn" onclick="selectCategory('8', this)">
+        <span>ℹ️ 信息</span>
+        <span class="cat-count">6</span>
+      </button>
+
+      <button class="cat-tab-btn" onclick="selectCategory('9', this)">
+        <span>🎵 音乐 🎵</span>
+        <span class="cat-count">29</span>
+      </button>
+
+      <button class="cat-tab-btn" onclick="selectCategory('10', this)">
+        <span>🪙 经济与商店</span>
+        <span class="cat-count">16</span>
+      </button>
+
+      <button class="cat-tab-btn" onclick="selectCategory('11', this)">
+        <span>🎙️ 动态语音房</span>
+        <span class="cat-count">4</span>
+      </button>
+
+      <button class="cat-tab-btn" onclick="selectCategory('12', this)">
+        <span>⚡ 自定义指令</span>
+        <span class="cat-count">3</span>
+      </button>
+
+      <button class="cat-tab-btn" onclick="selectCategory('13', this)">
+        <span>🤖 AI 智能助手</span>
+        <span class="cat-count">2</span>
+      </button>
+
+      <button class="cat-tab-btn" onclick="selectCategory('14', this)">
+        <span>🛡️ 管理</span>
+        <span class="cat-count">12</span>
+      </button>
+
+      <button class="cat-tab-btn" onclick="selectCategory('15', this)">
+        <span>🎭 趣味与社交</span>
+        <span class="cat-count">14</span>
+      </button>
+
+      <button class="cat-tab-btn" onclick="selectCategory('16', this)">
+        <span>🎂 生日</span>
+        <span class="cat-count">4</span>
+      </button>
+
+    </div>
+
+    <!-- Commands List Grid -->
+    <div class="commands-grid" id="commands-grid">
+
+
+
+        <div class="cmd-card" data-cat="0" data-name="help" data-desc="查看机器人所有指令列表" onclick='openModal({"args": [], "desc": "\u67e5\u770b\u673a\u5668\u4eba\u6240\u6709\u6307\u4ee4\u5217\u8868", "emoji": "\ud83d\udcd6", "example": "/help", "name": "help", "preview": {"color": "#5865f2", "desc": "**\u5e38\u89c4\uff1a** /help, /ping, /membercount\u003cbr\u003e**\u4fe1\u606f\uff1a** /serverinfo, /userinfo, /avatar\u003cbr\u003e**\u97f3\u4e50\uff1a** /play, /search, /stop, /loop...", "title": "\ud83d\udcd6 \u673a\u5668\u4eba\u6307\u4ee4\u5217\u8868", "type": "embed"}, "usage": "/help"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">📖</span>
+              <span class="cmd-name">/help</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">查看机器人所有指令列表</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/help</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="0" data-name="ping" data-desc="检查机器人延迟及 api 响应时间" onclick='openModal({"args": [], "desc": "\u68c0\u67e5\u673a\u5668\u4eba\u5ef6\u8fdf\u53ca API \u54cd\u5e94\u65f6\u95f4", "emoji": "\ud83c\udfd3", "example": "/ping", "name": "ping", "preview": {"color": "#57F287", "desc": "**\u0110\u1ed9 tr\u1ec5:** `42ms`\u003cbr\u003e**API Discord:** `38ms`", "title": "\ud83c\udfd3 Pong!", "type": "embed"}, "usage": "/ping"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🏓</span>
+              <span class="cmd-name">/ping</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">检查机器人延迟及 API 响应时间</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/ping</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="0" data-name="membercount" data-desc="查看服务器成员总数" onclick='openModal({"args": [], "desc": "\u67e5\u770b\u670d\u52a1\u5668\u6210\u5458\u603b\u6570", "emoji": "\ud83d\udc65", "example": "/membercount", "name": "membercount", "preview": {"color": "#5865f2", "desc": "**T\u1ed5ng c\u1ed9ng:** `142`\u003cbr\u003e**\u0110ang online:** `38`\u003cbr\u003e**Bot:** `4`", "title": "\ud83d\udc65 \u670d\u52a1\u5668\u6210\u5458\u7edf\u8ba1", "type": "embed"}, "usage": "/membercount"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">👥</span>
+              <span class="cmd-name">/membercount</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">查看服务器成员总数</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/membercount</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="0" data-name="poll" data-desc="创建一个快速投票" onclick='openModal({"args": [{"desc": "\u6295\u7968\u95ee\u9898", "name": "question", "required": true, "type": "Text"}], "desc": "\u521b\u5efa\u4e00\u4e2a\u5feb\u901f\u6295\u7968", "emoji": "\ud83d\udcca", "example": "/poll \u4eca\u665a\u5403\u4ec0\u4e48\uff1f", "name": "poll", "preview": {"color": "#5865f2", "desc": "**\u4eca\u665a\u73a9\u4ec0\u4e48\u6e38\u620f\uff1f**\u003cbr\u003e\u003cbr\u003e\u70b9\u51fb\u4e0b\u65b9\u8868\u60c5\u53c2\u4e0e\u6295\u7968\uff01", "title": "\ud83d\udcca \u5feb\u901f\u6295\u7968", "type": "embed"}, "usage": "/poll [\u95ee\u9898]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">📊</span>
+              <span class="cmd-name">/poll</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">创建一个快速投票</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/poll [问题]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="0" data-name="roll" data-desc="掷骰子（随机生成 1 到指定数字）" onclick='openModal({"args": [{"desc": "\u6700\u5927\u6570\u503c (\u9ed8\u8ba4: 100)", "name": "max_number", "required": false, "type": "Number"}], "desc": "\u63b7\u9ab0\u5b50\uff08\u968f\u673a\u751f\u6210 1 \u5230\u6307\u5b9a\u6570\u5b57\uff09", "emoji": "\ud83c\udfb2", "example": "/roll 100", "name": "roll", "preview": {"color": "#FEE75C", "desc": "B\u1ea1n \u0111\u00e3 tung ra s\u1ed1: **42** (1 - 100)", "title": "\ud83c\udfb2 Tung x\u00fac x\u1eafc", "type": "embed"}, "usage": "/roll [\u6700\u5927\u503c]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🎲</span>
+              <span class="cmd-name">/roll</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">掷骰子（随机生成 1 到指定数字）</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/roll [最大值]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="0" data-name="choose" data-desc="机器人帮您随机选择一个选项" onclick='openModal({"args": [{"desc": "\u5019\u9009\u9009\u9879\uff08\u7528\u9017\u53f7\u9694\u5f00\uff09", "name": "options", "required": true, "type": "Text"}], "desc": "\u673a\u5668\u4eba\u5e2e\u60a8\u968f\u673a\u9009\u62e9\u4e00\u4e2a\u9009\u9879", "emoji": "\ud83e\udd14", "example": "/choose \u0102n c\u01a1m, \u0102n ph\u1edf", "name": "choose", "preview": {"color": "#5865f2", "desc": "Gi\u1eefa c\u00e1c ph\u01b0\u01a1ng \u00e1n: `\u0102n c\u01a1m, \u0102n ph\u1edf`\u003cbr\u003e\u003cbr\u003e\ud83c\udfaf M\u00ecnh ch\u1ecdn: **\u0102n ph\u1edf**", "title": "\ud83e\udd14 L\u1ef1a ch\u1ecdn ng\u1eabu nhi\u00ean", "type": "embed"}, "usage": "/choose [\u9009\u9879\u5217\u8868]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🤔</span>
+              <span class="cmd-name">/choose</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">机器人帮您随机选择一个选项</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/choose [选项列表]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="0" data-name="embed" data-desc="将网页控制台保存的 embed 发送到当前频道" onclick='openModal({"args": [{"desc": "T\u00ean embed \u0111\u00e3 l\u01b0u tr\u00ean Web Dashboard", "name": "name", "required": true, "type": "Text"}], "desc": "\u5c06\u7f51\u9875\u63a7\u5236\u53f0\u4fdd\u5b58\u7684 Embed \u53d1\u9001\u5230\u5f53\u524d\u9891\u9053", "emoji": "\ud83d\udcac", "example": "/embed thong_bao", "name": "embed", "preview": {"color": "#5865f2", "desc": "N\u1ed9i dung th\u00f4ng b\u00e1o embed \u0111\u01b0\u1ee3c g\u1eedi tr\u1ef1c ti\u1ebfp t\u1eeb Web Dashboard Studio!", "title": "\ud83d\udcac Embed Th\u00f4ng B\u00e1o", "type": "embed"}, "usage": "/embed [\u540d\u79f0]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">💬</span>
+              <span class="cmd-name">/embed</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">将网页控制台保存的 Embed 发送到当前频道</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/embed [名称]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="0" data-name="remindme" data-desc="设置定时提醒（支持 10m, 1h, 2d 或 20:30）" onclick='openModal({"args": [{"desc": "\u63d0\u9192\u65f6\u95f4 (\u4f8b\u5982: 10m, 1h, 20:30)", "name": "time", "required": true, "type": "Text"}, {"desc": "\u63d0\u9192\u5185\u5bb9", "name": "reason", "required": true, "type": "Text"}, {"desc": "\u901a\u8fc7\u79c1\u4fe1\u53d1\u9001", "name": "dm", "required": false, "type": "Boolean"}], "desc": "\u8bbe\u7f6e\u5b9a\u65f6\u63d0\u9192\uff08\u652f\u6301 10m, 1h, 2d \u6216 20:30\uff09", "emoji": "\u23f0", "example": "/remindme time:10m reason:U\u1ed1ng n\u01b0\u1edbc", "name": "remindme", "preview": {"color": "#57F287", "desc": "\ud83d\udcdd **N\u1ed9i dung:** U\u1ed1ng n\u01b0\u1edbc\u003cbr\u003e\u23f3 **Th\u1eddi gian:** 10 ph\u00fat n\u1eefa\u003cbr\u003e\ud83d\udccd **N\u01a1i nh\u1eadn:** \ud83d\udcac #general", "title": "\u23f0 \u0110\u00e3 \u0110\u1eb7t L\u1ecbch Nh\u1eafc Nh\u1edf Th\u00e0nh C\u00f4ng!", "type": "embed"}, "usage": "/remindme [\u65f6\u95f4] [\u5185\u5bb9]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">⏰</span>
+              <span class="cmd-name">/remindme</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">设置定时提醒（支持 10m, 1h, 2d 或 20:30）</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/remindme [时间] [内容]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="0" data-name="reminders" data-desc="查看您正在等待的所有定时提醒列表" onclick='openModal({"args": [], "desc": "\u67e5\u770b\u60a8\u6b63\u5728\u7b49\u5f85\u7684\u6240\u6709\u5b9a\u65f6\u63d0\u9192\u5217\u8868", "emoji": "\ud83d\udccb", "example": "/reminders", "name": "reminders", "preview": {"color": "#5865F2", "desc": "**`#1`** \u2022 trong 10 ph\u00fat n\u1eefa\u003cbr\u003e\u2514 \ud83d\udcdd *U\u1ed1ng n\u01b0\u1edbc*", "title": "\ud83d\udccb Danh S\u00e1ch Nh\u1eafc Nh\u1edf", "type": "embed"}, "usage": "/reminders"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">📋</span>
+              <span class="cmd-name">/reminders</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">查看您正在等待的所有定时提醒列表</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/reminders</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="0" data-name="delreminder" data-desc="按 id 删除某个定时提醒" onclick='openModal({"args": [{"desc": "\u63d0\u9192 ID (\u53ef\u901a\u8fc7 /reminders \u67e5\u770b)", "name": "reminder_id", "required": true, "type": "Number"}], "desc": "\u6309 ID \u5220\u9664\u67d0\u4e2a\u5b9a\u65f6\u63d0\u9192", "emoji": "\ud83d\uddd1\ufe0f", "example": "/delreminder reminder_id:1", "name": "delreminder", "preview": {"desc": "\u2705 \u0110\u00e3 h\u1ee7y l\u1eddi nh\u1eafc `#1` th\u00e0nh c\u00f4ng!", "text": "", "type": "text"}, "usage": "/delreminder [ID]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🗑️</span>
+              <span class="cmd-name">/delreminder</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">按 ID 删除某个定时提醒</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/delreminder [ID]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="0" data-name="lang" data-desc="更改机器人在本服务器的回复语言（vi、en、zh、es、pt、fr）" onclick='openModal({"args": [{"desc": "Ng\u00f4n ng\u1eef (vi, en, zh, es, pt, fr)", "name": "language", "required": true, "type": "String"}], "desc": "\u66f4\u6539\u673a\u5668\u4eba\u5728\u672c\u670d\u52a1\u5668\u7684\u56de\u590d\u8bed\u8a00\uff08vi\u3001en\u3001zh\u3001es\u3001pt\u3001fr\uff09", "emoji": "\ud83c\udf10", "example": "/lang language:en", "name": "lang", "preview": {"desc": "\ud83c\uddec\ud83c\udde7 Server language has been changed to **English**!", "text": "", "type": "text"}, "usage": "/lang [ngon_ngu]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🌐</span>
+              <span class="cmd-name">/lang</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">更改机器人在本服务器的回复语言（vi、en、zh、es、pt、fr）</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/lang [ngon_ngu]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="0" data-name="config" data-desc="查看服务器当前设置及 web 控制台链接" onclick='openModal({"args": [], "desc": "\u67e5\u770b\u670d\u52a1\u5668\u5f53\u524d\u8bbe\u7f6e\u53ca Web \u63a7\u5236\u53f0\u94fe\u63a5", "emoji": "\ud83d\udee0\ufe0f", "example": "/config", "name": "config", "preview": {"color": "#5865f2", "desc": "**Ng\u00f4n ng\u1eef:** vi \u2022 **Prefix:** @Bot\u003cbr\u003e\ud83d\udd17 Dashboard: `https://zerynbot.id.vn/dashboard/\u003cserver_id\u003e`", "title": "\ud83d\udee0\ufe0f C\u1ea5u h\u00ecnh server", "type": "embed"}, "usage": "/config"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🛠️</span>
+              <span class="cmd-name">/config</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">查看服务器当前设置及 Web 控制台链接</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/config</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="0" data-name="sync" data-desc="立即将斜杠命令列表重新同步到 discord" onclick='openModal({"args": [], "desc": "\u7acb\u5373\u5c06\u659c\u6760\u547d\u4ee4\u5217\u8868\u91cd\u65b0\u540c\u6b65\u5230 Discord", "emoji": "\ud83d\udd04", "example": "/sync", "name": "sync", "preview": {"desc": "\u2705 \u0110\u00e3 \u0111\u1ed3ng b\u1ed9 **116** slash command l\u00ean Discord.", "text": "", "type": "text"}, "usage": "/sync"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔄</span>
+              <span class="cmd-name">/sync</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">立即将斜杠命令列表重新同步到 Discord</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/sync</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="0" data-name="backup" data-desc="【机器人所有者】备份 bot.db 数据库并发送到私有的 backup_db webhook" onclick='openModal({"args": [], "desc": "\u3010\u673a\u5668\u4eba\u6240\u6709\u8005\u3011\u5907\u4efd bot.db \u6570\u636e\u5e93\u5e76\u53d1\u9001\u5230\u79c1\u6709\u7684 BACKUP_DB webhook", "emoji": "\ud83d\udcbe", "example": "/backup", "name": "backup", "preview": {"color": "#57F287", "desc": "\ud83d\udcc1 **File:** `ZerynBot_backup_2026-10-10_030000.zip`\u003cbr\u003e\ud83d\udcca **Dung l\u01b0\u1ee3ng:** `98.4 KB`", "title": "\ud83d\udce6 Sao L\u01b0u C\u01a1 S\u1edf D\u1eef Li\u1ec7u Th\u00e0nh C\u00f4ng", "type": "embed"}, "usage": "/backup"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">💾</span>
+              <span class="cmd-name">/backup</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">【机器人所有者】备份 bot.db 数据库并发送到私有的 BACKUP_DB webhook</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/backup</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+
+
+
+        <div class="cmd-card" data-cat="1" data-name="reactionroles" data-desc="通过 web 控制面板管理反应身份组面板" onclick='openModal({"args": [], "desc": "\u901a\u8fc7 Web \u63a7\u5236\u9762\u677f\u7ba1\u7406\u53cd\u5e94\u8eab\u4efd\u7ec4\u9762\u677f", "emoji": "\u2728", "example": "Dashboard", "name": "reactionroles", "preview": {"color": "#5865f2", "desc": "T\u00ednh n\u0103ng Reaction Roles ho\u00e0n to\u00e0n \u0111\u01b0\u1ee3c qu\u1ea3n l\u00fd t\u1ef1 \u0111\u1ed9ng th\u00f4ng qua Dashboard c\u1ee7a bot.", "title": "\u2728 Reaction Roles", "type": "embed"}, "usage": "(Dashboard)"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">✨</span>
+              <span class="cmd-name">/reactionroles</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">通过 Web 控制面板管理反应身份组面板</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">(Dashboard)</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+
+
+
+        <div class="cmd-card" data-cat="2" data-name="autorole show" data-desc="查看当前自动身份组配置" onclick='openModal({"args": [], "desc": "\u67e5\u770b\u5f53\u524d\u81ea\u52a8\u8eab\u4efd\u7ec4\u914d\u7f6e", "emoji": "\ud83e\udeaa", "example": "/autorole show", "name": "autorole show", "preview": {"color": "#5865f2", "desc": "**Tr\u1ea1ng th\u00e1i:** \u2705 \u0110\u00e3 b\u1eadt\u003cbr\u003e**Roles cho Th\u00e0nh vi\u00ean:** @Member\u003cbr\u003e**Roles cho Bot:** @Bot", "title": "\u2699\ufe0f C\u1ea5u h\u00ecnh Auto Roles", "type": "embed"}, "usage": "/autorole show"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🪪</span>
+              <span class="cmd-name">/autorole show</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">查看当前自动身份组配置</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/autorole show</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+
+
+
+        <div class="cmd-card" data-cat="3" data-name="automods show" data-desc="查看当前自动审核配置" onclick='openModal({"args": [], "desc": "\u67e5\u770b\u5f53\u524d\u81ea\u52a8\u5ba1\u6838\u914d\u7f6e", "emoji": "\ud83d\udee1\ufe0f", "example": "/automods show", "name": "automods show", "preview": {"color": "#5865f2", "desc": "**Tr\u1ea1ng th\u00e1i:** \ud83d\udfe2 \u0110ang Ho\u1ea1t \u0110\u1ed9ng\u003cbr\u003e*(\u0110\u1ec3 tu\u1ef3 ch\u1ec9nh chi ti\u1ebft, vui l\u00f2ng d\u00f9ng Dashboard)*", "title": "\ud83d\udee1\ufe0f Automods \u2014 My Server", "type": "embed"}, "usage": "/automods show"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🛡️</span>
+              <span class="cmd-name">/automods show</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">查看当前自动审核配置</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/automods show</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="3" data-name="automods raidlock" data-desc="在遭遇入侵/破坏时锁定服务器" onclick='openModal({"args": [], "desc": "\u5728\u906d\u9047\u5165\u4fb5/\u7834\u574f\u65f6\u9501\u5b9a\u670d\u52a1\u5668", "emoji": "\ud83d\udd12", "example": "/automods raidlock", "name": "automods raidlock", "preview": {"color": "#ED4245", "desc": "\u0110\u00e3 ch\u1eb7n @everyone g\u1eedi tin tr\u00ean to\u00e0n server.\u003cbr\u003eD\u00f9ng `/automods raidunlock` \u0111\u1ec3 m\u1edf l\u1ea1i.", "title": "\ud83d\udd12 Server Lockdown", "type": "embed"}, "usage": "/automods raidlock"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔒</span>
+              <span class="cmd-name">/automods raidlock</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">在遭遇入侵/破坏时锁定服务器</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/automods raidlock</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="3" data-name="automods raidunlock" data-desc="封锁结束后解锁服务器并恢复权限覆盖" onclick='openModal({"args": [], "desc": "\u5c01\u9501\u7ed3\u675f\u540e\u89e3\u9501\u670d\u52a1\u5668\u5e76\u6062\u590d\u6743\u9650\u8986\u76d6", "emoji": "\ud83d\udd13", "example": "/automods raidunlock", "name": "automods raidunlock", "preview": {"color": "#57F287", "desc": "\u0110\u00e3 kh\u00f4i ph\u1ee5c quy\u1ec1n g\u1eedi tin cho @everyone.", "title": "\ud83d\udd13 Server M\u1edf L\u1ea1i", "type": "embed"}, "usage": "/automods raidunlock"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔓</span>
+              <span class="cmd-name">/automods raidunlock</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">封锁结束后解锁服务器并恢复权限覆盖</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/automods raidunlock</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+
+
+
+        <div class="cmd-card" data-cat="4" data-name="verify status" data-desc="查看验证门状态" onclick='openModal({"args": [], "desc": "\u67e5\u770b\u9a8c\u8bc1\u95e8\u72b6\u6001", "emoji": "\ud83d\udd10", "example": "/verify status", "name": "verify status", "preview": {"color": "#5865f2", "desc": "**Tr\u1ea1ng th\u00e1i:** \ud83d\udfe2 B\u1eacT (hard gate)\u003cbr\u003e**K\u00eanh x\u00e1c th\u1ef1c:** #xac-thuc\u003cbr\u003e**Vai tr\u00f2 \u0111\u00e3 x\u00e1c th\u1ef1c:** @Member", "title": "\ud83d\udd10 Verify Gate", "type": "embed"}, "usage": "/verify status"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔐</span>
+              <span class="cmd-name">/verify status</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">查看验证门状态</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/verify status</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="4" data-name="verify enable" data-desc="开启验证门（硬验证）" onclick='openModal({"args": [], "desc": "\u5f00\u542f\u9a8c\u8bc1\u95e8\uff08\u786c\u9a8c\u8bc1\uff09", "emoji": "\u2705", "example": "/verify enable", "name": "verify enable", "preview": {"color": "#57F287", "desc": "Th\u00e0nh vi\u00ean m\u1edbi s\u1ebd ch\u1ec9 th\u1ea5y k\u00eanh x\u00e1c th\u1ef1c.", "title": "\u2705 Verify Gate B\u1eadt", "type": "embed"}, "usage": "/verify enable"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">✅</span>
+              <span class="cmd-name">/verify enable</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">开启验证门（硬验证）</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/verify enable</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="4" data-name="verify disable" data-desc="关闭验证门并恢复权限覆盖" onclick='openModal({"args": [], "desc": "\u5173\u95ed\u9a8c\u8bc1\u95e8\u5e76\u6062\u590d\u6743\u9650\u8986\u76d6", "emoji": "\ud83d\udd34", "example": "/verify disable", "name": "verify disable", "preview": {"color": "#ed4245", "desc": "\u0110\u00e3 kh\u00f4i ph\u1ee5c overrides cho c\u00e1c k\u00eanh.", "title": "\ud83d\udd34 Verify Gate T\u1eaft", "type": "embed"}, "usage": "/verify disable"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔴</span>
+              <span class="cmd-name">/verify disable</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">关闭验证门并恢复权限覆盖</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/verify disable</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="4" data-name="verify channel" data-desc="设置验证频道" onclick='openModal({"args": [{"desc": "K\u00eanh d\u00f9ng l\u00e0m k\u00eanh x\u00e1c th\u1ef1c", "name": "channel", "required": true, "type": "Channel"}], "desc": "\u8bbe\u7f6e\u9a8c\u8bc1\u9891\u9053", "emoji": "\ud83d\udccc", "example": "/verify channel #xac-thuc", "name": "verify channel", "preview": {"color": "#5865f2", "desc": "\u2705 \u0110\u00e3 \u0111\u1eb7t k\u00eanh x\u00e1c th\u1ef1c: #xac-thuc", "title": "\ud83d\udccc K\u00eanh x\u00e1c th\u1ef1c", "type": "embed"}, "usage": "/verify channel #k\u00eanh"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">📌</span>
+              <span class="cmd-name">/verify channel</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">设置验证频道</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/verify channel #kênh</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="4" data-name="verify role" data-desc="设置已验证成员身份组" onclick='openModal({"args": [{"desc": "Vai tr\u00f2 \u0111\u01b0\u1ee3c g\u00e1n sau khi x\u00e1c th\u1ef1c", "name": "role", "required": true, "type": "Role"}], "desc": "\u8bbe\u7f6e\u5df2\u9a8c\u8bc1\u6210\u5458\u8eab\u4efd\u7ec4", "emoji": "\ud83c\udf96\ufe0f", "example": "/verify role @Member", "name": "verify role", "preview": {"color": "#5865f2", "desc": "\u2705 \u0110\u00e3 \u0111\u1eb7t vai tr\u00f2 x\u00e1c th\u1ef1c: @Member", "title": "\ud83c\udf96\ufe0f Vai tr\u00f2 x\u00e1c th\u1ef1c", "type": "embed"}, "usage": "/verify role @Member"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🎖️</span>
+              <span class="cmd-name">/verify role</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">设置已验证成员身份组</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/verify role @Member</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="4" data-name="verify panel" data-desc="将验证面板（按钮）发送到验证频道" onclick='openModal({"args": [], "desc": "\u5c06\u9a8c\u8bc1\u9762\u677f\uff08\u6309\u94ae\uff09\u53d1\u9001\u5230\u9a8c\u8bc1\u9891\u9053", "emoji": "\ud83d\udce2", "example": "/verify panel", "name": "verify panel", "preview": {"color": "#57F287", "desc": "Ch\u00e0o m\u1eebng! B\u1ea5m n\u00fat b\u00ean d\u01b0\u1edbi \u0111\u1ec3 x\u00e1c th\u1ef1c.\u003cbr\u003e**[\u2705 T\u00f4i \u0111\u00e3 \u0111\u1ecdc n\u1ed9i quy \u0026 X\u00e1c th\u1ef1c]**", "title": "\ud83d\udd10 X\u00e1c th\u1ef1c th\u00e0nh vi\u00ean", "type": "embed"}, "usage": "/verify panel"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">📢</span>
+              <span class="cmd-name">/verify panel</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">将验证面板（按钮）发送到验证频道</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/verify panel</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="4" data-name="verify text" data-desc="设置验证消息内容" onclick='openModal({"args": [{"desc": "N\u1ed9i dung (h\u1ed7 tr\u1ee3 {server})", "name": "content", "required": true, "type": "String"}], "desc": "\u8bbe\u7f6e\u9a8c\u8bc1\u6d88\u606f\u5185\u5bb9", "emoji": "\ud83d\udcac", "example": "/verify text Ch\u00e0o m\u1eebng!", "name": "verify text", "preview": {"color": "#5865f2", "desc": "\u2705 \u0110\u00e3 \u0111\u1eb7t n\u1ed9i dung x\u00e1c th\u1ef1c.", "title": "\ud83d\udcac N\u1ed9i dung", "type": "embed"}, "usage": "/verify text (n\u1ed9i dung)"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">💬</span>
+              <span class="cmd-name">/verify text</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">设置验证消息内容</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/verify text (nội dung)</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="4" data-name="verify button" data-desc="设置验证按钮文字" onclick='openModal({"args": [{"desc": "Ch\u1eef hi\u1ec3n th\u1ecb tr\u00ean n\u00fat", "name": "label", "required": true, "type": "String"}], "desc": "\u8bbe\u7f6e\u9a8c\u8bc1\u6309\u94ae\u6587\u5b57", "emoji": "\ud83d\udd18", "example": "/verify button T\u00f4i \u0111\u00e3 \u0111\u1ecdc n\u1ed9i quy", "name": "verify button", "preview": {"color": "#5865f2", "desc": "\u2705 \u0110\u00e3 \u0111\u1eb7t nh\u00e3n n\u00fat: **T\u00f4i \u0111\u00e3 \u0111\u1ecdc n\u1ed9i quy**", "title": "\ud83d\udd18 Nh\u00e3n n\u00fat", "type": "embed"}, "usage": "/verify button (nh\u00e3n)"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔘</span>
+              <span class="cmd-name">/verify button</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">设置验证按钮文字</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/verify button (nhãn)</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="4" data-name="verify hide" data-desc="开启/关闭隐藏频道模式（硬验证）" onclick='openModal({"args": [{"desc": "on/off", "name": "state", "required": true, "type": "String"}], "desc": "\u5f00\u542f/\u5173\u95ed\u9690\u85cf\u9891\u9053\u6a21\u5f0f\uff08\u786c\u9a8c\u8bc1\uff09", "emoji": "\ud83d\udc41\ufe0f", "example": "/verify hide on", "name": "verify hide", "preview": {"color": "#5865f2", "desc": "\u2705 \u0110\u00e3 b\u1eadt ch\u1ebf \u0111\u1ed9 hard gate.", "title": "\ud83d\udc41\ufe0f Ch\u1ebf \u0111\u1ed9 \u1ea9n k\u00eanh", "type": "embed"}, "usage": "/verify hide on|off"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">👁️</span>
+              <span class="cmd-name">/verify hide</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">开启/关闭隐藏频道模式（硬验证）</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/verify hide on|off</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="4" data-name="verify pending" data-desc="设置分配给未验证成员的等待身份组" onclick='openModal({"args": [{"desc": "Vai tr\u00f2 \u0111\u1ea1i di\u1ec7n cho th\u00e0nh vi\u00ean ch\u01b0a x\u00e1c th\u1ef1c", "name": "role", "required": false, "type": "Role"}], "desc": "\u8bbe\u7f6e\u5206\u914d\u7ed9\u672a\u9a8c\u8bc1\u6210\u5458\u7684\u7b49\u5f85\u8eab\u4efd\u7ec4", "emoji": "\u23f3", "example": "/verify pending @Ch\u01b0a x\u00e1c th\u1ef1c", "name": "verify pending", "preview": {"color": "#5865f2", "desc": "\u2705 \u0110\u00e3 \u0111\u1eb7t vai tr\u00f2 ch\u1edd: **@Ch\u01b0a x\u00e1c th\u1ef1c**", "title": "\u23f3 Vai tr\u00f2 ch\u1edd", "type": "embed"}, "usage": "/verify pending [@vai_tr\u00f2]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">⏳</span>
+              <span class="cmd-name">/verify pending</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">设置分配给未验证成员的等待身份组</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/verify pending [@vai_trò]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+
+
+
+        <div class="cmd-card" data-cat="5" data-name="rank" data-desc="查看您或其他成员的等级和排名" onclick='openModal({"args": [{"desc": "\u8981\u67e5\u770b\u7684\u7528\u6237 (\u9ed8\u8ba4: \u81ea\u5df1)", "name": "member", "required": false, "type": "Mention"}], "desc": "\u67e5\u770b\u60a8\u6216\u5176\u4ed6\u6210\u5458\u7684\u7b49\u7ea7\u548c\u6392\u540d", "emoji": "\ud83c\udf1f", "example": "/rank @Nam", "name": "rank", "preview": {"color": "#5865f2", "desc": "**Rank:** #1 | **Level:** 5\n**XP:** 450 / 550\n`[\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2591\u2591\u2591\u2591\u2591\u2591\u2591\u2591\u2591\u2591]` 80%", "title": "C\u1ea5p \u0111\u1ed9 c\u1ee7a Nam", "type": "embed"}, "usage": "/rank [ng\u01b0\u1eddi_d\u00f9ng]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🌟</span>
+              <span class="cmd-name">/rank</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">查看您或其他成员的等级和排名</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/rank [người_dùng]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="5" data-name="leaderboard" data-desc="查看服务器等级排行榜" onclick='openModal({"args": [], "desc": "\u67e5\u770b\u670d\u52a1\u5668\u7b49\u7ea7\u6392\u884c\u699c", "emoji": "\ud83c\udfc6", "example": "/leaderboard", "name": "leaderboard", "preview": {"color": "#5865f2", "desc": "\ud83e\udd47 **#1** | @Nam \u2022 **Lvl 5** (450 XP)\n\ud83e\udd48 **#2** | @User \u2022 **Lvl 3** (200 XP)", "title": "\ud83c\udfc6 B\u1ea3ng x\u1ebfp h\u1ea1ng", "type": "embed"}, "usage": "/leaderboard"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🏆</span>
+              <span class="cmd-name">/leaderboard</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">查看服务器等级排行榜</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/leaderboard</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="5" data-name="xp add" data-desc="为指定成员增加额外经验值奖励" onclick='openModal({"args": [{"desc": "\u7528\u6237", "name": "member", "required": true, "type": "Mention"}, {"desc": "S\u1ed1 XP c\u1ea7n c\u1ed9ng th\u00eam (\u003e 0)", "name": "amount", "required": true, "type": "Number"}], "desc": "\u4e3a\u6307\u5b9a\u6210\u5458\u589e\u52a0\u989d\u5916\u7ecf\u9a8c\u503c\u5956\u52b1", "emoji": "\u2795", "example": "/xp add @Nam 100", "name": "xp add", "preview": {"content": "\u2705 \u0110\u00e3 c\u1ed9ng **100** XP cho @Nam. T\u1ed5ng: **550 XP** (C\u1ea5p \u0111\u1ed9: **7**).", "text": "", "type": "text"}, "usage": "/xp add [ng\u01b0\u1eddi_d\u00f9ng] [\u7ecf\u9a8c\u503c]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">➕</span>
+              <span class="cmd-name">/xp add</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">为指定成员增加额外经验值奖励</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/xp add [người_dùng] [经验值]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="5" data-name="xp set" data-desc="设置成员的经验值" onclick='openModal({"args": [{"desc": "\u7528\u6237", "name": "member", "required": true, "type": "Mention"}, {"desc": "\u65b0\u7684\u7ecf\u9a8c\u503c\u6570\u503c", "name": "amount", "required": true, "type": "Number"}], "desc": "\u8bbe\u7f6e\u6210\u5458\u7684\u7ecf\u9a8c\u503c", "emoji": "\u2699\ufe0f", "example": "/xp set @Nam 1000", "name": "xp set", "preview": {"content": "\u2705 \u0110\u00e3 \u0111\u1eb7t XP c\u1ee7a @Nam th\u00e0nh **1000** (C\u1ea5p \u0111\u1ed9: **10**).", "text": "", "type": "text"}, "usage": "/xp set [ng\u01b0\u1eddi_d\u00f9ng] [\u7ecf\u9a8c\u503c]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">⚙️</span>
+              <span class="cmd-name">/xp set</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">设置成员的经验值</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/xp set [người_dùng] [经验值]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="5" data-name="xp reset" data-desc="重置成员的经验值" onclick='openModal({"args": [{"desc": "\u7528\u6237", "name": "member", "required": true, "type": "Mention"}], "desc": "\u91cd\u7f6e\u6210\u5458\u7684\u7ecf\u9a8c\u503c", "emoji": "\ud83d\uddd1\ufe0f", "example": "/xp reset @Nam", "name": "xp reset", "preview": {"content": "\u2705 \u0110\u00e3 x\u00f3a to\u00e0n b\u1ed9 XP c\u1ee7a @Nam.", "text": "", "type": "text"}, "usage": "/xp reset [ng\u01b0\u1eddi_d\u00f9ng]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🗑️</span>
+              <span class="cmd-name">/xp reset</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">重置成员的经验值</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/xp reset [người_dùng]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+
+
+
+        <div class="cmd-card" data-cat="6" data-name="giveaway start" data-desc="创建一个新的抽奖活动" onclick='openModal({"args": [{"desc": "\u65f6\u957f (\u4f8b\u5982: 1m, 1h, 1d)", "name": "duration", "required": true, "type": "String"}, {"desc": "\u83b7\u80dc\u8005\u4eba\u6570", "name": "winners", "required": true, "type": "Number"}, {"desc": "\u5956\u54c1 / \u5956\u52b1", "name": "prize", "required": true, "type": "String"}], "desc": "\u521b\u5efa\u4e00\u4e2a\u65b0\u7684\u62bd\u5956\u6d3b\u52a8", "emoji": "\ud83c\udf89", "example": "/giveaway start 1h 2 Nitro Classic", "name": "giveaway start", "preview": {"color": "#5865f2", "desc": "B\u1ea5m v\u00e0o n\u00fat **\ud83c\udf89 Tham gia** b\u00ean d\u01b0\u1edbi \u0111\u1ec3 nh\u1eadn c\u01a1 h\u1ed9i tr\u00fang gi\u1ea3i nh\u00e9!\n\n**\ud83c\udf81 Ph\u1ea7n th\u01b0\u1edfng:** Nitro Classic\n**\ud83c\udfc6 S\u1ed1 ng\u01b0\u1eddi th\u1eafng:** 2\n**\ud83d\udc65 S\u1ed1 ng\u01b0\u1eddi tham gia:** 15 ng\u01b0\u1eddi\n**\u23f0 K\u1ebft th\u00fac:** trong 1 gi\u1edd", "title": "\ud83c\udf89 GIVEAWAY: Nitro Classic", "type": "embed"}, "usage": "/giveaway start [th\u1eddi_gian] [ng\u01b0\u1eddi_th\u1eafng] [gi\u1ea3i_th\u01b0\u1edfng]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🎉</span>
+              <span class="cmd-name">/giveaway start</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">创建一个新的抽奖活动</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/giveaway start [thời_gian] [người_thắng] [giải_thưởng]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="6" data-name="giveaway reroll" data-desc="重新抽取抽奖获胜者" onclick='openModal({"args": [{"desc": "\u62bd\u5956\u6d88\u606f ID", "name": "message_id", "required": true, "type": "String"}], "desc": "\u91cd\u65b0\u62bd\u53d6\u62bd\u5956\u83b7\u80dc\u8005", "emoji": "\ud83c\udfb2", "example": "/giveaway reroll 1234567890", "name": "giveaway reroll", "preview": {"content": "\ud83c\udf89 **REROLL**: Ch\u00fac m\u1eebng @Nam \u0111\u00e3 tr\u00fang gi\u1ea3i **Nitro Classic**!", "text": "", "type": "text"}, "usage": "/giveaway reroll [\u6d88\u606fID]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🎲</span>
+              <span class="cmd-name">/giveaway reroll</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">重新抽取抽奖获胜者</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/giveaway reroll [消息ID]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="6" data-name="giveaway end" data-desc="提前结束抽奖活动" onclick='openModal({"args": [{"desc": "\u62bd\u5956\u6d88\u606f ID", "name": "message_id", "required": true, "type": "String"}], "desc": "\u63d0\u524d\u7ed3\u675f\u62bd\u5956\u6d3b\u52a8", "emoji": "\ud83d\uded1", "example": "/giveaway end 1234567890", "name": "giveaway end", "preview": {"content": "\u2705 \u0110ang ti\u1ebfn h\u00e0nh quay s\u1ed1 v\u00e0 k\u1ebft th\u00fac Giveaway...", "text": "", "type": "text"}, "usage": "/giveaway end [\u6d88\u606fID]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🛑</span>
+              <span class="cmd-name">/giveaway end</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">提前结束抽奖活动</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/giveaway end [消息ID]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+
+
+
+        <div class="cmd-card" data-cat="7" data-name="ticket" data-desc="获取 web 控制台链接以创建和管理工单面板" onclick='openModal({"args": [], "desc": "\u83b7\u53d6 Web \u63a7\u5236\u53f0\u94fe\u63a5\u4ee5\u521b\u5efa\u548c\u7ba1\u7406\u5de5\u5355\u9762\u677f", "emoji": "\ud83c\udfab", "example": "/ticket", "name": "ticket", "preview": {"color": "#5865f2", "desc": "H\u1ec7 th\u1ed1ng Ticket \u0111\u01b0\u1ee3c qu\u1ea3n l\u00fd t\u1ef1 \u0111\u1ed9ng th\u00f4ng qua Dashboard c\u1ee7a bot.", "title": "\ud83c\udfab Ticket System", "type": "embed"}, "usage": "/ticket"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🎫</span>
+              <span class="cmd-name">/ticket</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">获取 Web 控制台链接以创建和管理工单面板</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/ticket</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+
+
+
+        <div class="cmd-card" data-cat="8" data-name="serverinfo" data-desc="显示服务器的详细信息" onclick='openModal({"args": [], "desc": "\u663e\u793a\u670d\u52a1\u5668\u7684\u8be6\u7ec6\u4fe1\u606f", "emoji": "\ud83c\udfe0", "example": "/serverinfo", "name": "serverinfo", "preview": {"color": "#5865f2", "desc": "Th\u00f4ng tin v\u1ec1 server hi\u1ec7n t\u1ea1i", "fields": [{"name": "\ud83d\udccb \u670d\u52a1\u5668\u540d\u79f0", "value": "My Server"}, {"name": "\ud83d\udc51 \u670d\u52a1\u5668\u62e5\u6709\u8005", "value": "@Admin"}, {"name": "\ud83d\udc65 \u6210\u5458\u6570", "value": "142"}, {"name": "\ud83d\udcc5 \u521b\u5efa\u65e5\u671f", "value": "01/01/2023"}], "title": "\ud83c\udfe0 Server Info", "type": "embed"}, "usage": "/serverinfo"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🏠</span>
+              <span class="cmd-name">/serverinfo</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">显示服务器的详细信息</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/serverinfo</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="8" data-name="userinfo" data-desc="查看成员的详细信息" onclick='openModal({"args": [{"desc": "\u8981\u67e5\u770b\u7684\u6210\u5458 (\u9ed8\u8ba4: \u81ea\u5df1)", "name": "member", "required": false, "type": "Mention"}], "desc": "\u67e5\u770b\u6210\u5458\u7684\u8be6\u7ec6\u4fe1\u606f", "emoji": "\ud83d\udc64", "example": "/userinfo @Nam", "name": "userinfo", "preview": {"color": "#5865f2", "desc": "Th\u00f4ng tin chi ti\u1ebft c\u1ee7a th\u00e0nh vi\u00ean", "fields": [{"name": "\ud83c\udff7\ufe0f Username", "value": "Nam#0001"}, {"name": "\ud83d\udcc5 \u52a0\u5165\u65f6\u95f4", "value": "15/06/2023"}, {"name": "\ud83c\udfad Roles", "value": "@Admin, @Member"}, {"name": "\ud83c\udd94 ID", "value": "123456789"}], "title": "\ud83d\udc64 User Info", "type": "embed"}, "usage": "/userinfo [@member]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">👤</span>
+              <span class="cmd-name">/userinfo</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">查看成员的详细信息</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/userinfo [@member]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="8" data-name="avatar" data-desc="查看成员头像及下载链接" onclick='openModal({"args": [{"desc": "\u8981\u67e5\u770b\u5934\u50cf\u7684\u6210\u5458 (\u9ed8\u8ba4: \u81ea\u5df1)", "name": "member", "required": false, "type": "Mention"}], "desc": "\u67e5\u770b\u6210\u5458\u5934\u50cf\u53ca\u4e0b\u8f7d\u94fe\u63a5", "emoji": "\ud83d\uddbc\ufe0f", "example": "/avatar @Nam", "name": "avatar", "preview": {"color": "#5865f2", "desc": "[PNG](https://...) | [JPG](https://...) | [WebP](https://...)", "image": "https://cdn.discordapp.com/embed/avatars/0.png", "title": "\ud83d\uddbc\ufe0f Avatar c\u1ee7a Nam", "type": "embed"}, "usage": "/avatar [@member]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🖼️</span>
+              <span class="cmd-name">/avatar</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">查看成员头像及下载链接</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/avatar [@member]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="8" data-name="botinfo" data-desc="显示机器人状态及技术参数" onclick='openModal({"args": [], "desc": "\u663e\u793a\u673a\u5668\u4eba\u72b6\u6001\u53ca\u6280\u672f\u53c2\u6570", "emoji": "\ud83e\udd16", "example": "/botinfo", "name": "botinfo", "preview": {"color": "#5865f2", "desc": "**\u2699\ufe0f CPU:** `2.5%` | **\ud83d\uddc4\ufe0f RAM:** `45.2 MB`\u003cbr\u003e**\ud83d\udc0d Python:** `3.10.0` | **\ud83c\udff0 Servers:** `5`", "title": "\ud83e\udd16 Th\u00f4ng tin Bot", "type": "embed"}, "usage": "/botinfo"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🤖</span>
+              <span class="cmd-name">/botinfo</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">显示机器人状态及技术参数</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/botinfo</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="8" data-name="roleinfo" data-desc="显示指定身份组的详细信息" onclick='openModal({"args": [{"desc": "\u8981\u67e5\u770b\u7684\u8eab\u4efd\u7ec4", "name": "role", "required": true, "type": "Mention"}], "desc": "\u663e\u793a\u6307\u5b9a\u8eab\u4efd\u7ec4\u7684\u8be6\u7ec6\u4fe1\u606f", "emoji": "\ud83c\udfad", "example": "/roleinfo @Admin", "name": "roleinfo", "preview": {"color": "#5865f2", "desc": "**\ud83e\udeaa ID:** `123456789`\u003cbr\u003e**\ud83d\udc65 S\u1ed1 ng\u01b0\u1eddi c\u00f3:** `5`\u003cbr\u003e**\ud83d\udccc C\u00f3 th\u1ec3 tag:** \u2705", "title": "\ud83c\udfad Th\u00f4ng tin Role: Admin", "type": "embed"}, "usage": "/roleinfo [@role]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🎭</span>
+              <span class="cmd-name">/roleinfo</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">显示指定身份组的详细信息</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/roleinfo [@role]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="8" data-name="channelinfo" data-desc="显示指定频道的详细信息" onclick='openModal({"args": [{"desc": "\u8981\u67e5\u770b\u7684\u9891\u9053 (\u9ed8\u8ba4: \u5f53\u524d\u9891\u9053)", "name": "channel", "required": false, "type": "Mention"}], "desc": "\u663e\u793a\u6307\u5b9a\u9891\u9053\u7684\u8be6\u7ec6\u4fe1\u606f", "emoji": "\ud83d\udcfa", "example": "/channelinfo #general", "name": "channelinfo", "preview": {"color": "#5865f2", "desc": "**\ud83e\udeaa ID:** `987654321`\u003cbr\u003e**\ud83d\udcc2 Th\u1ec3 lo\u1ea1i:** `text`\u003cbr\u003e**\ud83d\udd1e NSFW:** \u274c", "title": "\ud83d\udcfa Th\u00f4ng tin K\u00eanh: general", "type": "embed"}, "usage": "/channelinfo [#channel]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">📺</span>
+              <span class="cmd-name">/channelinfo</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">显示指定频道的详细信息</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/channelinfo [#channel]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+
+
+
+        <div class="cmd-card" data-cat="9" data-name="play" data-desc="播放来自 youtube 的音乐或直接链接" onclick='openModal({"args": [{"desc": "\u6b4c\u66f2\u540d\u79f0\u6216 YouTube / Spotify \u94fe\u63a5", "name": "query", "required": true, "type": "Text"}], "desc": "\u64ad\u653e\u6765\u81ea YouTube \u7684\u97f3\u4e50\u6216\u76f4\u63a5\u94fe\u63a5", "emoji": "\u25b6\ufe0f", "example": "/play \u0110en - B\u1ed1 Gi\u00e0  |  /play https://youtu.be/...", "name": "play", "preview": {"color": "#57F287", "desc": "[\u0110en - B\u1ed1 Gi\u00e0](https://youtu.be/...)", "fields": [{"name": "\u23f1 Th\u1eddi l\u01b0\u1ee3ng", "value": "4:32"}, {"name": "\ud83d\udcfa K\u00eanh", "value": "\u0110en V\u00e2u"}], "title": "\ud83c\udfb5 \u0110ang ph\u00e1t", "type": "embed"}, "usage": "/play [t\u00ean b\u00e0i ho\u1eb7c link]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">▶️</span>
+              <span class="cmd-name">/play</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">播放来自 YouTube 的音乐或直接链接</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/play [tên bài hoặc link]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="search" data-desc="搜索歌曲并从列表中选择" onclick='openModal({"args": [{"desc": "\u8981\u641c\u7d22\u7684\u6b4c\u66f2\u540d\u79f0", "name": "query", "required": true, "type": "Text"}], "desc": "\u641c\u7d22\u6b4c\u66f2\u5e76\u4ece\u5217\u8868\u4e2d\u9009\u62e9", "emoji": "\ud83d\udd0d", "example": "/search S\u01a1n T\u00f9ng MTP", "name": "search", "preview": {"desc": "1\ufe0f\u20e3 **H\u00e3y Trao Cho Anh** \u2014 `4:12`\u003cbr\u003e2\ufe0f\u20e3 **Mu\u1ed9n R\u1ed3i M\u00e0 Sao C\u00f2n** \u2014 `4:01`\u003cbr\u003e3\ufe0f\u20e3 **Ch\u1ea1y Ngay \u0110i** \u2014 `3:48`", "options": ["H\u00e3y Trao Cho Anh \u2014 4:12 | S\u01a1n T\u00f9ng MTP", "Mu\u1ed9n R\u1ed3i M\u00e0 Sao C\u00f2n \u2014 4:01 | S\u01a1n T\u00f9ng MTP", "Ch\u1ea1y Ngay \u0110i \u2014 3:48 | S\u01a1n T\u00f9ng MTP", "Kh\u00f4ng Ph\u1ea3i D\u1ea1ng V\u1eeba \u0110\u00e2u \u2014 3:55 | S\u01a1n T\u00f9ng MTP", "N\u01a1i N\u00e0y C\u00f3 Anh \u2014 4:20 | S\u01a1n T\u00f9ng MTP"], "type": "select"}, "usage": "/search [t\u00ean b\u00e0i]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔍</span>
+              <span class="cmd-name">/search</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">搜索歌曲并从列表中选择</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/search [tên bài]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="stop" data-desc="停止播放并清空播放队列" onclick='openModal({"args": [], "desc": "\u505c\u6b62\u64ad\u653e\u5e76\u6e05\u7a7a\u64ad\u653e\u961f\u5217", "emoji": "\u23f9\ufe0f", "example": "/stop", "name": "stop", "preview": {"text": "\u23f9\ufe0f \u0110\u00e3 d\u1eebng nh\u1ea1c v\u00e0 x\u00f3a h\u00e0ng ch\u1edd!", "type": "text"}, "usage": "/stop"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">⏹️</span>
+              <span class="cmd-name">/stop</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">停止播放并清空播放队列</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/stop</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="resume" data-desc="恢复已暂停的音乐播放" onclick='openModal({"args": [], "desc": "\u6062\u590d\u5df2\u6682\u505c\u7684\u97f3\u4e50\u64ad\u653e", "emoji": "\u25b6\ufe0f", "example": "/resume", "name": "resume", "preview": {"text": "\u25b6\ufe0f \u0110\u00e3 ti\u1ebfp t\u1ee5c ph\u00e1t!", "type": "text"}, "usage": "/resume"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">▶️</span>
+              <span class="cmd-name">/resume</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">恢复已暂停的音乐播放</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/resume</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="pause" data-desc="暂停正在播放的歌曲" onclick='openModal({"args": [], "desc": "\u6682\u505c\u6b63\u5728\u64ad\u653e\u7684\u6b4c\u66f2", "emoji": "\u23f8\ufe0f", "example": "/pause", "name": "pause", "preview": {"text": "\u23f8\ufe0f \u0110\u00e3 t\u1ea1m d\u1eebng!", "type": "text"}, "usage": "/pause"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">⏸️</span>
+              <span class="cmd-name">/pause</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">暂停正在播放的歌曲</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/pause</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="skip" data-desc="跳过当前歌曲并播放下一首" onclick='openModal({"args": [], "desc": "\u8df3\u8fc7\u5f53\u524d\u6b4c\u66f2\u5e76\u64ad\u653e\u4e0b\u4e00\u9996", "emoji": "\u23ed\ufe0f", "example": "/skip", "name": "skip", "preview": {"text": "\u23ed\ufe0f \u0110\u00e3 b\u1ecf qua b\u00e0i h\u00e1t!", "type": "text"}, "usage": "/skip"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">⏭️</span>
+              <span class="cmd-name">/skip</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">跳过当前歌曲并播放下一首</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/skip</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="nowplaying" data-desc="查看正在播放的歌曲及进度条（别名 /np）" onclick='openModal({"args": [], "desc": "\u67e5\u770b\u6b63\u5728\u64ad\u653e\u7684\u6b4c\u66f2\u53ca\u8fdb\u5ea6\u6761\uff08\u522b\u540d /np\uff09", "emoji": "\ud83c\udfa7", "example": "/nowplaying", "name": "nowplaying", "preview": {"color": "#5865f2", "desc": "`[01:12/03:32]` \u2593\u2593\u2593\u2593\u2593\u2593\u2591\u2591\u2591\u2591\u2591\u2591\u2591\u003cbr\u003e\ud83d\udd01 L\u1eb7p: **T\u1eaft** \u2022 \ud83d\udd0a \u00c2m l\u01b0\u1ee3ng: **100%** \u2022 \ud83d\udcc3 H\u00e0ng ch\u1edd: **12 b\u00e0i**", "title": "\ud83c\udfa7 \u0110ang ph\u00e1t: L\u1ea1c Tr\u00f4i \u2014 S\u01a1n T\u00f9ng M-TP", "type": "embed"}, "usage": "/nowplaying"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🎧</span>
+              <span class="cmd-name">/nowplaying</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">查看正在播放的歌曲及进度条（别名 /np）</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/nowplaying</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="queue" data-desc="查看播放队列（当前 + 接下来 10 首）" onclick='openModal({"args": [], "desc": "\u67e5\u770b\u64ad\u653e\u961f\u5217\uff08\u5f53\u524d + \u63a5\u4e0b\u6765 10 \u9996\uff09", "emoji": "\ud83d\udcc3", "example": "/queue", "name": "queue", "preview": {"color": "#5865f2", "desc": "\ud83c\udfb6 **\u0110ang ph\u00e1t:** [B\u00e0i h\u00e1t A](https://youtu.be/abc) `3:45`\u003cbr\u003e\ud83d\udccb **Danh s\u00e1ch ti\u1ebfp theo:**\u003cbr\u003e` 1.` [B\u00e0i h\u00e1t B](https://youtu.be/def) `4:02`\u003cbr\u003e` 2.` [B\u00e0i h\u00e1t C](https://youtu.be/ghi) `3:10`", "title": "\ud83c\udfb6 H\u00e0ng Ch\u1edd Ph\u00e1t Nh\u1ea1c", "type": "embed"}, "usage": "/queue"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">📃</span>
+              <span class="cmd-name">/queue</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">查看播放队列（当前 + 接下来 10 首）</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/queue</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="shuffle" data-desc="随机打乱播放队列的顺序" onclick='openModal({"args": [], "desc": "\u968f\u673a\u6253\u4e71\u64ad\u653e\u961f\u5217\u7684\u987a\u5e8f", "emoji": "\ud83d\udd00", "example": "/shuffle", "name": "shuffle", "preview": {"text": "\ud83d\udd00 \u0110\u00e3 tr\u1ed9n ng\u1eabu nhi\u00ean **12** b\u00e0i h\u00e1t trong h\u00e0ng ch\u1edd!", "type": "text"}, "usage": "/shuffle"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔀</span>
+              <span class="cmd-name">/shuffle</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">随机打乱播放队列的顺序</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/shuffle</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="volume" data-desc="查看或设置播放音量（1-150%）" onclick='openModal({"args": [{"desc": "\u97f3\u91cf\uff081 - 150\uff09", "name": "level", "required": false, "type": "Number"}], "desc": "\u67e5\u770b\u6216\u8bbe\u7f6e\u64ad\u653e\u97f3\u91cf\uff081-150%\uff09", "emoji": "\ud83d\udd0a", "example": "/volume 80", "name": "volume", "preview": {"text": "\ud83d\udd0a \u0110\u00e3 \u0111i\u1ec1u ch\u1ec9nh \u00e2m l\u01b0\u1ee3ng th\u00e0nh **80%**!", "type": "text"}, "usage": "/volume [\u6700\u5927\u503c]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔊</span>
+              <span class="cmd-name">/volume</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">查看或设置播放音量（1-150%）</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/volume [最大值]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="loop" data-desc="开启/关闭当前歌曲循环模式" onclick='openModal({"args": [], "desc": "\u5f00\u542f/\u5173\u95ed\u5f53\u524d\u6b4c\u66f2\u5faa\u73af\u6a21\u5f0f", "emoji": "\ud83d\udd02", "example": "/loop", "name": "loop", "preview": {"text": "\ud83d\udd02 \u0110\u00e3 **b\u1eadt** ch\u1ebf \u0111\u1ed9 l\u1eb7p l\u1ea1i!", "type": "text"}, "usage": "/loop"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔂</span>
+              <span class="cmd-name">/loop</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">开启/关闭当前歌曲循环模式</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/loop</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="autoplay" data-desc="开启/关闭自动播放下一首歌曲" onclick='openModal({"args": [], "desc": "\u5f00\u542f/\u5173\u95ed\u81ea\u52a8\u64ad\u653e\u4e0b\u4e00\u9996\u6b4c\u66f2", "emoji": "\u267e\ufe0f", "example": "/autoplay", "name": "autoplay", "preview": {"text": "\u267e\ufe0f \u0110\u00e3 **b\u1eadt** Autoplay!", "type": "text"}, "usage": "/autoplay"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">♾️</span>
+              <span class="cmd-name">/autoplay</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">开启/关闭自动播放下一首歌曲</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/autoplay</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="replay" data-desc="从头重新播放当前歌曲" onclick='openModal({"args": [], "desc": "\u4ece\u5934\u91cd\u65b0\u64ad\u653e\u5f53\u524d\u6b4c\u66f2", "emoji": "\ud83d\udd01", "example": "/replay", "name": "replay", "preview": {"text": "\ud83d\udd01 \u0110ang ph\u00e1t l\u1ea1i b\u00e0i hi\u1ec7n t\u1ea1i...", "type": "text"}, "usage": "/replay"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔁</span>
+              <span class="cmd-name">/replay</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">从头重新播放当前歌曲</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/replay</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="lofi" data-desc="全天候 24/7 播放 lofi girl 电台" onclick='openModal({"args": [], "desc": "\u5168\u5929\u5019 24/7 \u64ad\u653e Lofi Girl \u7535\u53f0", "emoji": "\ud83d\udcfb", "example": "/lofi", "name": "lofi", "preview": {"text": "\ud83d\udcfb **Lofi Girl 24/7** \u0111ang b\u1eadt... \u2615\ud83c\udf19", "type": "text"}, "usage": "/lofi"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">📻</span>
+              <span class="cmd-name">/lofi</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">全天候 24/7 播放 Lofi Girl 电台</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/lofi</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="join" data-desc="机器人加入您当前的语音频道" onclick='openModal({"args": [], "desc": "\u673a\u5668\u4eba\u52a0\u5165\u60a8\u5f53\u524d\u7684\u8bed\u97f3\u9891\u9053", "emoji": "\ud83d\udd0a", "example": "/join", "name": "join", "preview": {"text": "\u2705 \u0110\u00e3 v\u00e0o **\ud83c\udfb6 music**!", "type": "text"}, "usage": "/join"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔊</span>
+              <span class="cmd-name">/join</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">机器人加入您当前的语音频道</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/join</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="leave" data-desc="机器人离开语音频道并清空队列" onclick='openModal({"args": [], "desc": "\u673a\u5668\u4eba\u79bb\u5f00\u8bed\u97f3\u9891\u9053\u5e76\u6e05\u7a7a\u961f\u5217", "emoji": "\ud83d\udeaa", "example": "/leave", "name": "leave", "preview": {"text": "\ud83d\udc4b @User \u62cd\u6253\u4e86 @Friend\uff01\u54ce\u5440\uff01", "type": "text"}, "usage": "/leave"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🚪</span>
+              <span class="cmd-name">/leave</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">机器人离开语音频道并清空队列</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/leave</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="playlist create" data-desc="在服务器上创建新的歌单" onclick='openModal({"args": [{"desc": "\u6b4c\u5355\u540d\u79f0", "name": "name", "required": true, "type": "Text"}], "desc": "\u5728\u670d\u52a1\u5668\u4e0a\u521b\u5efa\u65b0\u7684\u6b4c\u5355", "emoji": "\ud83c\udd95", "example": "/playlist create Nh\u1ea1c Tr\u1ebb", "name": "playlist create", "preview": {"text": "\u2705 \u0110\u00e3 t\u1ea1o playlist m\u1edbi: **Nh\u1ea1c Tr\u1ebb**!", "type": "text"}, "usage": "/playlist create [\u540d\u79f0]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🆕</span>
+              <span class="cmd-name">/playlist create</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">在服务器上创建新的歌单</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/playlist create [名称]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="playlist add" data-desc="向已有歌单添加歌曲" onclick='openModal({"args": [{"desc": "\u6b4c\u66f2\u94fe\u63a5\u6216\u540d\u79f0 (\u7528\u4e8e\u6dfb\u52a0)", "name": "query", "required": true, "type": "Text"}, {"desc": "\u6b4c\u5355\u540d\u79f0", "name": "name", "required": true, "type": "Text"}], "desc": "\u5411\u5df2\u6709\u6b4c\u5355\u6dfb\u52a0\u6b4c\u66f2", "emoji": "\u2795", "example": "/playlist add S\u01a1n T\u00f9ng L\u1ea1c Tr\u00f4i Nh\u1ea1c Tr\u1ebb", "name": "playlist add", "preview": {"text": "\u2705 \u0110\u00e3 th\u00eam **L\u1ea1c Tr\u00f4i \u2014 S\u01a1n T\u00f9ng M-TP** v\u00e0o playlist **Nh\u1ea1c Tr\u1ebb**!", "type": "text"}, "usage": "/playlist add [\u94fe\u63a5/\u6b4c\u540d] [\u540d\u79f0]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">➕</span>
+              <span class="cmd-name">/playlist add</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">向已有歌单添加歌曲</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/playlist add [链接/歌名] [名称]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="playlist play" data-desc="播放整个歌单并加入队列" onclick='openModal({"args": [{"desc": "\u6b4c\u5355\u540d\u79f0", "name": "name", "required": true, "type": "Text"}], "desc": "\u64ad\u653e\u6574\u4e2a\u6b4c\u5355\u5e76\u52a0\u5165\u961f\u5217", "emoji": "\u25b6\ufe0f", "example": "/playlist play Nh\u1ea1c Tr\u1ebb", "name": "playlist play", "preview": {"text": "\ud83c\udfb5 \u0110\u00e3 th\u00eam **12** b\u00e0i h\u00e1t t\u1eeb playlist **Nh\u1ea1c Tr\u1ebb** v\u00e0o h\u00e0ng ch\u1edd!", "type": "text"}, "usage": "/playlist play [\u540d\u79f0]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">▶️</span>
+              <span class="cmd-name">/playlist play</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">播放整个歌单并加入队列</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/playlist play [名称]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="playlist show" data-desc="查看歌单内的歌曲列表" onclick='openModal({"args": [{"desc": "\u6b4c\u5355\u540d\u79f0", "name": "name", "required": true, "type": "Text"}], "desc": "\u67e5\u770b\u6b4c\u5355\u5185\u7684\u6b4c\u66f2\u5217\u8868", "emoji": "\ud83d\udccb", "example": "/playlist show Nh\u1ea1c Tr\u1ebb", "name": "playlist show", "preview": {"color": "#5865f2", "desc": "1. **B\u00e0i h\u00e1t A** \u2014 `3:45`\u003cbr\u003e2. **B\u00e0i h\u00e1t B** \u2014 `4:02`\u003cbr\u003e... v\u00e0 10 b\u00e0i h\u00e1t kh\u00e1c.", "title": "\ud83d\udcc2 Playlist: Nh\u1ea1c Tr\u1ebb", "type": "embed"}, "usage": "/playlist show [\u540d\u79f0]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">📋</span>
+              <span class="cmd-name">/playlist show</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">查看歌单内的歌曲列表</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/playlist show [名称]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="playlist remove" data-desc="删除您自己创建的歌单" onclick='openModal({"args": [{"desc": "\u6b4c\u5355\u540d\u79f0", "name": "name", "required": true, "type": "Text"}], "desc": "\u5220\u9664\u60a8\u81ea\u5df1\u521b\u5efa\u7684\u6b4c\u5355", "emoji": "\ud83d\uddd1\ufe0f", "example": "/playlist remove Nh\u1ea1c Tr\u1ebb", "name": "playlist remove", "preview": {"text": "\ud83d\uddd1\ufe0f \u5df2\u5220\u9664 playlist **Nh\u1ea1c Tr\u1ebb**!", "type": "text"}, "usage": "/playlist remove [\u540d\u79f0]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🗑️</span>
+              <span class="cmd-name">/playlist remove</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">删除您自己创建的歌单</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/playlist remove [名称]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="playlist removesong" data-desc="从歌单中移除一首歌曲（从列表中选择）" onclick='openModal({"args": [{"desc": "\u6b4c\u5355\u540d\u79f0", "name": "name", "required": true, "type": "Text"}], "desc": "\u4ece\u6b4c\u5355\u4e2d\u79fb\u9664\u4e00\u9996\u6b4c\u66f2\uff08\u4ece\u5217\u8868\u4e2d\u9009\u62e9\uff09", "emoji": "\u2716\ufe0f", "example": "/playlist removesong Nh\u1ea1c Tr\u1ebb", "name": "playlist removesong", "preview": {"desc": "\ud83d\uddd1\ufe0f X\u00f3a Playlist \u2014 ch\u1ecdn b\u00e0i h\u00e1t c\u1ea7n g\u1ee1 kh\u1ecfi **Nh\u1ea1c Tr\u1ebb**:", "options": ["B\u00e0i h\u00e1t A \u2014 3:45", "B\u00e0i h\u00e1t B \u2014 4:02", "B\u00e0i h\u00e1t C \u2014 3:10"], "type": "select"}, "usage": "/playlist removesong [\u540d\u79f0]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">✖️</span>
+              <span class="cmd-name">/playlist removesong</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">从歌单中移除一首歌曲（从列表中选择）</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/playlist removesong [名称]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="playlist loop" data-desc="切换队列循环模式（关闭 → 单曲 → 全部）" onclick='openModal({"args": [], "desc": "\u5207\u6362\u961f\u5217\u5faa\u73af\u6a21\u5f0f\uff08\u5173\u95ed \u2192 \u5355\u66f2 \u2192 \u5168\u90e8\uff09", "emoji": "\ud83d\udd01", "example": "/playlist loop", "name": "playlist loop", "preview": {"text": "\ud83d\udd01 \u0110ang l\u1eb7p l\u1ea1i to\u00e0n b\u1ed9 h\u00e0ng ch\u1edd!", "type": "text"}, "usage": "/playlist loop"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔁</span>
+              <span class="cmd-name">/playlist loop</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">切换队列循环模式（关闭 → 单曲 → 全部）</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/playlist loop</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="seek" data-desc="快进/后退到歌曲指定时间（例如 1:30 或 90）" onclick='openModal({"args": [{"desc": "V\u1ecb tr\u00ed th\u1eddi gian c\u1ea7n tua (VD: 1:30 ho\u1eb7c 90)", "name": "position", "required": true, "type": "Text"}], "desc": "\u5feb\u8fdb/\u540e\u9000\u5230\u6b4c\u66f2\u6307\u5b9a\u65f6\u95f4\uff08\u4f8b\u5982 1:30 \u6216 90\uff09", "emoji": "\u23e9", "example": "/seek 1:30", "name": "seek", "preview": {"text": "\u23e9 \u0110\u00e3 tua b\u00e0i h\u00e1t \u0111\u1ebfn `01:30`.", "type": "text"}, "usage": "/seek [v\u1ecb_tr\u00ed]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">⏩</span>
+              <span class="cmd-name">/seek</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">快进/后退到歌曲指定时间（例如 1:30 或 90）</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/seek [vị_trí]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="remove" data-desc="从播放队列中移除指定位置的歌曲" onclick='openModal({"args": [{"desc": "S\u1ed1 th\u1ee9 t\u1ef1 c\u1ee7a b\u00e0i h\u00e1t trong h\u00e0ng ch\u1edd", "name": "position", "required": true, "type": "Number"}], "desc": "\u4ece\u64ad\u653e\u961f\u5217\u4e2d\u79fb\u9664\u6307\u5b9a\u4f4d\u7f6e\u7684\u6b4c\u66f2", "emoji": "\ud83d\uddd1\ufe0f", "example": "/remove 2", "name": "remove", "preview": {"text": "\ud83d\uddd1\ufe0f \u5df2\u5220\u9664 b\u00e0i h\u00e1t kh\u1ecfi h\u00e0ng ch\u1edd.", "type": "text"}, "usage": "/remove [v\u1ecb_tr\u00ed]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🗑️</span>
+              <span class="cmd-name">/remove</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">从播放队列中移除指定位置的歌曲</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/remove [vị_trí]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="clearqueue" data-desc="清空播放队列中的所有歌曲（保留正在播放的歌曲）" onclick='openModal({"args": [], "desc": "\u6e05\u7a7a\u64ad\u653e\u961f\u5217\u4e2d\u7684\u6240\u6709\u6b4c\u66f2\uff08\u4fdd\u7559\u6b63\u5728\u64ad\u653e\u7684\u6b4c\u66f2\uff09", "emoji": "\ud83e\uddf9", "example": "/clearqueue", "name": "clearqueue", "preview": {"text": "\ud83e\uddf9 \u5df2\u5220\u9664 s\u1ea1ch 5 b\u00e0i h\u00e1t trong h\u00e0ng ch\u1edd.", "type": "text"}, "usage": "/clearqueue"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🧹</span>
+              <span class="cmd-name">/clearqueue</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">清空播放队列中的所有歌曲（保留正在播放的歌曲）</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/clearqueue</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="jump" data-desc="直接跳转播放队列中的指定歌曲" onclick='openModal({"args": [{"desc": "S\u1ed1 th\u1ee9 t\u1ef1 c\u1ee7a b\u00e0i h\u00e1t mu\u1ed1n nh\u1ea3y t\u1edbi", "name": "position", "required": true, "type": "Number"}], "desc": "\u76f4\u63a5\u8df3\u8f6c\u64ad\u653e\u961f\u5217\u4e2d\u7684\u6307\u5b9a\u6b4c\u66f2", "emoji": "\u23ed\ufe0f", "example": "/jump 3", "name": "jump", "preview": {"text": "\u23ed\ufe0f \u0110\u00e3 nh\u1ea3y t\u1edbi b\u00e0i h\u00e1t ch\u1ec9 \u0111\u1ecbnh.", "type": "text"}, "usage": "/jump [v\u1ecb_tr\u00ed]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">⏭️</span>
+              <span class="cmd-name">/jump</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">直接跳转播放队列中的指定歌曲</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/jump [vị_trí]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="topmusic" data-desc="服务器播放次数最多的歌曲排行榜" onclick='openModal({"args": [], "desc": "\u670d\u52a1\u5668\u64ad\u653e\u6b21\u6570\u6700\u591a\u7684\u6b4c\u66f2\u6392\u884c\u699c", "emoji": "\ud83c\udfc6", "example": "/topmusic", "name": "topmusic", "preview": {"color": "#5865F2", "desc": "\ud83e\udd47 **B\u00e0i h\u00e1t A** \u2014 **45** l\u1ea7n nghe\u003cbr\u003e\ud83e\udd48 **B\u00e0i h\u00e1t B** \u2014 **32** l\u1ea7n nghe\u003cbr\u003e\ud83e\udd49 **B\u00e0i h\u00e1t C** \u2014 **18** l\u1ea7n nghe", "title": "\ud83c\udfc6 Top B\u00e0i H\u00e1t Nghe Nhi\u1ec1u Nh\u1ea5t", "type": "embed"}, "usage": "/topmusic"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🏆</span>
+              <span class="cmd-name">/topmusic</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">服务器播放次数最多的歌曲排行榜</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/topmusic</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="lyrics" data-desc="查看正在播放的歌词或按歌曲名搜索歌词（支持翻页）" onclick='openModal({"args": [{"desc": "T\u00ean b\u00e0i h\u00e1t c\u1ea7n xem l\u1eddi (b\u1ecf tr\u1ed1ng \u0111\u1ec3 l\u1ea5y b\u00e0i \u0111ang ph\u00e1t)", "name": "query", "required": false, "type": "Text"}], "desc": "\u67e5\u770b\u6b63\u5728\u64ad\u653e\u7684\u6b4c\u8bcd\u6216\u6309\u6b4c\u66f2\u540d\u641c\u7d22\u6b4c\u8bcd\uff08\u652f\u6301\u7ffb\u9875\uff09", "emoji": "\ud83d\udcdc", "example": "/lyrics \u0110en - N\u1ea5u \u0102n Cho Em", "name": "lyrics", "preview": {"color": "#5865F2", "desc": "M\u1eb7t tr\u1eddi soi r\u1ea1ng ng\u1eddi tr\u00ean n\u01b0\u01a1ng cao...\u003cbr\u003eNh\u1eefng n\u1ee5 c\u01b0\u1eddi em th\u01a1 \u0111\u00f3n ch\u00e0o n\u1eafng s\u1edbm...", "title": "\ud83d\udcdc \u0110en - N\u1ea5u \u0102n Cho Em", "type": "embed"}, "usage": "/lyrics [t\u00ean b\u00e0i]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">📜</span>
+              <span class="cmd-name">/lyrics</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">查看正在播放的歌词或按歌曲名搜索歌词（支持翻页）</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/lyrics [tên bài]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+
+
+
+        <div class="cmd-card" data-cat="10" data-name="daily" data-desc="每日签到领取金币奖励和连签加成" onclick='openModal({"args": [], "desc": "\u6bcf\u65e5\u7b7e\u5230\u9886\u53d6\u91d1\u5e01\u5956\u52b1\u548c\u8fde\u7b7e\u52a0\u6210", "emoji": "\ud83d\udcc5", "example": "/daily", "name": "daily", "preview": {"color": "#FEE75C", "desc": "\ud83c\udf89 B\u1ea1n \u0111\u00e3 nh\u1eadn \u0111\u01b0\u1ee3c **+100** \ud83e\ude99!\u003cbr\u003e\ud83d\udd25 Chu\u1ed7i \u0111i\u1ec3m danh: **3 ng\u00e0y li\u00ean ti\u1ebfp**", "title": "\ud83d\udcc5 \u0110i\u1ec3m Danh H\u00e0ng Ng\u00e0y", "type": "embed"}, "usage": "/daily"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">📅</span>
+              <span class="cmd-name">/daily</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">每日签到领取金币奖励和连签加成</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/daily</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="10" data-name="balance" data-desc="查看钱包现金、银行存款及总资产" onclick='openModal({"args": [{"desc": "\u8981\u67e5\u770b\u4f59\u989d\u7684\u6210\u5458", "name": "member", "required": false, "type": "Mention"}], "desc": "\u67e5\u770b\u94b1\u5305\u73b0\u91d1\u3001\u94f6\u884c\u5b58\u6b3e\u53ca\u603b\u8d44\u4ea7", "emoji": "\ud83d\udcb0", "example": "/balance @Nam", "name": "balance", "preview": {"color": "#5865F2", "desc": "\ud83d\udcb5 **V\u00ed:** `500 \ud83e\ude99`\u003cbr\u003e\ud83c\udfe6 **Ng\u00e2n h\u00e0ng:** `2,500 \ud83e\ude99`\u003cbr\u003e\ud83d\udc8e **T\u1ed5ng t\u00e0i s\u1ea3n:** `3,000 \ud83e\ude99`", "title": "V\u00ed Ti\u1ec1n \u0026 T\u00e0i S\u1ea3n \u2014 Nam", "type": "embed"}, "usage": "/balance [@member]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">💰</span>
+              <span class="cmd-name">/balance</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">查看钱包现金、银行存款及总资产</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/balance [@member]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="10" data-name="deposit" data-desc="将现金从钱包存入银行账户" onclick='openModal({"args": [{"desc": "\u5b58\u6b3e\u91d1\u989d (\u6216\u8f93\u5165 \u0027all\u0027 / \u0027max\u0027)", "name": "amount", "required": true, "type": "Text"}], "desc": "\u5c06\u73b0\u91d1\u4ece\u94b1\u5305\u5b58\u5165\u94f6\u884c\u8d26\u6237", "emoji": "\ud83c\udfe6", "example": "/deposit 500", "name": "deposit", "preview": {"color": "#57F287", "desc": "\u2705 \u0110\u00e3 n\u1ea1p th\u00e0nh c\u00f4ng **500** \ud83e\ude99 v\u00e0o Ng\u00e2n h\u00e0ng!\u003cbr\u003e\u003cbr\u003e\ud83d\udcb5 **V\u00ed (Wallet):** `0 \ud83e\ude99`\u003cbr\u003e\ud83c\udfe6 **Ng\u00e2n h\u00e0ng (Bank):** `3,000 \ud83e\ude99`", "title": "\ud83c\udfe6 N\u1ea1p Ti\u1ec1n V\u00e0o Ng\u00e2n H\u00e0ng", "type": "embed"}, "usage": "/deposit \u003camount\u003e"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🏦</span>
+              <span class="cmd-name">/deposit</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">将现金从钱包存入银行账户</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/deposit &lt;amount&gt;</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="10" data-name="withdraw" data-desc="从银行账户取款至钱包" onclick='openModal({"args": [{"desc": "\u53d6\u6b3e\u91d1\u989d (\u6216\u8f93\u5165 \u0027all\u0027 / \u0027max\u0027)", "name": "amount", "required": true, "type": "Text"}], "desc": "\u4ece\u94f6\u884c\u8d26\u6237\u53d6\u6b3e\u81f3\u94b1\u5305", "emoji": "\ud83c\udfe7", "example": "/withdraw 500", "name": "withdraw", "preview": {"color": "#57F287", "desc": "\u2705 \u0110\u00e3 r\u00fat th\u00e0nh c\u00f4ng **500** \ud83e\ude99 v\u1ec1 V\u00ed!\u003cbr\u003e\u003cbr\u003e\ud83d\udcb5 **V\u00ed (Wallet):** `500 \ud83e\ude99`\u003cbr\u003e\ud83c\udfe6 **Ng\u00e2n h\u00e0ng (Bank):** `2,500 \ud83e\ude99`", "title": "\ud83c\udfe7 R\u00fat Ti\u1ec1n T\u1eeb Ng\u00e2n H\u00e0ng", "type": "embed"}, "usage": "/withdraw \u003camount\u003e"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🏧</span>
+              <span class="cmd-name">/withdraw</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">从银行账户取款至钱包</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/withdraw &lt;amount&gt;</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="10" data-name="pay" data-desc="向服务器中的其他成员转账现金" onclick='openModal({"args": [{"desc": "\u6536\u6b3e\u6210\u5458", "name": "member", "required": true, "type": "Mention"}, {"desc": "\u8f6c\u8d26\u91d1\u989d", "name": "amount", "required": true, "type": "Number"}], "desc": "\u5411\u670d\u52a1\u5668\u4e2d\u7684\u5176\u4ed6\u6210\u5458\u8f6c\u8d26\u73b0\u91d1", "emoji": "\ud83d\udcb8", "example": "/pay @Nam 200", "name": "pay", "preview": {"color": "#57F287", "desc": "\u2705 B\u1ea1n \u0111\u00e3 chuy\u1ec3n th\u00e0nh c\u00f4ng **200 \ud83e\ude99** cho @Nam!", "title": "\ud83d\udcb8 Chuy\u1ec3n Ti\u1ec1n Th\u00e0nh C\u00f4ng", "type": "embed"}, "usage": "/pay \u003c@member\u003e \u003camount\u003e"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">💸</span>
+              <span class="cmd-name">/pay</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">向服务器中的其他成员转账现金</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/pay &lt;@member&gt; &lt;amount&gt;</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="10" data-name="rich" data-desc="查看服务器富豪金币排行榜" onclick='openModal({"args": [], "desc": "\u67e5\u770b\u670d\u52a1\u5668\u5bcc\u8c6a\u91d1\u5e01\u6392\u884c\u699c", "emoji": "\ud83c\udfc6", "example": "/rich", "name": "rich", "preview": {"color": "#FEE75C", "desc": "\ud83e\udd47 **Nam** \u2014 `15,400 \ud83e\ude99`\u003cbr\u003e\ud83e\udd48 **Alex** \u2014 `9,850 \ud83e\ude99`\u003cbr\u003e\ud83e\udd49 **C\u00fa** \u2014 `5,200 \ud83e\ude99`", "title": "\ud83c\udfc6 B\u1ea3ng X\u1ebfp H\u1ea1ng \u0110\u1ea1i Gia", "type": "embed"}, "usage": "/rich"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🏆</span>
+              <span class="cmd-name">/rich</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">查看服务器富豪金币排行榜</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/rich</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="10" data-name="coinflip" data-desc="硬币猜正反面赌博游戏（正面 / 反面）" onclick='openModal({"args": [{"desc": "\u9009\u62e9\u6b63\u9762 (heads) \u6216\u53cd\u9762 (tails)", "name": "choice", "required": true, "type": "Choice"}, {"desc": "\u4e0b\u6ce8\u91d1\u989d", "name": "bet", "required": true, "type": "Number"}], "desc": "\u786c\u5e01\u731c\u6b63\u53cd\u9762\u8d4c\u535a\u6e38\u620f\uff08\u6b63\u9762 / \u53cd\u9762\uff09", "emoji": "\ud83e\ude99", "example": "/coinflip heads 50", "name": "coinflip", "preview": {"color": "#57F287", "desc": "\u0110\u1ed3ng xu r\u01a1i v\u00e0o m\u1eb7t **Ng\u1eeda**!\u003cbr\u003e\ud83c\udf89 B\u1ea1n nh\u1eadn \u0111\u01b0\u1ee3c **+100 \ud83e\ude99**!", "title": "\ud83e\ude99 Th\u1eafng C\u01b0\u1ee3c Tung \u0110\u1ed3ng Xu!", "type": "embed"}, "usage": "/coinflip \u003cheads/tails\u003e \u003cbet\u003e"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🪙</span>
+              <span class="cmd-name">/coinflip</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">硬币猜正反面赌博游戏（正面 / 反面）</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/coinflip &lt;heads/tails&gt; &lt;bet&gt;</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="10" data-name="slots" data-desc="幸运老虎机转盘，赢取多倍大奖" onclick='openModal({"args": [{"desc": "\u4e0b\u6ce8\u91d1\u989d", "name": "bet", "required": true, "type": "Number"}], "desc": "\u5e78\u8fd0\u8001\u864e\u673a\u8f6c\u76d8\uff0c\u8d62\u53d6\u591a\u500d\u5927\u5956", "emoji": "\ud83c\udfb0", "example": "/slots 50", "name": "slots", "preview": {"color": "#57F287", "desc": "[ \ud83d\udc8e | \ud83d\udc8e | \ud83d\udc8e ]\u003cbr\u003e\ud83c\udf89 B\u1ea1n tr\u00fang x5 v\u00e0 nh\u1eadn \u0111\u01b0\u1ee3c **+250 \ud83e\ude99**!", "title": "\ud83c\udfb0 Th\u1eafng L\u1edbn Slot Machine!", "type": "embed"}, "usage": "/slots \u003cbet\u003e"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🎰</span>
+              <span class="cmd-name">/slots</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">幸运老虎机转盘，赢取多倍大奖</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/slots &lt;bet&gt;</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="10" data-name="blackjack" data-desc="与庄家机器人进行 21 点扑克对决" onclick='openModal({"args": [{"desc": "\u4e0b\u6ce8\u91d1\u989d", "name": "bet", "required": true, "type": "Number"}], "desc": "\u4e0e\u5e84\u5bb6\u673a\u5668\u4eba\u8fdb\u884c 21 \u70b9\u6251\u514b\u5bf9\u51b3", "emoji": "\ud83c\udccf", "example": "/blackjack 100", "name": "blackjack", "preview": {"color": "#5865F2", "desc": "**B\u00e0i c\u1ee7a b\u1ea1n:** \ud83c\udca1 \ud83c\udcaa (21 \u0111i\u1ec3m)\u003cbr\u003e**Nh\u00e0 c\u00e1i:** \ud83c\udcb1 \ud83c\udcb8 (19 \u0111i\u1ec3m)\u003cbr\u003e\ud83c\udf89 **B\u1ea0N TH\u1eaeNG!** Nh\u1eadn \u0111\u01b0\u1ee3c **+200 \ud83e\ude99**!", "title": "\ud83c\udccf \u0110\u00e1nh B\u00e0i X\u00ec D\u00e1ch (Blackjack)", "type": "embed"}, "usage": "/blackjack \u003cbet\u003e"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🃏</span>
+              <span class="cmd-name">/blackjack</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">与庄家机器人进行 21 点扑克对决</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/blackjack &lt;bet&gt;</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="10" data-name="shop" data-desc="浏览服务器商店中出售的身份组列表" onclick='openModal({"args": [], "desc": "\u6d4f\u89c8\u670d\u52a1\u5668\u5546\u5e97\u4e2d\u51fa\u552e\u7684\u8eab\u4efd\u7ec4\u5217\u8868", "emoji": "\ud83d\uded2", "example": "/shop", "name": "shop", "preview": {"color": "#5865F2", "desc": "\u2022 **`#1` VIP Member** \u2014 `500 \ud83e\ude99` (C\u00f2n 10)\u003cbr\u003e\u2022 **`#2` Pro Gamer** \u2014 `1,000 \ud83e\ude99` (V\u00f4 h\u1ea1n)\u003cbr\u003e\u003cbr\u003eD\u00f9ng `/buy \u003cID\u003e` \u0111\u1ec3 mua.", "title": "\ud83d\uded2 C\u1eeda H\u00e0ng Server", "type": "embed"}, "usage": "/shop"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🛒</span>
+              <span class="cmd-name">/shop</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">浏览服务器商店中出售的身份组列表</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/shop</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="10" data-name="buy" data-desc="使用虚拟金币购买商店中的身份组" onclick='openModal({"args": [{"desc": "\u5546\u5e97\u9053\u5177 ID", "name": "item_id", "required": true, "type": "Number"}], "desc": "\u4f7f\u7528\u865a\u62df\u91d1\u5e01\u8d2d\u4e70\u5546\u5e97\u4e2d\u7684\u8eab\u4efd\u7ec4", "emoji": "\ud83d\udecd\ufe0f", "example": "/buy 1", "name": "buy", "preview": {"text": "\ud83c\udf89 B\u1ea1n \u0111\u00e3 mua th\u00e0nh c\u00f4ng **VIP Member**!", "type": "text"}, "usage": "/buy \u003citem_id\u003e"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🛍️</span>
+              <span class="cmd-name">/buy</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">使用虚拟金币购买商店中的身份组</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/buy &lt;item_id&gt;</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="10" data-name="work" data-desc="打工赚取工资到钱包（冷却 1 小时）" onclick='openModal({"args": [], "desc": "\u6253\u5de5\u8d5a\u53d6\u5de5\u8d44\u5230\u94b1\u5305\uff08\u51b7\u5374 1 \u5c0f\u65f6\uff09", "emoji": "\ud83d\udcbc", "example": "/work", "name": "work", "preview": {"color": "#57F287", "desc": "@Nam \u0111\u00e3 l\u00e0m c\u00f4ng vi\u1ec7c **L\u1eadp tr\u00ecnh vi\u00ean Fullstack \ud83d\udcbb** v\u00e0 nh\u1eadn \u0111\u01b0\u1ee3c ti\u1ec1n l\u01b0\u01a1ng **+180 \ud83e\ude99**!", "title": "\ud83d\udcbc Lao \u0110\u1ed9ng H\u0103ng Say", "type": "embed"}, "usage": "/work"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">💼</span>
+              <span class="cmd-name">/work</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">打工赚取工资到钱包（冷却 1 小时）</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/work</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="10" data-name="fish" data-desc="悠闲钓鱼，寻找珍稀水生物种（冷却 15 分钟）" onclick='openModal({"args": [], "desc": "\u60a0\u95f2\u9493\u9c7c\uff0c\u5bfb\u627e\u73cd\u7a00\u6c34\u751f\u7269\u79cd\uff08\u51b7\u5374 15 \u5206\u949f\uff09", "emoji": "\ud83c\udfa3", "example": "/fish", "name": "fish", "preview": {"color": "#3498DB", "desc": "\ud83c\udf0a B\u1ea1n \u0111\u00e3 qu\u0103ng c\u1ea7n v\u00e0 c\u00e2u \u0111\u01b0\u1ee3c **\ud83c\udf63 C\u00e1 H\u1ed3i Nauy** (*Hi\u1ebfm*)!\u003cbr\u003e\ud83d\udcb0 Gi\u00e1 tr\u1ecb \u01b0\u1edbc t\u00ednh: **120 \ud83e\ude99** (\u0111\u00e3 l\u01b0u v\u00e0o t\u00fai \u0111\u1ed3).", "title": "\ud83c\udfa3 \u0110i C\u00e2u C\u00e1 Th\u01b0 Gi\u00e3n", "type": "embed"}, "usage": "/fish"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🎣</span>
+              <span class="cmd-name">/fish</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">悠闲钓鱼，寻找珍稀水生物种（冷却 15 分钟）</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/fish</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="10" data-name="hunt" data-desc="进山狩猎，寻找珍稀生物（冷却 15 分钟）" onclick='openModal({"args": [], "desc": "\u8fdb\u5c71\u72e9\u730e\uff0c\u5bfb\u627e\u73cd\u7a00\u751f\u7269\uff08\u51b7\u5374 15 \u5206\u949f\uff09", "emoji": "\ud83c\udff9", "example": "/hunt", "name": "hunt", "preview": {"color": "#E67E22", "desc": "\ud83c\udf32 B\u1ea1n \u0111\u00e3 ti\u1ebfn v\u00e0o r\u1eebng s\u00e2u v\u00e0 s\u0103n \u0111\u01b0\u1ee3c **\ud83e\udd8c H\u01b0\u01a1u Sao \u0110\u1ed1m B\u1ea1c** (*Hi\u1ebfm*)!\u003cbr\u003e\ud83d\udcb0 Gi\u00e1 tr\u1ecb \u01b0\u1edbc t\u00ednh: **130 \ud83e\ude99** (\u0111\u00e3 l\u01b0u v\u00e0o t\u00fai \u0111\u1ed3).", "title": "\ud83c\udff9 \u0110i S\u0103n B\u1eafn Trong R\u1eebng", "type": "embed"}, "usage": "/hunt"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🏹</span>
+              <span class="cmd-name">/hunt</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">进山狩猎，寻找珍稀生物（冷却 15 分钟）</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/hunt</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="10" data-name="inventory" data-desc="查看个人背包并管理你拥有的物品" onclick='openModal({"args": [], "desc": "\u67e5\u770b\u4e2a\u4eba\u80cc\u5305\u5e76\u7ba1\u7406\u4f60\u62e5\u6709\u7684\u7269\u54c1", "emoji": "\ud83c\udf92", "example": "/inventory", "name": "inventory", "preview": {"color": "#5865F2", "desc": "\ud83d\udfe1 **Huy\u1ec1n Tho\u1ea1i:**\u003cbr\u003e\u2022 **\ud83d\udc09 R\u1ed3ng Bi\u1ec3n Leviathan** x1 (3,000 \ud83e\ude99/m\u00f3n)\u003cbr\u003e\u003cbr\u003e\ud83d\udfe2 **Hi\u1ebfm:**\u003cbr\u003e\u2022 **\ud83c\udf63 C\u00e1 H\u1ed3i Nauy** x2 (120 \ud83e\ude99/m\u00f3n)", "title": "\ud83c\udf92 T\u00fai \u0110\u1ed3 C\u00e1 Nh\u00e2n \u2014 Nam", "type": "embed"}, "usage": "/inventory"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🎒</span>
+              <span class="cmd-name">/inventory</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">查看个人背包并管理你拥有的物品</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/inventory</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="10" data-name="sell" data-desc="出售背包中的物品，换取现金到钱包" onclick='openModal({"args": [{"desc": "M\u00e3 ho\u1eb7c t\u00ean v\u1eadt ph\u1ea9m c\u1ea7n b\u00e1n (h\u1ed7 tr\u1ee3 autocomplete)", "name": "item_id", "required": true, "type": "Choice"}, {"desc": "S\u1ed1 l\u01b0\u1ee3ng c\u1ea7n b\u00e1n (m\u1eb7c \u0111\u1ecbnh: 1)", "name": "quantity", "required": false, "type": "Number"}], "desc": "\u51fa\u552e\u80cc\u5305\u4e2d\u7684\u7269\u54c1\uff0c\u6362\u53d6\u73b0\u91d1\u5230\u94b1\u5305", "emoji": "\ud83c\udff7\ufe0f", "example": "/sell ca_hoi 2", "name": "sell", "preview": {"color": "#57F287", "desc": "\u2705 B\u1ea1n \u0111\u00e3 b\u00e1n th\u00e0nh c\u00f4ng **2x \ud83c\udf63 C\u00e1 H\u1ed3i Nauy** v\u00e0 nh\u1eadn \u0111\u01b0\u1ee3c **+240 \ud83e\ude99** v\u00e0o v\u00ed!", "title": "\ud83d\udcb0 B\u00e1n V\u1eadt Ph\u1ea9m Th\u00e0nh C\u00f4ng", "type": "embed"}, "usage": "/sell \u003citem_id\u003e [quantity]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🏷️</span>
+              <span class="cmd-name">/sell</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">出售背包中的物品，换取现金到钱包</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/sell &lt;item_id&gt; [quantity]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+
+
+
+        <div class="cmd-card" data-cat="11" data-name="voice lock" data-desc="锁定个人语音房（仅受邀者可加入）" onclick='openModal({"args": [], "desc": "\u9501\u5b9a\u4e2a\u4eba\u8bed\u97f3\u623f\uff08\u4ec5\u53d7\u9080\u8005\u53ef\u52a0\u5165\uff09", "emoji": "\ud83d\udd12", "example": "/voice lock", "name": "voice lock", "preview": {"text": "\ud83d\udd12 \u0110\u00e3 KH\u00d3A ph\u00f2ng voice ri\u00eang c\u1ee7a b\u1ea1n!", "type": "text"}, "usage": "/voice lock"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔒</span>
+              <span class="cmd-name">/voice lock</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">锁定个人语音房（仅受邀者可加入）</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/voice lock</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="11" data-name="voice unlock" data-desc="解锁个人语音房供所有人自由加入" onclick='openModal({"args": [], "desc": "\u89e3\u9501\u4e2a\u4eba\u8bed\u97f3\u623f\u4f9b\u6240\u6709\u4eba\u81ea\u7531\u52a0\u5165", "emoji": "\ud83d\udd13", "example": "/voice unlock", "name": "voice unlock", "preview": {"text": "\ud83d\udd13 \u0110\u00e3 M\u1ede KH\u00d3A ph\u00f2ng voice cho t\u1ea5t c\u1ea3 th\u00e0nh vi\u00ean!", "type": "text"}, "usage": "/voice unlock"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔓</span>
+              <span class="cmd-name">/voice unlock</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">解锁个人语音房供所有人自由加入</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/voice unlock</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="11" data-name="voice limit" data-desc="设置语音房内的最大人数上限" onclick='openModal({"args": [{"desc": "\u6700\u5927\u4eba\u6570\u4e0a\u9650 (0 = \u65e0\u9650\u5236)", "name": "limit", "required": true, "type": "Number"}], "desc": "\u8bbe\u7f6e\u8bed\u97f3\u623f\u5185\u7684\u6700\u5927\u4eba\u6570\u4e0a\u9650", "emoji": "\ud83d\udc65", "example": "/voice limit 5", "name": "voice limit", "preview": {"text": "\u2705 \u0110\u00e3 \u0111\u1eb7t gi\u1edbi h\u1ea1n ph\u00f2ng th\u00e0nh **5 ng\u01b0\u1eddi**!", "type": "text"}, "usage": "/voice limit \u003cnumber\u003e"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">👥</span>
+              <span class="cmd-name">/voice limit</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">设置语音房内的最大人数上限</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/voice limit &lt;number&gt;</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="11" data-name="voice rename" data-desc="重命名您的专属个人语音频道" onclick='openModal({"args": [{"desc": "\u65b0\u8bed\u97f3\u623f\u540d\u79f0", "name": "name", "required": true, "type": "Text"}], "desc": "\u91cd\u547d\u540d\u60a8\u7684\u4e13\u5c5e\u4e2a\u4eba\u8bed\u97f3\u9891\u9053", "emoji": "\u270f\ufe0f", "example": "/voice rename Ph\u00f2ng Ch\u01a1i Game", "name": "voice rename", "preview": {"text": "\u2705 \u0110\u00e3 \u0111\u1ed5i t\u00ean ph\u00f2ng voice th\u00e0nh: **Ph\u00f2ng Ch\u01a1i Game**!", "type": "text"}, "usage": "/voice rename \u003cname\u003e"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">✏️</span>
+              <span class="cmd-name">/voice rename</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">重命名您的专属个人语音频道</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/voice rename &lt;name&gt;</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+
+
+
+        <div class="cmd-card" data-cat="12" data-name="customcmd list" data-desc="查看服务器内的所有自定义指令与自动回复" onclick='openModal({"args": [], "desc": "\u67e5\u770b\u670d\u52a1\u5668\u5185\u7684\u6240\u6709\u81ea\u5b9a\u4e49\u6307\u4ee4\u4e0e\u81ea\u52a8\u56de\u590d", "emoji": "\ud83d\udccb", "example": "/customcmd list", "name": "customcmd list", "preview": {"color": "#5865F2", "desc": "\u2022 **`!ip`** `[exact]` \u2014 45 l\u1ea7n s\u1eed d\u1ee5ng\u003cbr\u003e\u2022 **`!rules`** `[exact]` \u2014 120 l\u1ea7n s\u1eed d\u1ee5ng", "title": "\u26a1 Danh S\u00e1ch L\u1ec7nh T\u00f9y Bi\u1ebfn", "type": "embed"}, "usage": "/customcmd list"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">📋</span>
+              <span class="cmd-name">/customcmd list</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">查看服务器内的所有自定义指令与自动回复</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/customcmd list</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="12" data-name="customcmd add" data-desc="添加一条文本关键词自动回复指令" onclick='openModal({"args": [{"desc": "\u89e6\u53d1\u5173\u952e\u8bcd (\u4f8b\u5982: !ip)", "name": "trigger", "required": true, "type": "Text"}, {"desc": "\u56de\u590d\u5185\u5bb9 (\u652f\u6301 {user}, {server})", "name": "response", "required": true, "type": "Text"}], "desc": "\u6dfb\u52a0\u4e00\u6761\u6587\u672c\u5173\u952e\u8bcd\u81ea\u52a8\u56de\u590d\u6307\u4ee4", "emoji": "\u2795", "example": "/customcmd add !ip IP server l\u00e0 play.example.com", "name": "customcmd add", "preview": {"text": "\u2705 \u0110\u00e3 t\u1ea1o l\u1ec7nh t\u00f9y bi\u1ebfn m\u1edbi: **`!ip`**!", "type": "text"}, "usage": "/customcmd add \u003ctrigger\u003e \u003cresponse\u003e"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">➕</span>
+              <span class="cmd-name">/customcmd add</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">添加一条文本关键词自动回复指令</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/customcmd add &lt;trigger&gt; &lt;response&gt;</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="12" data-name="customcmd delete" data-desc="删除服务器中的某条自定义指令" onclick='openModal({"args": [{"desc": "\u8981\u5220\u9664\u7684\u6307\u4ee4\u89e6\u53d1\u8bcd", "name": "trigger", "required": true, "type": "Text"}], "desc": "\u5220\u9664\u670d\u52a1\u5668\u4e2d\u7684\u67d0\u6761\u81ea\u5b9a\u4e49\u6307\u4ee4", "emoji": "\ud83d\uddd1\ufe0f", "example": "/customcmd delete !ip", "name": "customcmd delete", "preview": {"text": "\ud83d\uddd1\ufe0f \u5df2\u5220\u9664 l\u1ec7nh t\u00f9y bi\u1ebfn: **`!ip`**!", "type": "text"}, "usage": "/customcmd delete \u003ctrigger\u003e"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🗑️</span>
+              <span class="cmd-name">/customcmd delete</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">删除服务器中的某条自定义指令</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/customcmd delete &lt;trigger&gt;</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+
+
+
+        <div class="cmd-card" data-cat="13" data-name="ask" data-desc="向 google gemini ai 智能助手提问" onclick='openModal({"args": [{"desc": "\u5411 AI \u63d0\u51fa\u7684\u95ee\u9898", "name": "prompt", "required": true, "type": "Text"}, {"desc": "\u4f9b\u5206\u6790\u7684\u9644\u5e26\u56fe\u7247", "name": "image", "required": false, "type": "Attachment"}, {"desc": "\u5f00\u542f DuckDuckGo \u5b9e\u65f6\u8054\u7f51\u641c\u7d22 (True/False)", "name": "web", "required": false, "type": "Boolean"}], "desc": "\u5411 Google Gemini AI \u667a\u80fd\u52a9\u624b\u63d0\u95ee", "emoji": "\ud83d\udca1", "example": "/ask Tin t\u1ee9c c\u00f4ng ngh\u1ec7 h\u00f4m nay web:True", "name": "ask", "preview": {"color": "#5865F2", "desc": "H\u1ed1 \u0111en l\u00e0 m\u1ed9t v\u00f9ng kh\u00f4ng gian c\u00f3 tr\u01b0\u1eddng h\u1ea5p d\u1eabn m\u1ea1nh \u0111\u1ebfn m\u1ee9c kh\u00f4ng v\u1eadt ch\u1ea5t hay b\u1ee9c x\u1ea1 n\u00e0o c\u00f3 th\u1ec3 tho\u00e1t ra...", "title": "\ud83e\udd16 Tr\u1ee3 L\u00fd AI Zeryn", "type": "embed"}, "usage": "/ask \u003cprompt\u003e [image] [web]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">💡</span>
+              <span class="cmd-name">/ask</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">向 Google Gemini AI 智能助手提问</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/ask &lt;prompt&gt; [image] [web]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="13" data-name="summarize" data-desc="快速读取并总结当前频道的近期聊天记录" onclick='openModal({"args": [{"desc": "\u9700\u8981\u603b\u7ed3\u7684\u6d88\u606f\u6570\u91cf (10-50)", "name": "limit", "required": false, "type": "Number"}, {"desc": "\u9700\u8981\u63d0\u70bc\u6458\u8981\u7684\u6587\u7ae0\u7f51\u5740 URL", "name": "url", "required": false, "type": "Text"}], "desc": "\u5feb\u901f\u8bfb\u53d6\u5e76\u603b\u7ed3\u5f53\u524d\u9891\u9053\u7684\u8fd1\u671f\u804a\u5929\u8bb0\u5f55", "emoji": "\ud83d\udccb", "example": "/summarize url:https://vnexpress.net/...", "name": "summarize", "preview": {"color": "#FEE75C", "desc": "\u2022 **Ch\u1ee7 \u0111\u1ec1 ch\u00ednh:** M\u1ecdi ng\u01b0\u1eddi \u0111ang b\u00e0n v\u1ec1 k\u1ebf ho\u1ea1ch ch\u01a1i game cu\u1ed1i tu\u1ea7n.\u003cbr\u003e\u2022 **Quy\u1ebft \u0111\u1ecbnh:** Th\u1ed1ng nh\u1ea5t ch\u01a1i Valorant l\u00fac 20h t\u1ed1i th\u1ee9 7.", "title": "\ud83d\udccb T\u00f3m T\u1eaft Cu\u1ed9c Tr\u00f2 Chuy\u1ec7n", "type": "embed"}, "usage": "/summarize [limit] [url]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">📋</span>
+              <span class="cmd-name">/summarize</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">快速读取并总结当前频道的近期聊天记录</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/summarize [limit] [url]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+
+
+
+        <div class="cmd-card" data-cat="14" data-name="kick" data-desc="将成员踢出服务器" onclick='openModal({"args": [{"desc": "\u8981\u8e22\u51fa\u7684\u6210\u5458", "name": "member", "required": true, "type": "User"}, {"desc": "\u8e22\u51fa\u539f\u56e0", "name": "reason", "required": false, "type": "Text"}], "desc": "\u5c06\u6210\u5458\u8e22\u51fa\u670d\u52a1\u5668", "emoji": "\ud83d\udd28", "example": "/kick @User Vi ph\u1ea1m n\u1ed9i quy", "name": "kick", "preview": {"text": "\ud83d\udd28 @User \u0111\u00e3 b\u1ecb \u0111u\u1ed5i kh\u1ecfi server.", "type": "text"}, "usage": "/kick [member] [reason]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔨</span>
+              <span class="cmd-name">/kick</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">将成员踢出服务器</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/kick [member] [reason]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="14" data-name="ban" data-desc="封禁成员" onclick='openModal({"args": [{"desc": "\u8981\u5c01\u7981\u7684\u6210\u5458", "name": "member", "required": true, "type": "User"}, {"desc": "\u5c01\u7981\u539f\u56e0", "name": "reason", "required": false, "type": "Text"}, {"desc": "\u6e05\u9664\u6d88\u606f\u7684\u5929\u6570 (0-7)", "name": "delete_days", "required": false, "type": "Number"}], "desc": "\u5c01\u7981\u6210\u5458", "emoji": "\u26d4", "example": "/ban @User Spam ph\u00e1 ho\u1ea1i 1", "name": "ban", "preview": {"text": "\u26d4 @User \u0111\u00e3 b\u1ecb c\u1ea5m kh\u1ecfi server.", "type": "text"}, "usage": "/ban [member] [reason] [delete_days]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">⛔</span>
+              <span class="cmd-name">/ban</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">封禁成员</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/ban [member] [reason] [delete_days]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="14" data-name="unban" data-desc="按id解除封禁" onclick='openModal({"args": [{"desc": "\u7528\u6237 ID", "name": "user_id", "required": true, "type": "Text"}, {"desc": "\u89e3\u5c01\u539f\u56e0", "name": "reason", "required": false, "type": "Text"}], "desc": "\u6309ID\u89e3\u9664\u5c01\u7981", "emoji": "\u2705", "example": "/unban 123456789 H\u1ebft h\u1ea1n ph\u1ea1t", "name": "unban", "preview": {"text": "\u2705 \u0110\u00e3 h\u1ee7y c\u1ea5m th\u00e0nh c\u00f4ng cho ID 123456789.", "type": "text"}, "usage": "/unban [user_id] [reason]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">✅</span>
+              <span class="cmd-name">/unban</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">按ID解除封禁</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/unban [user_id] [reason]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="14" data-name="timeout" data-desc="禁言成员" onclick='openModal({"args": [{"desc": "\u8981\u7981\u8a00\u7684\u6210\u5458", "name": "member", "required": true, "type": "User"}, {"desc": "\u6301\u7eed\u65f6\u95f4 (\u4f8b\u5982: 10m, 2h, 1d)", "name": "duration", "required": true, "type": "Text"}, {"desc": "\u7981\u8a00\u539f\u56e0", "name": "reason", "required": false, "type": "Text"}], "desc": "\u7981\u8a00\u6210\u5458", "emoji": "\ud83d\udd07", "example": "/timeout @User 10m Spam chat", "name": "timeout", "preview": {"text": "\ud83d\udd07 @User \u5df2\u88ab\u7981\u8a00 10m.", "type": "text"}, "usage": "/timeout [member] [duration] [reason]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔇</span>
+              <span class="cmd-name">/timeout</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">禁言成员</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/timeout [member] [duration] [reason]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="14" data-name="untimeout" data-desc="解除禁言" onclick='openModal({"args": [{"desc": "\u8981\u89e3\u9664\u7981\u8a00\u7684\u6210\u5458", "name": "member", "required": true, "type": "User"}, {"desc": "\u539f\u56e0", "name": "reason", "required": false, "type": "Text"}], "desc": "\u89e3\u9664\u7981\u8a00", "emoji": "\ud83d\udd0a", "example": "/untimeout @User \u00c2n x\u00e1", "name": "untimeout", "preview": {"text": "\ud83d\udd0a \u5df2\u89e3\u9664\u7981\u8a00\uff1a @User.", "type": "text"}, "usage": "/untimeout [member] [reason]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔊</span>
+              <span class="cmd-name">/untimeout</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">解除禁言</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/untimeout [member] [reason]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="14" data-name="warn" data-desc="警告成员" onclick='openModal({"args": [{"desc": "\u8981\u8b66\u544a\u7684\u6210\u5458", "name": "member", "required": true, "type": "User"}, {"desc": "\u8b66\u544a\u539f\u56e0", "name": "reason", "required": true, "type": "Text"}], "desc": "\u8b66\u544a\u6210\u5458", "emoji": "\u26a0\ufe0f", "example": "/warn @User D\u00f9ng t\u1eeb ng\u1eef kh\u00f4ng ph\u00f9 h\u1ee3p", "name": "warn", "preview": {"color": "#FEE75C", "desc": "**Th\u00e0nh vi\u00ean:** @User\u003cbr\u003e**L\u00fd do:** D\u00f9ng t\u1eeb ng\u1eef kh\u00f4ng ph\u00f9 h\u1ee3p\u003cbr\u003e**T\u1ed5ng c\u1ea3nh c\u00e1o:** 1", "title": "\u26a0\ufe0f \u6210\u5458\u8b66\u544a\u901a\u77e5", "type": "embed"}, "usage": "/warn [member] [reason]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">⚠️</span>
+              <span class="cmd-name">/warn</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">警告成员</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/warn [member] [reason]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="14" data-name="warnings" data-desc="查看警告历史" onclick='openModal({"args": [{"desc": "\u8981\u67e5\u770b\u7684\u6210\u5458 (\u9ed8\u8ba4: \u81ea\u5df1)", "name": "member", "required": false, "type": "User"}], "desc": "\u67e5\u770b\u8b66\u544a\u5386\u53f2", "emoji": "\ud83d\udccb", "example": "/warnings @User", "name": "warnings", "preview": {"color": "#FEE75C", "desc": "`#1` \u2014 D\u00f9ng t\u1eeb ng\u1eef kh\u00f4ng ph\u00f9 h\u1ee3p (10 ph\u00fat tr\u01b0\u1edbc)", "title": "\ud83d\udccb C\u1ea3nh c\u00e1o c\u1ee7a User", "type": "embed"}, "usage": "/warnings [member]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">📋</span>
+              <span class="cmd-name">/warnings</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">查看警告历史</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/warnings [member]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="14" data-name="delwarn" data-desc="按id删除警告" onclick='openModal({"args": [{"desc": "\u8981\u5220\u9664\u7684\u8b66\u544a ID", "name": "warn_id", "required": true, "type": "Number"}], "desc": "\u6309ID\u5220\u9664\u8b66\u544a", "emoji": "\ud83d\uddd1\ufe0f", "example": "/delwarn 1", "name": "delwarn", "preview": {"text": "\u2705 \u5df2\u5220\u9664 \u8b66\u544a #1.", "type": "text"}, "usage": "/delwarn [\u8b66\u544aID]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🗑️</span>
+              <span class="cmd-name">/delwarn</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">按ID删除警告</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/delwarn [警告ID]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="14" data-name="clear" data-desc="批量删除消息" onclick='openModal({"args": [{"desc": "\u8981\u5220\u9664\u7684\u6d88\u606f\u6570\u91cf (1-100)", "name": "amount", "required": true, "type": "Number"}, {"desc": "\u4ec5\u5220\u9664\u8be5\u7528\u6237\u7684\u6d88\u606f", "name": "member", "required": false, "type": "User"}], "desc": "\u6279\u91cf\u5220\u9664\u6d88\u606f", "emoji": "\ud83e\uddf9", "example": "/clear 20", "name": "clear", "preview": {"text": "\ud83d\uddd1\ufe0f \u5df2\u5220\u9664 20 \u6761\u6d88\u606f.", "type": "text"}, "usage": "/clear [amount] [member]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🧹</span>
+              <span class="cmd-name">/clear</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">批量删除消息</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/clear [amount] [member]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="14" data-name="slowmode" data-desc="设置慢速模式" onclick='openModal({"args": [{"desc": "\u6162\u901f\u6a21\u5f0f\u7b49\u5f85\u79d2\u6570 (0 = \u5173\u95ed)", "name": "seconds", "required": true, "type": "Number"}, {"desc": "\u76ee\u6807\u9891\u9053", "name": "channel", "required": false, "type": "Channel"}], "desc": "\u8bbe\u7f6e\u6162\u901f\u6a21\u5f0f", "emoji": "\ud83d\udc0c", "example": "/slowmode 5", "name": "slowmode", "preview": {"text": "\ud83d\udc0c \u5df2\u5f00\u542f\u6162\u901f\u6a21\u5f0f\uff1a5\u79d2\u3002", "type": "text"}, "usage": "/slowmode [seconds] [channel]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🐌</span>
+              <span class="cmd-name">/slowmode</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">设置慢速模式</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/slowmode [seconds] [channel]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="14" data-name="lock" data-desc="锁定频道" onclick='openModal({"args": [{"desc": "\u8981\u9501\u5b9a\u7684\u9891\u9053", "name": "channel", "required": false, "type": "Channel"}], "desc": "\u9501\u5b9a\u9891\u9053", "emoji": "\ud83d\udd12", "example": "/lock", "name": "lock", "preview": {"text": "\ud83d\udd12 \u9891\u9053\u5df2\u88ab\u9501\u5b9a\u3002", "type": "text"}, "usage": "/lock [channel]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔒</span>
+              <span class="cmd-name">/lock</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">锁定频道</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/lock [channel]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="14" data-name="unlock" data-desc="解锁频道" onclick='openModal({"args": [{"desc": "\u8981\u89e3\u9501\u7684\u9891\u9053", "name": "channel", "required": false, "type": "Channel"}], "desc": "\u89e3\u9501\u9891\u9053", "emoji": "\ud83d\udd13", "example": "/unlock", "name": "unlock", "preview": {"text": "\ud83d\udd13 \u9891\u9053\u5df2\u88ab\u89e3\u9501\u3002", "type": "text"}, "usage": "/unlock [channel]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔓</span>
+              <span class="cmd-name">/unlock</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">解锁频道</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/unlock [channel]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+
+
+
+        <div class="cmd-card" data-cat="15" data-name="hug" data-desc="给某人一个温暖的拥抱" onclick='openModal({"args": [{"desc": "\u60f3\u8981\u62e5\u62b1\u7684\u4eba", "name": "member", "required": true, "type": "User"}], "desc": "\u7ed9\u67d0\u4eba\u4e00\u4e2a\u6e29\u6696\u7684\u62e5\u62b1", "emoji": "\ud83e\udd17", "example": "/hug @Friend", "name": "hug", "preview": {"text": "\ud83e\udd17 @User \u7ed9\u4e86 @Friend \u4e00\u4e2a\u6e29\u6696\u7684\u62e5\u62b1\uff01", "type": "text"}, "usage": "/hug [member]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🤗</span>
+              <span class="cmd-name">/hug</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">给某人一个温暖的拥抱</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/hug [member]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="15" data-name="pat" data-desc="摸摸某人的头" onclick='openModal({"args": [{"desc": "\u60f3\u8981\u6478\u5934\u7684\u4eba", "name": "member", "required": true, "type": "User"}], "desc": "\u6478\u6478\u67d0\u4eba\u7684\u5934", "emoji": "\ud83d\ude0a", "example": "/pat @Friend", "name": "pat", "preview": {"text": "\ud83d\ude0a @User \u6478\u4e86\u6478 @Friend \u7684\u5934\uff01", "type": "text"}, "usage": "/pat [member]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">😊</span>
+              <span class="cmd-name">/pat</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">摸摸某人的头</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/pat [member]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="15" data-name="kiss" data-desc="亲亲某人" onclick='openModal({"args": [{"desc": "\u60f3\u8981\u4eb2\u543b\u7684\u4eba", "name": "member", "required": true, "type": "User"}], "desc": "\u4eb2\u4eb2\u67d0\u4eba", "emoji": "\ud83d\ude18", "example": "/kiss @Crush", "name": "kiss", "preview": {"text": "\ud83d\ude18 @User \u4eb2\u543b\u4e86 @Crush\uff01\ud83d\udc8b", "type": "text"}, "usage": "/kiss [member]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">😘</span>
+              <span class="cmd-name">/kiss</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">亲亲某人</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/kiss [member]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="15" data-name="slap" data-desc="拍某人一下" onclick='openModal({"args": [{"desc": "\u88ab\u62cd\u6253/\u6247\u8033\u5149\u7684\u4eba", "name": "member", "required": true, "type": "User"}], "desc": "\u62cd\u67d0\u4eba\u4e00\u4e0b", "emoji": "\ud83d\udc4b", "example": "/slap @Friend", "name": "slap", "preview": {"text": "\ud83d\udc4b @User \u62cd\u6253\u4e86 @Friend\uff01\u54ce\u5440\uff01", "type": "text"}, "usage": "/slap [member]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">👋</span>
+              <span class="cmd-name">/slap</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">拍某人一下</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/slap [member]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="15" data-name="feed" data-desc="喂某人吃东西" onclick='openModal({"args": [{"desc": "\u88ab\u6295\u5582\u7684\u4eba", "name": "member", "required": true, "type": "User"}], "desc": "\u5582\u67d0\u4eba\u5403\u4e1c\u897f", "emoji": "\ud83c\udf59", "example": "/feed @Friend", "name": "feed", "preview": {"text": "\ud83c\udf59 @User \u6b63\u5728\u6295\u5582 @Friend\uff01\u597d\u5403\u5417\uff1f", "type": "text"}, "usage": "/feed [member]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🍙</span>
+              <span class="cmd-name">/feed</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">喂某人吃东西</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/feed [member]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="15" data-name="cuddle" data-desc="抱抱某人" onclick='openModal({"args": [{"desc": "\u60f3\u8981\u4f9d\u504e\u4f9d\u604b\u7684\u4eba", "name": "member", "required": true, "type": "User"}], "desc": "\u62b1\u62b1\u67d0\u4eba", "emoji": "\ud83e\uddf8", "example": "/cuddle @Friend", "name": "cuddle", "preview": {"text": "\ud83e\uddf8 @User \u6b63\u5728\u751c\u871c\u4f9d\u504e\u7740 @Friend\uff01", "type": "text"}, "usage": "/cuddle [member]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🧸</span>
+              <span class="cmd-name">/cuddle</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">抱抱某人</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/cuddle [member]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="15" data-name="poke" data-desc="戳某人" onclick='openModal({"args": [{"desc": "\u88ab\u6233\u8138\u86cb\u7684\u4eba", "name": "member", "required": true, "type": "User"}], "desc": "\u6233\u67d0\u4eba", "emoji": "\ud83d\udc49", "example": "/poke @Friend", "name": "poke", "preview": {"text": "\ud83d\udc49 @User \u6233\u4e86\u6233 @Friend \u7684\u8138\u86cb\uff01", "type": "text"}, "usage": "/poke [member]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">👉</span>
+              <span class="cmd-name">/poke</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">戳某人</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/poke [member]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="15" data-name="highfive" data-desc="和某人击掌" onclick='openModal({"args": [{"desc": "\u4e00\u8d77\u51fb\u638c\u7684\u4eba", "name": "member", "required": true, "type": "User"}], "desc": "\u548c\u67d0\u4eba\u51fb\u638c", "emoji": "\u270b", "example": "/highfive @Friend", "name": "highfive", "preview": {"text": "\u270b @User \u4e0e @Friend \u6b22\u547c\u51fb\u638c\uff01\ud83c\udf89", "type": "text"}, "usage": "/highfive [member]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">✋</span>
+              <span class="cmd-name">/highfive</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">和某人击掌</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/highfive [member]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="15" data-name="cry" data-desc="伤心地哭" onclick='openModal({"args": [], "desc": "\u4f24\u5fc3\u5730\u54ed", "emoji": "\ud83d\ude22", "example": "/cry", "name": "cry", "preview": {"text": "\ud83d\ude22 @User \u6b63\u5728\u54ed\u6ce3... \u5feb\u53bb\u5b89\u6170\u4e00\u4e0b\u5427\uff01", "type": "text"}, "usage": "/cry"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">😢</span>
+              <span class="cmd-name">/cry</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">伤心地哭</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/cry</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="15" data-name="dance" data-desc="开心地跳舞" onclick='openModal({"args": [], "desc": "\u5f00\u5fc3\u5730\u8df3\u821e", "emoji": "\ud83d\udc83", "example": "/dance", "name": "dance", "preview": {"text": "\ud83d\udc83 @User \u6b63\u5728\u6b22\u5feb\u5730\u8df3\u821e\uff01", "type": "text"}, "usage": "/dance"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">💃</span>
+              <span class="cmd-name">/dance</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">开心地跳舞</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/dance</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="15" data-name="ship" data-desc="查看两人的匹配度" onclick='openModal({"args": [{"desc": "\u7b2c\u4e00\u4e2a\u4eba", "name": "user1", "required": true, "type": "User"}, {"desc": "\u7b2c\u4e8c\u4e2a\u4eba (\u9ed8\u8ba4: \u81ea\u5df1)", "name": "user2", "required": false, "type": "User"}], "desc": "\u67e5\u770b\u4e24\u4eba\u7684\u5339\u914d\u5ea6", "emoji": "\ud83d\udc98", "example": "/ship @User1 @User2", "name": "ship", "preview": {"color": "#FF69B4", "desc": "**95%** Tr\u1eddi sinh m\u1ed9t c\u1eb7p! \ud83d\udc9e\u003cbr\u003e\u2764\ufe0f\u2764\ufe0f\u2764\ufe0f\u2764\ufe0f\u2764\ufe0f\u2764\ufe0f\u2764\ufe0f\u2764\ufe0f\u2764\ufe0f\ud83d\udda4", "title": "\ud83d\udc98 User1 \u00d7 User2", "type": "embed"}, "usage": "/ship [user1] [user2]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">💘</span>
+              <span class="cmd-name">/ship</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">查看两人的匹配度</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/ship [user1] [user2]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="15" data-name="marry" data-desc="向某人求婚" onclick='openModal({"args": [{"desc": "\u60f3\u8981\u6c42\u5a5a\u7684\u4eba", "name": "member", "required": true, "type": "User"}], "desc": "\u5411\u67d0\u4eba\u6c42\u5a5a", "emoji": "\ud83d\udc8d", "example": "/marry @Crush", "name": "marry", "preview": {"color": "#FF69B4", "desc": "\ud83d\udc8d @User \u0111\u00e3 c\u1ea7u h\u00f4n @Crush! B\u1ea1n c\u00f3 \u0111\u1ed3ng \u00fd kh\u00f4ng?", "title": "\ud83d\udc8d \u6c42\u5a5a\u4e92\u52a8", "type": "embed"}, "usage": "/marry [member]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">💍</span>
+              <span class="cmd-name">/marry</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">向某人求婚</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/marry [member]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="15" data-name="divorce" data-desc="离婚" onclick='openModal({"args": [], "desc": "\u79bb\u5a5a", "emoji": "\ud83d\udc94", "example": "/divorce", "name": "divorce", "preview": {"text": "\ud83d\udc94 @User \u5df2\u6210\u529f\u529e\u7406\u79bb\u5a5a\u3002", "type": "text"}, "usage": "/divorce"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">💔</span>
+              <span class="cmd-name">/divorce</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">离婚</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/divorce</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="15" data-name="profile" data-desc="查看社交资料卡" onclick='openModal({"args": [{"desc": "\u8981\u67e5\u770b\u7684\u6210\u5458", "name": "member", "required": false, "type": "User"}], "desc": "\u67e5\u770b\u793e\u4ea4\u8d44\u6599\u5361", "emoji": "\ud83d\udc9d", "example": "/profile @User", "name": "profile", "preview": {"color": "#FF69B4", "desc": "\ud83d\udc8d **\u0110\u1ed1i t\u01b0\u1ee3ng:** @Partner\u003cbr\u003e\ud83d\udcc5 **Ng\u00e0y k\u1ebft h\u00f4n:** 15 ng\u00e0y\u003cbr\u003e\ud83d\udc96 **\u0110i\u1ec3m y\u00eau th\u01b0\u01a1ng:** 42", "title": "\ud83d\udc9d User", "type": "embed"}, "usage": "/profile [member]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">💝</span>
+              <span class="cmd-name">/profile</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">查看社交资料卡</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/profile [member]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+
+
+
+        <div class="cmd-card" data-cat="16" data-name="birthday set" data-desc="设置生日" onclick='openModal({"args": [{"desc": "\u65e5\u671f (1-31)", "name": "day", "required": true, "type": "Number"}, {"desc": "\u6708\u4efd (1-12)", "name": "month", "required": true, "type": "Number"}, {"desc": "\u51fa\u751f\u5e74\u4efd (\u53ef\u9009)", "name": "year", "required": false, "type": "Number"}], "desc": "\u8bbe\u7f6e\u751f\u65e5", "emoji": "\ud83c\udf82", "example": "/birthday set 15 8 2000", "name": "birthday set", "preview": {"text": "\ud83c\udf82 \u5df2\u4fdd\u5b58\u60a8\u7684\u751f\u65e5\uff1a **15/08/2000**", "type": "text"}, "usage": "/birthday set [day] [month] [year]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🎂</span>
+              <span class="cmd-name">/birthday set</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">设置生日</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/birthday set [day] [month] [year]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="16" data-name="birthday check" data-desc="查看生日和倒计时" onclick='openModal({"args": [{"desc": "\u8981\u67e5\u770b\u7684\u6210\u5458", "name": "member", "required": false, "type": "User"}], "desc": "\u67e5\u770b\u751f\u65e5\u548c\u5012\u8ba1\u65f6", "emoji": "\ud83d\udcc5", "example": "/birthday check @User", "name": "birthday check", "preview": {"color": "#FF69B4", "desc": "\ud83d\udcc5 **Ng\u00e0y sinh:** 15/08/2000\u003cbr\u003e\u23f3 **\u0110\u1ebfm ng\u01b0\u1ee3c:** 45 ng\u00e0y n\u1eefa\u003cbr\u003e\ud83c\udf88 **Tu\u1ed5i:** 26", "title": "\ud83c\udf82 User", "type": "embed"}, "usage": "/birthday check [member]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">📅</span>
+              <span class="cmd-name">/birthday check</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">查看生日和倒计时</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/birthday check [member]</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="16" data-name="birthday list" data-desc="查看即将到来的10个生日" onclick='openModal({"args": [], "desc": "\u67e5\u770b\u5373\u5c06\u5230\u6765\u768410\u4e2a\u751f\u65e5", "emoji": "\ud83d\udccb", "example": "/birthday list", "name": "birthday list", "preview": {"color": "#FF69B4", "desc": "**1.** @User1 \u2014 `01/09` (12d)\u003cbr\u003e**2.** @User2 \u2014 `15/09` (26d)", "title": "\ud83c\udf82 \u5373\u5c06\u5230\u6765\u7684\u751f\u65e5", "type": "embed"}, "usage": "/birthday list"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">📋</span>
+              <span class="cmd-name">/birthday list</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">查看即将到来的10个生日</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/birthday list</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="16" data-name="birthday remove" data-desc="删除生日" onclick='openModal({"args": [], "desc": "\u5220\u9664\u751f\u65e5", "emoji": "\ud83d\uddd1\ufe0f", "example": "/birthday remove", "name": "birthday remove", "preview": {"text": "\u2705 \u5df2\u5220\u9664 \u60a8\u7684\u751f\u65e5\u8bbe\u7f6e.", "type": "text"}, "usage": "/birthday remove"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🗑️</span>
+              <span class="cmd-name">/birthday remove</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">删除生日</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/birthday remove</div>
+            <span class="cmd-view-btn">查看效果预览 <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+
+    </div>
+  </main>
+
+  <!-- Interactive Modal / Preview -->
+  <div class="modal-overlay" id="cmd-modal" onclick="closeModal(event)">
+    <div class="modal-card" onclick="event.stopPropagation()">
+      <div class="modal-top">
+        <div class="modal-title-wrap">
+          <span id="m-emoji" style="font-size: 1.8rem;">📖</span>
+          <div>
+            <div id="m-name" style="font-size: 1.35rem; font-weight: 800; font-family: 'JetBrains Mono', monospace; color: var(--text-primary);">/help</div>
+            <div id="m-desc" style="font-size: 0.85rem; color: var(--text-muted); margin-top: 2px;"></div>
+          </div>
+        </div>
+        <button class="modal-close-btn" onclick="closeModal()"><i class="bi bi-x"></i></button>
+      </div>
+
+      <!-- Syntax & Input Simulation -->
+      <div class="modal-section-title">1. 指令输入语法 (Discord Slash)</div>
+      <div class="discord-chat-bar" id="m-input-box">
+        <span class="discord-chat-prefix">/</span>
+        <span id="m-input-cmd" style="font-weight: 600; color: #fff;"></span>
+        <span id="m-input-args"></span>
+      </div>
+
+      <!-- Arguments Table -->
+      <div id="m-args-section" style="display: none;">
+        <div class="modal-section-title">指令参数 (Arguments)</div>
+        <div class="args-list" id="m-args-list"></div>
+      </div>
+
+      <!-- Output Simulation -->
+      <div class="modal-section-title">2. 输出效果展示 (Discord Output Simulation)</div>
+      <div class="discord-embed-wrap">
+        <div class="discord-avatar">🤖</div>
+        <div class="discord-body">
+          <div class="discord-author-row">
+            <span class="discord-author-name">Zeryn</span>
+            <span class="discord-bot-tag">BOT</span>
+          </div>
+          <div class="discord-embed-card" id="m-embed-card">
+            <div class="discord-embed-title" id="m-embed-title"></div>
+            <div class="discord-embed-desc" id="m-embed-desc"></div>
+            <div class="discord-fields-grid" id="m-embed-fields"></div>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top: 24px; text-align: right;">
+        <button class="btn-pink-pill" style="padding: 10px 22px; font-size: 0.9rem;" onclick="closeModal()">
+          关闭
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Language dropdown toggle
+    function toggleLangMenu() {
+      document.getElementById('lang-menu').classList.toggle('show');
+    }
+    window.addEventListener('click', (e) => {
+      if (!e.target.closest('.lang-dropdown')) {
+        const menu = document.getElementById('lang-menu');
+        if (menu) menu.classList.remove('show');
+      }
+    });
+
+    let currentCategory = 'all';
+
+    function selectCategory(catIdx, btn) {
+      currentCategory = catIdx;
+      document.querySelectorAll('.cat-tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      filterCommands();
+    }
+
+    function filterCommands() {
+      const q = document.getElementById('cmd-search').value.toLowerCase().trim();
+      const cards = document.querySelectorAll('.cmd-card');
+
+      cards.forEach(card => {
+        const cat = card.getAttribute('data-cat');
+        const name = card.getAttribute('data-name');
+        const desc = card.getAttribute('data-desc');
+
+        const matchesCat = (currentCategory === 'all' || cat === currentCategory);
+        const matchesQuery = (!q || name.includes(q) || desc.includes(q));
+
+        if (matchesCat && matchesQuery) {
+          card.style.display = 'flex';
+        } else {
+          card.style.display = 'none';
+        }
+      });
+    }
+
+    // Modal logic with safe DOM construction
+    function openModal(cmd) {
+      document.getElementById('m-emoji').textContent = cmd.emoji || '⚡';
+      document.getElementById('m-name').textContent = '/' + cmd.name;
+      document.getElementById('m-desc').textContent = cmd.desc || '';
+
+      // Input preview
+      document.getElementById('m-input-cmd').textContent = cmd.name;
+      const argsWrap = document.getElementById('m-input-args');
+      argsWrap.innerHTML = '';
+
+      const argsSection = document.getElementById('m-args-section');
+      const argsList = document.getElementById('m-args-list');
+      argsList.innerHTML = '';
+
+      if (cmd.args && cmd.args.length > 0) {
+        argsSection.style.display = 'block';
+        cmd.args.forEach(arg => {
+          // Chat tag
+          const tag = document.createElement('span');
+          tag.className = 'discord-arg-tag';
+          tag.textContent = arg.name + (arg.required ? '*' : '');
+          tag.style.marginRight = '6px';
+          argsWrap.appendChild(tag);
+
+          // Arg item
+          const item = document.createElement('div');
+          item.className = 'arg-item';
+          const left = document.createElement('div');
+          left.className = 'arg-name';
+          left.textContent = (arg.required ? '[Bắt buộc] ' : '[Tùy chọn] ') + arg.name;
+          const right = document.createElement('div');
+          right.className = 'arg-desc';
+          right.textContent = arg.desc || '';
+          item.appendChild(left);
+          item.appendChild(right);
+          argsList.appendChild(item);
+        });
+      } else {
+        argsSection.style.display = 'none';
+      }
+
+      // Output preview
+      const preview = cmd.preview || {};
+      const embedCard = document.getElementById('m-embed-card');
+      embedCard.style.borderLeftColor = preview.color || '#a855f7';
+
+      const titleEl = document.getElementById('m-embed-title');
+      titleEl.textContent = preview.title || ('/' + cmd.name);
+
+      const descEl = document.getElementById('m-embed-desc');
+      // Format markdown breaks cleanly without XSS
+      descEl.textContent = (preview.desc || cmd.desc || '').replace(/<br>/g, '\n').replace(/\*\*/g, '');
+
+      const fieldsEl = document.getElementById('m-embed-fields');
+      fieldsEl.innerHTML = '';
+      if (preview.fields && preview.fields.length > 0) {
+        fieldsEl.style.display = 'grid';
+        preview.fields.forEach(f => {
+          const fBox = document.createElement('div');
+          const fName = document.createElement('div');
+          fName.className = 'discord-field-name';
+          fName.textContent = f.name;
+          const fVal = document.createElement('div');
+          fVal.className = 'discord-field-val';
+          fVal.textContent = (f.value || '').replace(/\*\*/g, '');
+          fBox.appendChild(fName);
+          fBox.appendChild(fVal);
+          fieldsEl.appendChild(fBox);
+        });
+      } else {
+        fieldsEl.style.display = 'none';
+      }
+
+      document.getElementById('cmd-modal').classList.add('active');
+    }
+
+    function closeModal(e) {
+      if (!e || e.target === document.getElementById('cmd-modal') || e.target.closest('.modal-close-btn') || e.target.tagName === 'BUTTON') {
+        document.getElementById('cmd-modal').classList.remove('active');
+      }
+    }
+  </script>
+  <script id="theme-i18n" type="application/json">{"auto": "\u81ea\u52a8", "dark": "\u6df1\u8272", "light": "\u6d45\u8272", "tooltip": "\u5207\u6362\u4e3b\u9898\uff08\u6d45\u8272 / \u6df1\u8272 / \u81ea\u52a8\uff09"}</script>
+  <script src="/static/js/theme.js?v=18.0"></script>
+</body>
+</html>

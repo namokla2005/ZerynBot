@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>服务条款 — Zeryn</title>
+  <link rel="icon" type="image/png" href="/static/img/logo_v3.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="/static/css/theme_legal.css?v=1.0">
+  <style>
+    body { background: #060709; color: #94a3b8; font-family: 'Plus Jakarta Sans', 'Inter', sans-serif; min-height: 100vh; display: flex; flex-direction: column; }
+
+    /* Hero Header */
+    .legal-hero {
+      padding: 60px 24px 40px;
+      text-align: center;
+      background: radial-gradient(circle at 50% 0%, rgba(124, 109, 248, 0.18) 0%, rgba(6, 7, 9, 0) 70%);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .legal-pill-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 20px;
+      background: rgba(88, 101, 242, 0.12);
+      border: 1px solid rgba(88, 101, 242, 0.3);
+      color: #8892f7;
+      font-size: 0.82rem;
+      font-weight: 600;
+      margin-bottom: 16px;
+    }
+    .legal-hero h1 {
+      font-size: 2.5rem;
+      font-weight: 800;
+      color: #ffffff;
+      margin: 0 0 12px;
+      letter-spacing: -0.5px;
+    }
+    .legal-hero-sub {
+      max-width: 680px;
+      margin: 0 auto 24px;
+      color: #9ca3af;
+      font-size: 1rem;
+      line-height: 1.6;
+    }
+    .legal-meta-row {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .meta-badge {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.82rem;
+      color: #cbd5e1;
+      background: rgba(255, 255, 255, 0.05);
+      padding: 5px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    /* Main Container */
+    .legal-container {
+      max-width: 1200px;
+      margin: 40px auto 80px;
+      padding: 0 24px;
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      gap: 40px;
+      width: 100%;
+    }
+
+    /* Sidebar Navigation */
+    .legal-sidebar {
+      position: sticky;
+      top: 90px;
+      height: fit-content;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .toc-card {
+      background: rgba(18, 13, 28, 0.95);
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 20px;
+      contain: paint;
+    }
+    .toc-title {
+      font-size: 0.85rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #9ca3af;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .toc-nav {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .toc-link {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      color: #94a3b8;
+      font-size: 0.85rem;
+      font-weight: 500;
+      text-decoration: none;
+      transition: all 0.2s;
+    }
+    .toc-link:hover {
+      background: rgba(88, 101, 242, 0.12);
+      color: #ffffff;
+      transform: translateX(4px);
+    }
+    .toc-link .num {
+      width: 20px;
+      height: 20px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.06);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: #cbd5e1;
+      flex-shrink: 0;
+    }
+    .action-card {
+      background: rgba(18, 13, 28, 0.85);
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .btn-legal-action {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: all 0.2s;
+      text-decoration: none;
+    }
+    .btn-legal-print {
+      background: rgba(255, 255, 255, 0.06);
+      color: #e2e8f0;
+      border-color: rgba(255, 255, 255, 0.1);
+    }
+    .btn-legal-print:hover { background: rgba(255, 255, 255, 0.12); color: #ffffff; }
+    .btn-legal-support {
+      background: #5865f2;
+      color: #ffffff;
+    }
+    .btn-legal-support:hover { background: #4752c4; }
+
+    /* Content Body */
+    .legal-body {
+      display: flex;
+      flex-direction: column;
+      gap: 32px;
+    }
+
+    /* Summary Card */
+    .summary-box {
+      background: linear-gradient(135deg, rgba(88, 101, 242, 0.15) 0%, rgba(30, 20, 50, 0.95) 100%);
+      border: 1px solid rgba(88, 101, 242, 0.3);
+      border-radius: 16px;
+      padding: 24px 28px;
+      contain: paint;
+    }
+    .summary-title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: #ffffff;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .summary-list {
+      margin: 0;
+      padding-left: 20px;
+      color: #cbd5e1;
+      font-size: 0.92rem;
+      line-height: 1.7;
+    }
+
+    /* Section Card */
+    .section-card {
+      background: rgba(18, 13, 28, 0.95);
+      border-radius: 16px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 32px;
+      contain: paint;
+      scroll-margin-top: 90px;
+      transition: border-color 0.2s ease;
+    }
+    .section-card:hover {
+      border-color: rgba(88, 101, 242, 0.3);
+    }
+    .section-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .section-num {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #5865f2, #7289da);
+      color: #ffffff;
+      font-size: 0.9rem;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 4px 12px rgba(88, 101, 242, 0.3);
+    }
+    .section-title {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: #ffffff;
+      margin: 0;
+    }
+    .section-p {
+      font-size: 0.95rem;
+      line-height: 1.8;
+      color: #cbd5e1;
+      margin-bottom: 14px;
+    }
+    .section-p:last-child { margin-bottom: 0; }
+    .section-ul {
+      margin: 12px 0 16px;
+      padding-left: 22px;
+      color: #cbd5e1;
+      font-size: 0.93rem;
+      line-height: 1.8;
+    }
+    .section-ul li { margin-bottom: 8px; }
+
+    /* Alert Boxes */
+    .callout-box {
+      border-radius: 12px;
+      padding: 16px 20px;
+      margin: 16px 0;
+      font-size: 0.9rem;
+      line-height: 1.6;
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+    }
+    .callout-box.warning {
+      background: rgba(237, 66, 69, 0.1);
+      border: 1px solid rgba(237, 66, 69, 0.3);
+      color: #f87171;
+    }
+    .callout-box.info {
+      background: rgba(88, 101, 242, 0.1);
+      border: 1px solid rgba(88, 101, 242, 0.3);
+      color: #93c5fd;
+    }
+
+    /* Print Styles */
+    @media print {
+      .topbar, .legal-sidebar, .btn-legal-action { display: none !important; }
+      .legal-container { grid-template-columns: 1fr; margin: 0; padding: 0; }
+      body { background: #ffffff !important; color: #000000 !important; }
+      .section-card, .summary-box { background: none !important; border: 1px solid #ccc !important; color: #000000 !important; }
+      .section-title, .legal-hero h1 { color: #000000 !important; }
+    }
+
+    /* Responsive */
+    @media (max-width: 900px) {
+      .legal-container { grid-template-columns: 1fr; }
+      .legal-sidebar { position: static; }
+      .legal-hero h1 { font-size: 1.8rem; }
+      .section-card { padding: 20px; }
+    }
+  </style>
+  <link rel="canonical" href="https://zerynbot.id.vn/tos">
+</head>
+<body>
+
+<!-- Top bar -->
+<header class="topbar">
+  <a href="/" class="topbar-brand" style="text-decoration: none; color: inherit;">
+    <img src="/static/img/logo_v3.png" alt="Zeryn Logo" style="width: 24px; height: 24px; border-radius: 50%;">
+    Zeryn
+  </a>
+  <div class="topbar-nav" style="margin-left: auto; margin-right: 24px; display: flex; gap: 24px; align-items: center;">
+    <a href="https://github.com/namokla2005/ZerynBot" target="_blank" rel="noopener noreferrer" style="color: var(--text-secondary); text-decoration: none; font-weight: 500; font-size: 0.9rem; display: inline-flex; align-items: center; gap: 6px;">
+      <i class="bi bi-github"></i> GitHub
+    </a>
+    <a href="/tos" style="color: var(--text-primary); text-decoration: none; font-weight: 600;">服务条款</a>
+    <a href="/privacy" style="color: var(--text-secondary); text-decoration: none; font-weight: 500;">隐私政策</a>
+  </div>
+  <div class="topbar-right" style="display:flex; gap:16px; align-items:center;">
+    <!-- Language Switcher -->
+    <div class="lang-switcher">
+      <button class="lang-switcher-btn">
+        <span>🌐 🇨🇳 中文</span>
+        <i class="bi bi-chevron-down" style="font-size:.75rem;"></i>
+      </button>
+      <div class="lang-dropdown">
+        <div class="lang-header">选择语言</div>
+
+        <a href="/public-language/en?next=/tos"
+           class="lang-option ">
+          <span>🇬🇧 English</span>
+
+        </a>
+
+        <a href="/public-language/es?next=/tos"
+           class="lang-option ">
+          <span>🇪🇸 Español</span>
+
+        </a>
+
+        <a href="/public-language/fr?next=/tos"
+           class="lang-option ">
+          <span>🇧🇪 Français</span>
+
+        </a>
+
+        <a href="/public-language/pt?next=/tos"
+           class="lang-option ">
+          <span>🇧🇷 Português</span>
+
+        </a>
+
+        <a href="/public-language/vi?next=/tos"
+           class="lang-option ">
+          <span>🇻🇳 Tiếng Việt</span>
+
+        </a>
+
+        <a href="/public-language/zh?next=/tos"
+           class="lang-option active">
+          <span>🇨🇳 中文</span>
+          <i class="bi bi-check2" style="color:var(--accent);"></i>
+        </a>
+
+      </div>
+    </div>
+
+
+      <a href="/login" class="btn btn-primary btn-sm">登录</a>
+
+  </div>
+</header>
+
+<!-- Hero Banner -->
+<section class="legal-hero">
+  <div class="legal-pill-badge">
+    <i class="bi bi-shield-check"></i> 服务条款
+  </div>
+  <h1>服务条款</h1>
+  <p class="legal-hero-sub">在将 Zeryn Bot 邀请至您的 Discord 服务器或使用服务前，请仔细阅读本条款。</p>
+  <div class="legal-meta-row">
+    <div class="meta-badge"><i class="bi bi-calendar3"></i> 最近更新：17/08/2026</div>
+    <div class="meta-badge"><i class="bi bi-tag-fill"></i> 版本 2.0 (正式版)</div>
+    <div class="meta-badge" style="color:#57f287;"><i class="bi bi-patch-check-fill"></i> 现行有效</div>
+  </div>
+</section>
+
+<!-- Main Container -->
+<div class="legal-container">
+
+  <!-- Sidebar TOC -->
+  <aside class="legal-sidebar">
+    <div class="toc-card">
+      <div class="toc-title"><i class="bi bi-list-nested"></i> 📌 条款摘要</div>
+      <nav class="toc-nav">
+        <a href="#s1" class="toc-link"><span class="num">1</span> 1. 条款接受与资格</a>
+        <a href="#s2" class="toc-link"><span class="num">2</span> 2. 许可与合理使用政策</a>
+        <a href="#s3" class="toc-link"><span class="num">3</span> 3. 服务器管理员责任</a>
+        <a href="#s4" class="toc-link"><span class="num">4</span> 4. 服务可用性与维护</a>
+        <a href="#s5" class="toc-link"><span class="num">5</span> 5. 拒绝服务与黑名单</a>
+        <a href="#s6" class="toc-link"><span class="num">6</span> 6. 知识产权</a>
+        <a href="#s7" class="toc-link"><span class="num">7</span> 7. 责任限制与免责声明</a>
+        <a href="#s8" class="toc-link"><span class="num">8</span> 8. 条款变更与联系方式</a>
+      </nav>
+    </div>
+
+    <div class="action-card">
+      <button class="btn-legal-action btn-legal-print" onclick="window.print()">
+        <i class="bi bi-printer"></i> 打印 / 保存为 PDF
+      </button>
+      <a href="https://discord.gg" target="_blank" class="btn-legal-action btn-legal-support">
+        <i class="bi bi-discord"></i> Discord Support
+      </a>
+    </div>
+  </aside>
+
+  <!-- Body Content -->
+  <main class="legal-body">
+
+    <!-- Summary Box -->
+    <div class="summary-box">
+      <div class="summary-title"><i class="bi bi-bookmark-star-fill" style="color:#fee75c;"></i> 📌 条款摘要</div>
+      <ul class="summary-list">
+        <li>使用 Zeryn Bot 即表示您同意本条款及 Discord 服务条款。</li>
+        <li>严禁滥用机器人、刷指令、利用漏洞或传播非法内容。</li>
+        <li>我们保留对违反条款的服务器拒绝服务或加入黑名单的权利。</li>
+      </ul>
+    </div>
+
+    <!-- Section 1 -->
+    <div class="section-card" id="s1">
+      <div class="section-header">
+        <div class="section-num">1</div>
+        <h2 class="section-title">1. 条款接受与资格</h2>
+      </div>
+      <p class="section-p">将 Zeryn Bot 邀请至 Discord 服务器或使用控制面板即表示您同意受本条款约束。使用服务同时要求遵守 Discord 服务条款及社区指南。</p>
+    </div>
+
+    <!-- Section 2 -->
+    <div class="section-card" id="s2">
+      <div class="section-header">
+        <div class="section-num">2</div>
+        <h2 class="section-title">2. 许可与合理使用政策</h2>
+      </div>
+      <p class="section-p">Zeryn Bot 授予您非排他性、可撤销的非商业使用许可。您同意绝不从事以下行为：</p>
+      <ul class="section-ul">
+        <li>利用机器人从事非法活动、传播恶意软件或诈骗。</li>
+        <li>恶意刷指令、利用漏洞或发动 DoS/DDoS 攻击。</li>
+        <li>故意绕过自动审核系统 (AutoMod) 或服务器黑名单。</li>
+        <li>未经许可自动化抓取数据或转售服务访问权限。</li>
+      </ul>
+      <div class="callout-box warning">
+        <i class="bi bi-exclamation-triangle-fill" style="font-size:1.2rem;flex-shrink:0;"></i>
+        <div>故意滥用指令或攻击 Zeryn 基础设施的行为将被系统立即自动加入全局黑名单。</div>
+      </div>
+    </div>
+
+    <!-- Section 3 -->
+    <div class="section-card" id="s3">
+      <div class="section-header">
+        <div class="section-num">3</div>
+        <h2 class="section-title">3. 服务器管理员责任</h2>
+      </div>
+      <p class="section-p">服务器所有者和管理员全权负责配置机器人权限，并确保成员遵守规则。</p>
+    </div>
+
+    <!-- Section 4 -->
+    <div class="section-card" id="s4">
+      <div class="section-header">
+        <div class="section-num">4</div>
+        <h2 class="section-title">4. 服务可用性与维护</h2>
+      </div>
+      <p class="section-p">服务按“按现状”提供。我们可能因维护或 API 异常暂停服务，恕不另行通知。</p>
+      <div class="callout-box info">
+        <i class="bi bi-info-circle-fill" style="font-size:1.2rem;flex-shrink:0;"></i>
+        <div>因定期维护或 Discord Gateway API 中断导致的服务暂停不属于 Zeryn 的赔偿责任范围。</div>
+      </div>
+    </div>
+
+    <!-- Section 5 -->
+    <div class="section-card" id="s5">
+      <div class="section-header">
+        <div class="section-num">5</div>
+        <h2 class="section-title">5. 拒绝服务与黑名单</h2>
+      </div>
+      <p class="section-p">若发现违规或滥用行为，我们保留单方面列入黑名单或停止服务的权利。</p>
+    </div>
+
+    <!-- Section 6 -->
+    <div class="section-card" id="s6">
+      <div class="section-header">
+        <div class="section-num">6</div>
+        <h2 class="section-title">6. 知识产权</h2>
+      </div>
+      <p class="section-p">Zeryn Bot 的所有商标、代码及图形资源均归 Zeryn 开发团队所有。</p>
+    </div>
+
+    <!-- Section 7 -->
+    <div class="section-card" id="s7">
+      <div class="section-header">
+        <div class="section-num">7</div>
+        <h2 class="section-title">7. 责任限制与免责声明</h2>
+      </div>
+      <p class="section-p">在法律允许的范围内，开发团队不对因使用服务导致的任何直接或间接损失承担责任。</p>
+    </div>
+
+    <!-- Section 8 -->
+    <div class="section-card" id="s8">
+      <div class="section-header">
+        <div class="section-num">8</div>
+        <h2 class="section-title">8. 条款变更与联系方式</h2>
+      </div>
+      <p class="section-p">条款更新公布即生效。如有疑问，请通过官方 Discord 支持服务器联系我们。</p>
+    </div>
+
+  </main>
+</div>
+
+</body>
+</html>

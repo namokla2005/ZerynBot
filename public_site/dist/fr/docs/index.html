@@ -1,0 +1,2883 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Documentation et Catalogue des Commandes — Zeryn</title>
+  <link rel="icon" type="image/png" href="/static/img/logo_v3.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <script>(function(){try{var m=localStorage.getItem('zeryn-theme');if(m!=='light'&&m!=='dark'){m=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}document.documentElement.setAttribute('data-theme',m);}catch(e){}})();</script>
+  <link rel="stylesheet" href="/static/css/style.css?v=20.2">
+  <style>
+    body {
+      background: var(--bg-body);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      margin: 0;
+      overflow-x: hidden;
+    }
+
+    /* ─── Topbar ─────────────────────────────────────────── */
+    .topbar {
+      height: 72px;
+      padding: 0 32px;
+      display: flex;
+      align-items: center;
+      background: var(--bg-sidebar);
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .topbar-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+      color: var(--text-primary);
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: 1.25rem;
+    }
+    .topbar-brand img {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+    }
+    .topbar-links {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      margin-left: 40px;
+    }
+    .topbar-link {
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.92rem;
+      transition: color 0.2s;
+    }
+    .topbar-link:hover, .topbar-link.active {
+      color: var(--text-primary);
+    }
+    .topbar-right {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .btn-pink-pill {
+      background: var(--grad-primary, linear-gradient(100deg, var(--accent), var(--accent-purple)));
+      color: #fff;
+      border-radius: var(--radius-pill, 9999px);
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: none;
+      cursor: pointer;
+      text-decoration: none;
+      box-shadow: 0 8px 22px -8px var(--accent-glow);
+      transition: var(--transition);
+    }
+    .btn-pink-pill:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 12px 26px -8px var(--accent-glow);
+      color: #fff;
+    }
+
+    /* Language Switcher */
+    .lang-dropdown { position: relative; }
+    .lang-btn {
+      background: var(--glass);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text-primary);
+      padding: 7px 14px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .lang-btn:hover { background: var(--bg-hover); border-color: var(--border-hover); }
+    .lang-menu {
+      position: absolute;
+      right: 0;
+      top: calc(100% + 8px);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 6px;
+      min-width: 150px;
+      display: none;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      z-index: 200;
+    }
+    .lang-menu.show { display: block; }
+    .lang-opt {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 0.85rem;
+      border-radius: 8px;
+      transition: all 0.15s;
+    }
+    .lang-opt:hover { background: var(--accent-light); color: var(--text-primary); }
+
+    /* ─── Hero Header ────────────────────────────────────── */
+    .docs-hero {
+      padding: 64px 24px 40px;
+      text-align: center;
+      background: radial-gradient(ellipse at 50% 0%, var(--accent-light) 0%, transparent 70%);
+      border-bottom: 1px solid var(--border);
+    }
+    .docs-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 16px;
+      border-radius: 999px;
+      background: var(--accent-light);
+      border: 1px solid var(--border-hover);
+      color: var(--accent);
+      font-size: 0.85rem;
+      font-weight: 700;
+      margin-bottom: 20px;
+    }
+    .docs-title {
+      font-family: var(--font-display);
+      font-size: 2.75rem;
+      font-weight: 800;
+      color: var(--text-primary);
+      margin: 0 0 16px;
+      letter-spacing: -0.02em;
+    }
+    .docs-subtitle {
+      max-width: 720px;
+      margin: 0 auto 32px;
+      color: var(--text-secondary);
+      font-size: 1.05rem;
+      line-height: 1.6;
+    }
+
+    /* Search Bar */
+    .search-wrap {
+      max-width: 580px;
+      margin: 0 auto;
+      position: relative;
+    }
+    .search-input {
+      width: 100%;
+      background: var(--glass);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 20px 14px 48px;
+      color: var(--text-primary);
+      font-size: 1rem;
+      font-family: inherit;
+      outline: none;
+      transition: all 0.2s ease;
+      box-shadow: var(--shadow-sm);
+      box-sizing: border-box;
+    }
+    .search-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 4px var(--accent-light);
+    }
+    .search-input::placeholder { color: var(--text-muted); }
+    .search-icon {
+      position: absolute;
+      left: 18px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      font-size: 1.15rem;
+    }
+
+    /* ─── Main Container & Category Tabs ─────────────────── */
+    .docs-container {
+      max-width: 1300px;
+      margin: 36px auto 80px;
+      padding: 0 24px;
+      width: 100%;
+      box-sizing: border-box;
+    }
+    .cat-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 32px;
+      justify-content: center;
+    }
+    .cat-tab-btn {
+      background: var(--glass-2);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      padding: 8px 16px;
+      border-radius: 12px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.2s ease;
+    }
+    .cat-tab-btn:hover {
+      background: var(--bg-hover);
+      border-color: var(--border-hover);
+      color: var(--text-primary);
+    }
+    .cat-tab-btn.active {
+      background: var(--grad-primary, linear-gradient(100deg, var(--accent), var(--accent-purple)));
+      border-color: transparent;
+      color: #fff;
+      box-shadow: 0 6px 18px -6px var(--accent-glow);
+    }
+    .cat-count {
+      background: var(--bg-hover);
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 0.75rem;
+    }
+    .cat-tab-btn.active .cat-count {
+      background: rgba(255, 255, 255, 0.22);
+      color: #fff;
+    }
+
+    /* ─── Commands Grid ──────────────────────────────────── */
+    .commands-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+      gap: 20px;
+    }
+    .cmd-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      cursor: pointer;
+      transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+      position: relative;
+      overflow: hidden;
+      contain: paint;
+      box-shadow: var(--shadow-sm);
+    }
+    .cmd-card:hover {
+      border-color: var(--border-hover);
+      transform: translateY(-4px);
+      box-shadow: var(--shadow);
+    }
+    .cmd-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .cmd-name-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .cmd-emoji {
+      font-size: 1.4rem;
+      line-height: 1;
+    }
+    .cmd-name {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .cmd-badge {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: rgba(88, 101, 242, 0.14);
+      border: 1px solid rgba(88, 101, 242, 0.30);
+      color: var(--accent-blue, #5865f2);
+    }
+    .cmd-desc {
+      color: var(--text-secondary);
+      font-size: 0.9rem;
+      line-height: 1.5;
+      margin-bottom: 16px;
+      flex-grow: 1;
+    }
+    .cmd-card-bottom {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-top: 1px solid var(--border-subtle);
+      padding-top: 12px;
+      margin-top: auto;
+    }
+    .cmd-usage-pill {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      color: var(--text-primary);
+      background: var(--glass-2);
+      padding: 5px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      max-width: 240px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .cmd-view-btn {
+      color: var(--accent);
+      font-size: 0.82rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    /* ─── Interactive Modal / Preview ────────────────────── */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(13, 11, 22, 0.65);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 1000;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+    .modal-overlay.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .modal-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      width: 100%;
+      max-width: 660px;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 28px;
+      color: var(--text-primary);
+      box-shadow: var(--shadow);
+      transform: scale(0.95);
+      transition: transform 0.25s ease;
+      box-sizing: border-box;
+    }
+    .modal-overlay.active .modal-card {
+      transform: scale(1);
+    }
+    .modal-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 16px;
+    }
+    .modal-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .modal-close-btn {
+      background: var(--bg-hover);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      cursor: pointer;
+      font-size: 1.1rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s;
+    }
+    .modal-close-btn:hover { background: var(--bg-active); color: var(--text-primary); }
+
+    .modal-section-title {
+      font-size: 0.85rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      margin: 18px 0 8px;
+    }
+
+    /* Discord Simulation Box (intentional dark Discord surface) */
+    .discord-chat-bar {
+      background: #383a40;
+      border-radius: 8px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+      color: #dbdee1;
+      margin-bottom: 18px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .discord-chat-prefix { color: #5865f2; font-weight: 700; }
+    .discord-arg-tag {
+      background: rgba(88, 101, 242, 0.25);
+      color: #85b0f2;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 0.75rem;
+    }
+
+    .discord-embed-wrap {
+      background: #313338;
+      border-radius: 12px;
+      padding: 18px;
+      display: flex;
+      gap: 14px;
+      align-items: flex-start;
+    }
+    .discord-avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: var(--grad-primary, linear-gradient(135deg, #7c6cf0, #ff8a9b));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.2rem;
+      color: #fff;
+      flex-shrink: 0;
+    }
+    .discord-body { flex: 1; min-width: 0; }
+    .discord-author-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+    .discord-author-name {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: #00b0f4;
+    }
+    .discord-bot-tag {
+      font-size: 0.6rem;
+      font-weight: 700;
+      background: #5865f2;
+      color: #fff;
+      padding: 1px 5px;
+      border-radius: 3px;
+    }
+    .discord-embed-card {
+      background: #2b2d31;
+      border-left: 4px solid var(--accent-purple);
+      border-radius: 6px;
+      padding: 14px 16px;
+      margin-top: 6px;
+    }
+    .discord-embed-title {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: #fff;
+      margin-bottom: 6px;
+    }
+    .discord-embed-desc {
+      font-size: 0.85rem;
+      color: #dbdee1;
+      line-height: 1.5;
+    }
+    .discord-fields-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .discord-field-name {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #fff;
+    }
+    .discord-field-val {
+      font-size: 0.8rem;
+      color: #dbdee1;
+    }
+
+    /* Args list */
+    .args-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .arg-item {
+      background: var(--glass-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .arg-name {
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--accent);
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+    .arg-desc {
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+      margin-left: 12px;
+    }
+
+    @media (max-width: 768px) {
+      .topbar { padding: 0 16px; }
+      .topbar-links { display: none; }
+      .docs-title { font-size: 2rem; }
+      .commands-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+  <link rel="canonical" href="https://zerynbot.id.vn/docs">
+</head>
+<body>
+  <div class="iridescent-blob" aria-hidden="true"></div>
+
+  <!-- Topbar -->
+  <header class="topbar">
+    <a href="/" class="topbar-brand">
+      <img src="/static/img/logo_v3.png" alt="Zeryn Logo">
+      <span>Zeryn</span>
+    </a>
+
+    <div class="topbar-links">
+      <a href="/" class="topbar-link">Accueil</a>
+      <a href="/docs" class="topbar-link active">Documentation</a>
+      <a href="/dashboard" class="topbar-link">Tableau de bord</a>
+      <a href="/support" class="topbar-link">Support 24/7</a>
+    </div>
+
+    <div class="topbar-right">
+      <button type="button" class="theme-toggle-btn" data-theme-toggle aria-label="Changer de thème (Clair / Sombre / Auto)" title="Changer de thème (Clair / Sombre / Auto)"><span class="theme-toggle-icon" aria-hidden="true">☾</span><span class="theme-toggle-text"></span></button>
+      <!-- Language Dropdown -->
+      <div class="lang-dropdown">
+        <button class="lang-btn" onclick="toggleLangMenu()">
+          <i class="bi bi-translate"></i>
+          <span>FR</span>
+          <i class="bi bi-chevron-down" style="font-size: 0.75rem;"></i>
+        </button>
+        <div class="lang-menu" id="lang-menu">
+          <a href="/public-language/vi?next=/docs" class="lang-opt">🇻🇳 Tiếng Việt</a>
+          <a href="/public-language/en?next=/docs" class="lang-opt">🇺🇸 English</a>
+          <a href="/public-language/zh?next=/docs" class="lang-opt">🇨🇳 中文</a>
+          <a href="/public-language/es?next=/docs" class="lang-opt">🇪🇸 Español</a>
+          <a href="/public-language/pt?next=/docs" class="lang-opt">🇧🇷 Português</a>
+          <a href="/public-language/fr?next=/docs" class="lang-opt">🇫🇷 Français</a>
+        </div>
+      </div>
+
+
+        <a href="/login" class="btn-pink-pill" style="padding: 8px 18px; font-size: 0.88rem;">
+          <i class="bi bi-discord" style="margin-right: 6px;"></i> Connexion
+        </a>
+
+    </div>
+  </header>
+
+  <!-- Hero Section -->
+  <section class="docs-hero">
+    <div class="docs-badge">
+      <i class="bi bi-book-half"></i> Guides Utilisateur et Catalogue de Commandes
+    </div>
+    <h1 class="docs-title">Découvrez Toute la Puissance de ZerynBot</h1>
+    <p class="docs-subtitle">
+      Parcourez 110 commandes dans 17 catégories avec simulation visuelle de syntaxe et aperçu Discord Embed.
+    </p>
+
+    <!-- Search Input -->
+    <div class="search-wrap">
+      <i class="bi bi-search search-icon"></i>
+      <input type="text" id="cmd-search" class="search-input" placeholder="Rechercher par nom de commande ou description... (ex. /play, /ban, /rank)" oninput="filterCommands()">
+    </div>
+  </section>
+
+  <!-- Main Content -->
+  <main class="docs-container">
+    <!-- Category Filter Tabs -->
+    <div class="cat-tabs" id="cat-tabs">
+      <button class="cat-tab-btn active" onclick="selectCategory('all', this)">
+        <span>✨ Toutes les Catégories</span>
+        <span class="cat-count">128</span>
+      </button>
+
+      <button class="cat-tab-btn" onclick="selectCategory('0', this)">
+        <span>⚙️ Général</span>
+        <span class="cat-count">14</span>
+      </button>
+
+      <button class="cat-tab-btn" onclick="selectCategory('1', this)">
+        <span>✨ Rôles par Réaction</span>
+        <span class="cat-count">1</span>
+      </button>
+
+      <button class="cat-tab-btn" onclick="selectCategory('2', this)">
+        <span>🪪 Rôles Automatiques</span>
+        <span class="cat-count">1</span>
+      </button>
+
+      <button class="cat-tab-btn" onclick="selectCategory('3', this)">
+        <span>🛡️ Modération Auto</span>
+        <span class="cat-count">3</span>
+      </button>
+
+      <button class="cat-tab-btn" onclick="selectCategory('4', this)">
+        <span>🔐 Porte de Vérification</span>
+        <span class="cat-count">10</span>
+      </button>
+
+      <button class="cat-tab-btn" onclick="selectCategory('5', this)">
+        <span>🌟 Niveaux &amp; XP</span>
+        <span class="cat-count">5</span>
+      </button>
+
+      <button class="cat-tab-btn" onclick="selectCategory('6', this)">
+        <span>🎁 Concours Giveaways</span>
+        <span class="cat-count">3</span>
+      </button>
+
+      <button class="cat-tab-btn" onclick="selectCategory('7', this)">
+        <span>🎫 Tickets de Support</span>
+        <span class="cat-count">1</span>
+      </button>
+
+      <button class="cat-tab-btn" onclick="selectCategory('8', this)">
+        <span>ℹ️ Informations</span>
+        <span class="cat-count">6</span>
+      </button>
+
+      <button class="cat-tab-btn" onclick="selectCategory('9', this)">
+        <span>🎵 Musique 🎵</span>
+        <span class="cat-count">29</span>
+      </button>
+
+      <button class="cat-tab-btn" onclick="selectCategory('10', this)">
+        <span>🪙 Économie &amp; Boutique</span>
+        <span class="cat-count">16</span>
+      </button>
+
+      <button class="cat-tab-btn" onclick="selectCategory('11', this)">
+        <span>🎙️ Salons Temporaires</span>
+        <span class="cat-count">4</span>
+      </button>
+
+      <button class="cat-tab-btn" onclick="selectCategory('12', this)">
+        <span>⚡ Commandes Personnalisées</span>
+        <span class="cat-count">3</span>
+      </button>
+
+      <button class="cat-tab-btn" onclick="selectCategory('13', this)">
+        <span>🤖 Assistant IA</span>
+        <span class="cat-count">2</span>
+      </button>
+
+      <button class="cat-tab-btn" onclick="selectCategory('14', this)">
+        <span>🛡️ Modération</span>
+        <span class="cat-count">12</span>
+      </button>
+
+      <button class="cat-tab-btn" onclick="selectCategory('15', this)">
+        <span>🎭 Divertissement &amp; Social</span>
+        <span class="cat-count">14</span>
+      </button>
+
+      <button class="cat-tab-btn" onclick="selectCategory('16', this)">
+        <span>🎂 Anniversaire</span>
+        <span class="cat-count">4</span>
+      </button>
+
+    </div>
+
+    <!-- Commands List Grid -->
+    <div class="commands-grid" id="commands-grid">
+
+
+
+        <div class="cmd-card" data-cat="0" data-name="help" data-desc="afficher la liste de toutes les commandes du bot" onclick='openModal({"args": [], "desc": "Afficher la liste de toutes les commandes du bot", "emoji": "\ud83d\udcd6", "example": "/help", "name": "help", "preview": {"color": "#5865f2", "desc": "**G\u00e9n\u00e9ral :** /help, /ping, /membercount\u003cbr\u003e**Info:** /serverinfo, /userinfo, /avatar\u003cbr\u003e**Music:** /play, /search, /stop, /loop...", "title": "\ud83d\udcd6 Liste des Commandes", "type": "embed"}, "usage": "/help"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">📖</span>
+              <span class="cmd-name">/help</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Afficher la liste de toutes les commandes du bot</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/help</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="0" data-name="ping" data-desc="vérifier la latence du bot et le ping de l&#39;api" onclick='openModal({"args": [], "desc": "V\u00e9rifier la latence du bot et le ping de l\u0027API", "emoji": "\ud83c\udfd3", "example": "/ping", "name": "ping", "preview": {"color": "#57F287", "desc": "**\u0110\u1ed9 tr\u1ec5:** `42ms`\u003cbr\u003e**API Discord:** `38ms`", "title": "\ud83c\udfd3 Pong!", "type": "embed"}, "usage": "/ping"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🏓</span>
+              <span class="cmd-name">/ping</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Vérifier la latence du bot et le ping de l&#39;API</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/ping</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="0" data-name="membercount" data-desc="voir le nombre total de membres sur le serveur" onclick='openModal({"args": [], "desc": "Voir le nombre total de membres sur le serveur", "emoji": "\ud83d\udc65", "example": "/membercount", "name": "membercount", "preview": {"color": "#5865f2", "desc": "**T\u1ed5ng c\u1ed9ng:** `142`\u003cbr\u003e**\u0110ang online:** `38`\u003cbr\u003e**Bot:** `4`", "title": "\ud83d\udc65 Membres du Serveur", "type": "embed"}, "usage": "/membercount"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">👥</span>
+              <span class="cmd-name">/membercount</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Voir le nombre total de membres sur le serveur</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/membercount</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="0" data-name="poll" data-desc="créer un sondage rapide avec réactions" onclick='openModal({"args": [{"desc": "Question du sondage", "name": "question", "required": true, "type": "Text"}], "desc": "Cr\u00e9er un sondage rapide avec r\u00e9actions", "emoji": "\ud83d\udcca", "example": "/poll \u00c0 quoi joue-t-on ce soir ?", "name": "poll", "preview": {"color": "#5865f2", "desc": "**\u00c0 quoi joue-t-on ce soir ?**\u003cbr\u003e\u003cbr\u003eR\u00e9agissez ci-dessous pour voter !", "title": "\ud83d\udcca Sondage Rapide", "type": "embed"}, "usage": "/poll [question]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">📊</span>
+              <span class="cmd-name">/poll</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Créer un sondage rapide avec réactions</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/poll [question]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="0" data-name="roll" data-desc="lancer un nombre aléatoire jusqu&#39;à la limite" onclick='openModal({"args": [{"desc": "Nombre maximum (par d\u00e9faut : 100)", "name": "max_number", "required": false, "type": "Number"}], "desc": "Lancer un nombre al\u00e9atoire jusqu\u0027\u00e0 la limite", "emoji": "\ud83c\udfb2", "example": "/roll 100", "name": "roll", "preview": {"color": "#FEE75C", "desc": "B\u1ea1n \u0111\u00e3 tung ra s\u1ed1: **42** (1 - 100)", "title": "\ud83c\udfb2 Tung x\u00fac x\u1eafc", "type": "embed"}, "usage": "/roll [max]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🎲</span>
+              <span class="cmd-name">/roll</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Lancer un nombre aléatoire jusqu&#39;à la limite</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/roll [max]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="0" data-name="choose" data-desc="le bot choisit une option au hasard pour vous" onclick='openModal({"args": [{"desc": "Options (s\u00e9par\u00e9es par des virgules)", "name": "options", "required": true, "type": "Text"}], "desc": "Le bot choisit une option au hasard pour vous", "emoji": "\ud83e\udd14", "example": "/choose \u0102n c\u01a1m, \u0102n ph\u1edf", "name": "choose", "preview": {"color": "#5865f2", "desc": "Gi\u1eefa c\u00e1c ph\u01b0\u01a1ng \u00e1n: `\u0102n c\u01a1m, \u0102n ph\u1edf`\u003cbr\u003e\u003cbr\u003e\ud83c\udfaf M\u00ecnh ch\u1ecdn: **\u0102n ph\u1edf**", "title": "\ud83e\udd14 L\u1ef1a ch\u1ecdn ng\u1eabu nhi\u00ean", "type": "embed"}, "usage": "/choose [options]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🤔</span>
+              <span class="cmd-name">/choose</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Le bot choisit une option au hasard pour vous</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/choose [options]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="0" data-name="embed" data-desc="envoyer un embed enregistré depuis le tableau de bord web dans le salon actuel" onclick='openModal({"args": [{"desc": "T\u00ean embed \u0111\u00e3 l\u01b0u tr\u00ean Web Dashboard", "name": "name", "required": true, "type": "Text"}], "desc": "Envoyer un embed enregistr\u00e9 depuis le tableau de bord Web dans le salon actuel", "emoji": "\ud83d\udcac", "example": "/embed thong_bao", "name": "embed", "preview": {"color": "#5865f2", "desc": "N\u1ed9i dung th\u00f4ng b\u00e1o embed \u0111\u01b0\u1ee3c g\u1eedi tr\u1ef1c ti\u1ebfp t\u1eeb Web Dashboard Studio!", "title": "\ud83d\udcac Embed Th\u00f4ng B\u00e1o", "type": "embed"}, "usage": "/embed [nom]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">💬</span>
+              <span class="cmd-name">/embed</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Envoyer un embed enregistré depuis le tableau de bord Web dans le salon actuel</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/embed [nom]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="0" data-name="remindme" data-desc="programmer un rappel après un délai ou à une heure" onclick='openModal({"args": [{"desc": "D\u00e9lai de rappel (ex : 10m, 1h, 20:30)", "name": "time", "required": true, "type": "Text"}, {"desc": "Contenu du rappel", "name": "reason", "required": true, "type": "Text"}, {"desc": "Envoyer par message priv\u00e9 (DM)", "name": "dm", "required": false, "type": "Boolean"}], "desc": "Programmer un rappel apr\u00e8s un d\u00e9lai ou \u00e0 une heure", "emoji": "\u23f0", "example": "/remindme time:10m reason:U\u1ed1ng n\u01b0\u1edbc", "name": "remindme", "preview": {"color": "#57F287", "desc": "\ud83d\udcdd **N\u1ed9i dung:** U\u1ed1ng n\u01b0\u1edbc\u003cbr\u003e\u23f3 **Th\u1eddi gian:** 10 ph\u00fat n\u1eefa\u003cbr\u003e\ud83d\udccd **N\u01a1i nh\u1eadn:** \ud83d\udcac #general", "title": "\u23f0 \u0110\u00e3 \u0110\u1eb7t L\u1ecbch Nh\u1eafc Nh\u1edf Th\u00e0nh C\u00f4ng!", "type": "embed"}, "usage": "/remindme [d\u00e9lai] [message]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">⏰</span>
+              <span class="cmd-name">/remindme</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Programmer un rappel après un délai ou à une heure</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/remindme [délai] [message]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="0" data-name="reminders" data-desc="afficher la liste de vos rappels actifs" onclick='openModal({"args": [], "desc": "Afficher la liste de vos rappels actifs", "emoji": "\ud83d\udccb", "example": "/reminders", "name": "reminders", "preview": {"color": "#5865F2", "desc": "**`#1`** \u2022 trong 10 ph\u00fat n\u1eefa\u003cbr\u003e\u2514 \ud83d\udcdd *U\u1ed1ng n\u01b0\u1edbc*", "title": "\ud83d\udccb Danh S\u00e1ch Nh\u1eafc Nh\u1edf", "type": "embed"}, "usage": "/reminders"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">📋</span>
+              <span class="cmd-name">/reminders</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Afficher la liste de vos rappels actifs</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/reminders</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="0" data-name="delreminder" data-desc="supprimer un rappel programmé par son id" onclick='openModal({"args": [{"desc": "ID du rappel (voir via /reminders)", "name": "reminder_id", "required": true, "type": "Number"}], "desc": "Supprimer un rappel programm\u00e9 par son ID", "emoji": "\ud83d\uddd1\ufe0f", "example": "/delreminder reminder_id:1", "name": "delreminder", "preview": {"desc": "\u2705 \u0110\u00e3 h\u1ee7y l\u1eddi nh\u1eafc `#1` th\u00e0nh c\u00f4ng!", "text": "", "type": "text"}, "usage": "/delreminder [id]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🗑️</span>
+              <span class="cmd-name">/delreminder</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Supprimer un rappel programmé par son ID</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/delreminder [id]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="0" data-name="lang" data-desc="changer la langue de réponse du bot sur ce serveur (vi, en, zh, es, pt, fr)" onclick='openModal({"args": [{"desc": "Ng\u00f4n ng\u1eef (vi, en, zh, es, pt, fr)", "name": "language", "required": true, "type": "String"}], "desc": "Changer la langue de r\u00e9ponse du bot sur ce serveur (vi, en, zh, es, pt, fr)", "emoji": "\ud83c\udf10", "example": "/lang language:en", "name": "lang", "preview": {"desc": "\ud83c\uddec\ud83c\udde7 Server language has been changed to **English**!", "text": "", "type": "text"}, "usage": "/lang [ngon_ngu]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🌐</span>
+              <span class="cmd-name">/lang</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Changer la langue de réponse du bot sur ce serveur (vi, en, zh, es, pt, fr)</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/lang [ngon_ngu]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="0" data-name="config" data-desc="afficher les réglages actuels du serveur avec le lien du tableau de bord" onclick='openModal({"args": [], "desc": "Afficher les r\u00e9glages actuels du serveur avec le lien du tableau de bord", "emoji": "\ud83d\udee0\ufe0f", "example": "/config", "name": "config", "preview": {"color": "#5865f2", "desc": "**Ng\u00f4n ng\u1eef:** vi \u2022 **Prefix:** @Bot\u003cbr\u003e\ud83d\udd17 Dashboard: `https://zerynbot.id.vn/dashboard/\u003cserver_id\u003e`", "title": "\ud83d\udee0\ufe0f C\u1ea5u h\u00ecnh server", "type": "embed"}, "usage": "/config"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🛠️</span>
+              <span class="cmd-name">/config</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Afficher les réglages actuels du serveur avec le lien du tableau de bord</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/config</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="0" data-name="sync" data-desc="resynchroniser immédiatement la liste des commandes slash sur discord" onclick='openModal({"args": [], "desc": "Resynchroniser imm\u00e9diatement la liste des commandes slash sur Discord", "emoji": "\ud83d\udd04", "example": "/sync", "name": "sync", "preview": {"desc": "\u2705 \u0110\u00e3 \u0111\u1ed3ng b\u1ed9 **116** slash command l\u00ean Discord.", "text": "", "type": "text"}, "usage": "/sync"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔄</span>
+              <span class="cmd-name">/sync</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Resynchroniser immédiatement la liste des commandes slash sur Discord</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/sync</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="0" data-name="backup" data-desc="[propriétaire du bot] sauvegarde la base bot.db et l&#39;envoie au webhook privé backup_db" onclick='openModal({"args": [], "desc": "[Propri\u00e9taire du bot] Sauvegarde la base bot.db et l\u0027envoie au webhook priv\u00e9 BACKUP_DB", "emoji": "\ud83d\udcbe", "example": "/backup", "name": "backup", "preview": {"color": "#57F287", "desc": "\ud83d\udcc1 **File:** `ZerynBot_backup_2026-10-10_030000.zip`\u003cbr\u003e\ud83d\udcca **Dung l\u01b0\u1ee3ng:** `98.4 KB`", "title": "\ud83d\udce6 Sao L\u01b0u C\u01a1 S\u1edf D\u1eef Li\u1ec7u Th\u00e0nh C\u00f4ng", "type": "embed"}, "usage": "/backup"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">💾</span>
+              <span class="cmd-name">/backup</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">[Propriétaire du bot] Sauvegarde la base bot.db et l&#39;envoie au webhook privé BACKUP_DB</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/backup</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+
+
+
+        <div class="cmd-card" data-cat="1" data-name="reactionroles" data-desc="gérer le panneau de rôles par réaction via le dashboard" onclick='openModal({"args": [], "desc": "G\u00e9rer le panneau de r\u00f4les par r\u00e9action via le Dashboard", "emoji": "\u2728", "example": "Dashboard", "name": "reactionroles", "preview": {"color": "#5865f2", "desc": "T\u00ednh n\u0103ng Reaction Roles ho\u00e0n to\u00e0n \u0111\u01b0\u1ee3c qu\u1ea3n l\u00fd t\u1ef1 \u0111\u1ed9ng th\u00f4ng qua Dashboard c\u1ee7a bot.", "title": "\u2728 Reaction Roles", "type": "embed"}, "usage": "(Dashboard)"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">✨</span>
+              <span class="cmd-name">/reactionroles</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Gérer le panneau de rôles par réaction via le Dashboard</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">(Dashboard)</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+
+
+
+        <div class="cmd-card" data-cat="2" data-name="autorole show" data-desc="afficher la configuration actuelle des rôles automatiques" onclick='openModal({"args": [], "desc": "Afficher la configuration actuelle des r\u00f4les automatiques", "emoji": "\ud83e\udeaa", "example": "/autorole show", "name": "autorole show", "preview": {"color": "#5865f2", "desc": "**Tr\u1ea1ng th\u00e1i:** \u2705 \u0110\u00e3 b\u1eadt\u003cbr\u003e**Roles cho Th\u00e0nh vi\u00ean:** @Member\u003cbr\u003e**Roles cho Bot:** @Bot", "title": "\u2699\ufe0f C\u1ea5u h\u00ecnh Auto Roles", "type": "embed"}, "usage": "/autorole show"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🪪</span>
+              <span class="cmd-name">/autorole show</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Afficher la configuration actuelle des rôles automatiques</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/autorole show</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+
+
+
+        <div class="cmd-card" data-cat="3" data-name="automods show" data-desc="afficher la configuration actuelle d&#39;automod" onclick='openModal({"args": [], "desc": "Afficher la configuration actuelle d\u0027Automod", "emoji": "\ud83d\udee1\ufe0f", "example": "/automods show", "name": "automods show", "preview": {"color": "#5865f2", "desc": "**Tr\u1ea1ng th\u00e1i:** \ud83d\udfe2 \u0110ang Ho\u1ea1t \u0110\u1ed9ng\u003cbr\u003e*(\u0110\u1ec3 tu\u1ef3 ch\u1ec9nh chi ti\u1ebft, vui l\u00f2ng d\u00f9ng Dashboard)*", "title": "\ud83d\udee1\ufe0f Automods \u2014 My Server", "type": "embed"}, "usage": "/automods show"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🛡️</span>
+              <span class="cmd-name">/automods show</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Afficher la configuration actuelle d&#39;Automod</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/automods show</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="3" data-name="automods raidlock" data-desc="confiner le serveur (lockdown) pendant un raid/nuke" onclick='openModal({"args": [], "desc": "Confiner le serveur (lockdown) pendant un raid/nuke", "emoji": "\ud83d\udd12", "example": "/automods raidlock", "name": "automods raidlock", "preview": {"color": "#ED4245", "desc": "\u0110\u00e3 ch\u1eb7n @everyone g\u1eedi tin tr\u00ean to\u00e0n server.\u003cbr\u003eD\u00f9ng `/automods raidunlock` \u0111\u1ec3 m\u1edf l\u1ea1i.", "title": "\ud83d\udd12 Server Lockdown", "type": "embed"}, "usage": "/automods raidlock"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔒</span>
+              <span class="cmd-name">/automods raidlock</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Confiner le serveur (lockdown) pendant un raid/nuke</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/automods raidlock</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="3" data-name="automods raidunlock" data-desc="déverrouiller le serveur après le lockdown et rétablir les overwrites" onclick='openModal({"args": [], "desc": "D\u00e9verrouiller le serveur apr\u00e8s le lockdown et r\u00e9tablir les overwrites", "emoji": "\ud83d\udd13", "example": "/automods raidunlock", "name": "automods raidunlock", "preview": {"color": "#57F287", "desc": "\u0110\u00e3 kh\u00f4i ph\u1ee5c quy\u1ec1n g\u1eedi tin cho @everyone.", "title": "\ud83d\udd13 Server M\u1edf L\u1ea1i", "type": "embed"}, "usage": "/automods raidunlock"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔓</span>
+              <span class="cmd-name">/automods raidunlock</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Déverrouiller le serveur après le lockdown et rétablir les overwrites</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/automods raidunlock</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+
+
+
+        <div class="cmd-card" data-cat="4" data-name="verify status" data-desc="afficher l&#39;état du portique de vérification" onclick='openModal({"args": [], "desc": "Afficher l\u0027\u00e9tat du portique de v\u00e9rification", "emoji": "\ud83d\udd10", "example": "/verify status", "name": "verify status", "preview": {"color": "#5865f2", "desc": "**Tr\u1ea1ng th\u00e1i:** \ud83d\udfe2 B\u1eacT (hard gate)\u003cbr\u003e**K\u00eanh x\u00e1c th\u1ef1c:** #xac-thuc\u003cbr\u003e**Vai tr\u00f2 \u0111\u00e3 x\u00e1c th\u1ef1c:** @Member", "title": "\ud83d\udd10 Verify Gate", "type": "embed"}, "usage": "/verify status"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔐</span>
+              <span class="cmd-name">/verify status</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Afficher l&#39;état du portique de vérification</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/verify status</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="4" data-name="verify enable" data-desc="activer le portique de vérification (mode strict)" onclick='openModal({"args": [], "desc": "ACTIVER le portique de v\u00e9rification (mode strict)", "emoji": "\u2705", "example": "/verify enable", "name": "verify enable", "preview": {"color": "#57F287", "desc": "Th\u00e0nh vi\u00ean m\u1edbi s\u1ebd ch\u1ec9 th\u1ea5y k\u00eanh x\u00e1c th\u1ef1c.", "title": "\u2705 Verify Gate B\u1eadt", "type": "embed"}, "usage": "/verify enable"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">✅</span>
+              <span class="cmd-name">/verify enable</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">ACTIVER le portique de vérification (mode strict)</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/verify enable</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="4" data-name="verify disable" data-desc="désactiver le portique et rétablir les overwrites" onclick='openModal({"args": [], "desc": "D\u00c9SACTIVER le portique et r\u00e9tablir les overwrites", "emoji": "\ud83d\udd34", "example": "/verify disable", "name": "verify disable", "preview": {"color": "#ed4245", "desc": "\u0110\u00e3 kh\u00f4i ph\u1ee5c overrides cho c\u00e1c k\u00eanh.", "title": "\ud83d\udd34 Verify Gate T\u1eaft", "type": "embed"}, "usage": "/verify disable"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔴</span>
+              <span class="cmd-name">/verify disable</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">DÉSACTIVER le portique et rétablir les overwrites</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/verify disable</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="4" data-name="verify channel" data-desc="définir le salon de vérification" onclick='openModal({"args": [{"desc": "K\u00eanh d\u00f9ng l\u00e0m k\u00eanh x\u00e1c th\u1ef1c", "name": "channel", "required": true, "type": "Channel"}], "desc": "D\u00e9finir le salon de v\u00e9rification", "emoji": "\ud83d\udccc", "example": "/verify channel #xac-thuc", "name": "verify channel", "preview": {"color": "#5865f2", "desc": "\u2705 \u0110\u00e3 \u0111\u1eb7t k\u00eanh x\u00e1c th\u1ef1c: #xac-thuc", "title": "\ud83d\udccc K\u00eanh x\u00e1c th\u1ef1c", "type": "embed"}, "usage": "/verify channel #k\u00eanh"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">📌</span>
+              <span class="cmd-name">/verify channel</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Définir le salon de vérification</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/verify channel #kênh</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="4" data-name="verify role" data-desc="définir le rôle des membres vérifiés" onclick='openModal({"args": [{"desc": "Vai tr\u00f2 \u0111\u01b0\u1ee3c g\u00e1n sau khi x\u00e1c th\u1ef1c", "name": "role", "required": true, "type": "Role"}], "desc": "D\u00e9finir le r\u00f4le des membres v\u00e9rifi\u00e9s", "emoji": "\ud83c\udf96\ufe0f", "example": "/verify role @Member", "name": "verify role", "preview": {"color": "#5865f2", "desc": "\u2705 \u0110\u00e3 \u0111\u1eb7t vai tr\u00f2 x\u00e1c th\u1ef1c: @Member", "title": "\ud83c\udf96\ufe0f Vai tr\u00f2 x\u00e1c th\u1ef1c", "type": "embed"}, "usage": "/verify role @Member"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🎖️</span>
+              <span class="cmd-name">/verify role</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Définir le rôle des membres vérifiés</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/verify role @Member</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="4" data-name="verify panel" data-desc="envoyer le panneau de vérification (bouton) dans le salon de vérification" onclick='openModal({"args": [], "desc": "Envoyer le panneau de v\u00e9rification (bouton) dans le salon de v\u00e9rification", "emoji": "\ud83d\udce2", "example": "/verify panel", "name": "verify panel", "preview": {"color": "#57F287", "desc": "Ch\u00e0o m\u1eebng! B\u1ea5m n\u00fat b\u00ean d\u01b0\u1edbi \u0111\u1ec3 x\u00e1c th\u1ef1c.\u003cbr\u003e**[\u2705 T\u00f4i \u0111\u00e3 \u0111\u1ecdc n\u1ed9i quy \u0026 X\u00e1c th\u1ef1c]**", "title": "\ud83d\udd10 X\u00e1c th\u1ef1c th\u00e0nh vi\u00ean", "type": "embed"}, "usage": "/verify panel"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">📢</span>
+              <span class="cmd-name">/verify panel</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Envoyer le panneau de vérification (bouton) dans le salon de vérification</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/verify panel</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="4" data-name="verify text" data-desc="définir le texte du message de vérification" onclick='openModal({"args": [{"desc": "N\u1ed9i dung (h\u1ed7 tr\u1ee3 {server})", "name": "content", "required": true, "type": "String"}], "desc": "D\u00e9finir le texte du message de v\u00e9rification", "emoji": "\ud83d\udcac", "example": "/verify text Ch\u00e0o m\u1eebng!", "name": "verify text", "preview": {"color": "#5865f2", "desc": "\u2705 \u0110\u00e3 \u0111\u1eb7t n\u1ed9i dung x\u00e1c th\u1ef1c.", "title": "\ud83d\udcac N\u1ed9i dung", "type": "embed"}, "usage": "/verify text (n\u1ed9i dung)"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">💬</span>
+              <span class="cmd-name">/verify text</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Définir le texte du message de vérification</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/verify text (nội dung)</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="4" data-name="verify button" data-desc="définir le libellé du bouton de vérification" onclick='openModal({"args": [{"desc": "Ch\u1eef hi\u1ec3n th\u1ecb tr\u00ean n\u00fat", "name": "label", "required": true, "type": "String"}], "desc": "D\u00e9finir le libell\u00e9 du bouton de v\u00e9rification", "emoji": "\ud83d\udd18", "example": "/verify button T\u00f4i \u0111\u00e3 \u0111\u1ecdc n\u1ed9i quy", "name": "verify button", "preview": {"color": "#5865f2", "desc": "\u2705 \u0110\u00e3 \u0111\u1eb7t nh\u00e3n n\u00fat: **T\u00f4i \u0111\u00e3 \u0111\u1ecdc n\u1ed9i quy**", "title": "\ud83d\udd18 Nh\u00e3n n\u00fat", "type": "embed"}, "usage": "/verify button (nh\u00e3n)"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔘</span>
+              <span class="cmd-name">/verify button</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Définir le libellé du bouton de vérification</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/verify button (nhãn)</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="4" data-name="verify hide" data-desc="activer/désactiver le mode salons cachés (mode strict)" onclick='openModal({"args": [{"desc": "on/off", "name": "state", "required": true, "type": "String"}], "desc": "Activer/d\u00e9sactiver le mode salons cach\u00e9s (mode strict)", "emoji": "\ud83d\udc41\ufe0f", "example": "/verify hide on", "name": "verify hide", "preview": {"color": "#5865f2", "desc": "\u2705 \u0110\u00e3 b\u1eadt ch\u1ebf \u0111\u1ed9 hard gate.", "title": "\ud83d\udc41\ufe0f Ch\u1ebf \u0111\u1ed9 \u1ea9n k\u00eanh", "type": "embed"}, "usage": "/verify hide on|off"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">👁️</span>
+              <span class="cmd-name">/verify hide</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Activer/désactiver le mode salons cachés (mode strict)</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/verify hide on|off</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="4" data-name="verify pending" data-desc="définir le rôle en attente attribué aux membres non vérifiés" onclick='openModal({"args": [{"desc": "Vai tr\u00f2 \u0111\u1ea1i di\u1ec7n cho th\u00e0nh vi\u00ean ch\u01b0a x\u00e1c th\u1ef1c", "name": "role", "required": false, "type": "Role"}], "desc": "D\u00e9finir le r\u00f4le en attente attribu\u00e9 aux membres non v\u00e9rifi\u00e9s", "emoji": "\u23f3", "example": "/verify pending @Ch\u01b0a x\u00e1c th\u1ef1c", "name": "verify pending", "preview": {"color": "#5865f2", "desc": "\u2705 \u0110\u00e3 \u0111\u1eb7t vai tr\u00f2 ch\u1edd: **@Ch\u01b0a x\u00e1c th\u1ef1c**", "title": "\u23f3 Vai tr\u00f2 ch\u1edd", "type": "embed"}, "usage": "/verify pending [@vai_tr\u00f2]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">⏳</span>
+              <span class="cmd-name">/verify pending</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Définir le rôle en attente attribué aux membres non vérifiés</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/verify pending [@vai_trò]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+
+
+
+        <div class="cmd-card" data-cat="5" data-name="rank" data-desc="vérifier le niveau et le rang d&#39;un membre" onclick='openModal({"args": [{"desc": "Utilisateur \u00e0 consulter", "name": "member", "required": false, "type": "Mention"}], "desc": "V\u00e9rifier le niveau et le rang d\u0027un membre", "emoji": "\ud83c\udf1f", "example": "/rank @Nam", "name": "rank", "preview": {"color": "#5865f2", "desc": "**Rank:** #1 | **Level:** 5\n**XP:** 450 / 550\n`[\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2591\u2591\u2591\u2591\u2591\u2591\u2591\u2591\u2591\u2591]` 80%", "title": "C\u1ea5p \u0111\u1ed9 c\u1ee7a Nam", "type": "embed"}, "usage": "/rank [ng\u01b0\u1eddi_d\u00f9ng]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🌟</span>
+              <span class="cmd-name">/rank</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Vérifier le niveau et le rang d&#39;un membre</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/rank [người_dùng]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="5" data-name="leaderboard" data-desc="afficher le classement des niveaux du serveur" onclick='openModal({"args": [], "desc": "Afficher le classement des niveaux du serveur", "emoji": "\ud83c\udfc6", "example": "/leaderboard", "name": "leaderboard", "preview": {"color": "#5865f2", "desc": "\ud83e\udd47 **#1** | @Nam \u2022 **Lvl 5** (450 XP)\n\ud83e\udd48 **#2** | @User \u2022 **Lvl 3** (200 XP)", "title": "\ud83c\udfc6 B\u1ea3ng x\u1ebfp h\u1ea1ng", "type": "embed"}, "usage": "/leaderboard"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🏆</span>
+              <span class="cmd-name">/leaderboard</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Afficher le classement des niveaux du serveur</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/leaderboard</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="5" data-name="xp add" data-desc="accordez de l&#39;xp bonus à un membre du serveur" onclick='openModal({"args": [{"desc": "Utilisateur", "name": "member", "required": true, "type": "Mention"}, {"desc": "S\u1ed1 XP c\u1ea7n c\u1ed9ng th\u00eam (\u003e 0)", "name": "amount", "required": true, "type": "Number"}], "desc": "Accordez de l\u0027XP bonus \u00e0 un membre du serveur", "emoji": "\u2795", "example": "/xp add @Nam 100", "name": "xp add", "preview": {"content": "\u2705 \u0110\u00e3 c\u1ed9ng **100** XP cho @Nam. T\u1ed5ng: **550 XP** (C\u1ea5p \u0111\u1ed9: **7**).", "text": "", "type": "text"}, "usage": "/xp add [ng\u01b0\u1eddi_d\u00f9ng] [xp]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">➕</span>
+              <span class="cmd-name">/xp add</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Accordez de l&#39;XP bonus à un membre du serveur</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/xp add [người_dùng] [xp]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="5" data-name="xp set" data-desc="définir les points d&#39;xp pour un membre" onclick='openModal({"args": [{"desc": "Utilisateur", "name": "member", "required": true, "type": "Mention"}, {"desc": "Nouveau montant d\u0027XP", "name": "amount", "required": true, "type": "Number"}], "desc": "D\u00e9finir les points d\u0027XP pour un membre", "emoji": "\u2699\ufe0f", "example": "/xp set @Nam 1000", "name": "xp set", "preview": {"content": "\u2705 \u0110\u00e3 \u0111\u1eb7t XP c\u1ee7a @Nam th\u00e0nh **1000** (C\u1ea5p \u0111\u1ed9: **10**).", "text": "", "type": "text"}, "usage": "/xp set [ng\u01b0\u1eddi_d\u00f9ng] [xp]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">⚙️</span>
+              <span class="cmd-name">/xp set</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Définir les points d&#39;XP pour un membre</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/xp set [người_dùng] [xp]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="5" data-name="xp reset" data-desc="réinitialiser les points d&#39;xp d&#39;un membre" onclick='openModal({"args": [{"desc": "Utilisateur", "name": "member", "required": true, "type": "Mention"}], "desc": "R\u00e9initialiser les points d\u0027XP d\u0027un membre", "emoji": "\ud83d\uddd1\ufe0f", "example": "/xp reset @Nam", "name": "xp reset", "preview": {"content": "\u2705 \u0110\u00e3 x\u00f3a to\u00e0n b\u1ed9 XP c\u1ee7a @Nam.", "text": "", "type": "text"}, "usage": "/xp reset [ng\u01b0\u1eddi_d\u00f9ng]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🗑️</span>
+              <span class="cmd-name">/xp reset</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Réinitialiser les points d&#39;XP d&#39;un membre</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/xp reset [người_dùng]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+
+
+
+        <div class="cmd-card" data-cat="6" data-name="giveaway start" data-desc="démarrer un nouveau tirage au sort" onclick='openModal({"args": [{"desc": "D\u00e9lai (ex : 1m, 1h, 1d)", "name": "duration", "required": true, "type": "String"}, {"desc": "Nombre de gagnants", "name": "winners", "required": true, "type": "Number"}, {"desc": "Prix / R\u00e9compense", "name": "prize", "required": true, "type": "String"}], "desc": "D\u00e9marrer un nouveau tirage au sort", "emoji": "\ud83c\udf89", "example": "/giveaway start 1h 2 Nitro Classic", "name": "giveaway start", "preview": {"color": "#5865f2", "desc": "B\u1ea5m v\u00e0o n\u00fat **\ud83c\udf89 Tham gia** b\u00ean d\u01b0\u1edbi \u0111\u1ec3 nh\u1eadn c\u01a1 h\u1ed9i tr\u00fang gi\u1ea3i nh\u00e9!\n\n**\ud83c\udf81 Ph\u1ea7n th\u01b0\u1edfng:** Nitro Classic\n**\ud83c\udfc6 S\u1ed1 ng\u01b0\u1eddi th\u1eafng:** 2\n**\ud83d\udc65 S\u1ed1 ng\u01b0\u1eddi tham gia:** 15 ng\u01b0\u1eddi\n**\u23f0 K\u1ebft th\u00fac:** trong 1 gi\u1edd", "title": "\ud83c\udf89 GIVEAWAY: Nitro Classic", "type": "embed"}, "usage": "/giveaway start [th\u1eddi_gian] [ng\u01b0\u1eddi_th\u1eafng] [gi\u1ea3i_th\u01b0\u1edfng]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🎉</span>
+              <span class="cmd-name">/giveaway start</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Démarrer un nouveau tirage au sort</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/giveaway start [thời_gian] [người_thắng] [giải_thưởng]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="6" data-name="giveaway reroll" data-desc="tirer au sort un nouveau gagnant" onclick='openModal({"args": [{"desc": "ID du message du concours", "name": "message_id", "required": true, "type": "String"}], "desc": "Tirer au sort un nouveau gagnant", "emoji": "\ud83c\udfb2", "example": "/giveaway reroll 1234567890", "name": "giveaway reroll", "preview": {"content": "\ud83c\udf89 **REROLL**: Ch\u00fac m\u1eebng @Nam \u0111\u00e3 tr\u00fang gi\u1ea3i **Nitro Classic**!", "text": "", "type": "text"}, "usage": "/giveaway reroll [message_id]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🎲</span>
+              <span class="cmd-name">/giveaway reroll</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Tirer au sort un nouveau gagnant</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/giveaway reroll [message_id]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="6" data-name="giveaway end" data-desc="terminer un tirage au sort plus tôt" onclick='openModal({"args": [{"desc": "ID du message du concours", "name": "message_id", "required": true, "type": "String"}], "desc": "Terminer un tirage au sort plus t\u00f4t", "emoji": "\ud83d\uded1", "example": "/giveaway end 1234567890", "name": "giveaway end", "preview": {"content": "\u2705 \u0110ang ti\u1ebfn h\u00e0nh quay s\u1ed1 v\u00e0 k\u1ebft th\u00fac Giveaway...", "text": "", "type": "text"}, "usage": "/giveaway end [message_id]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🛑</span>
+              <span class="cmd-name">/giveaway end</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Terminer un tirage au sort plus tôt</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/giveaway end [message_id]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+
+
+
+        <div class="cmd-card" data-cat="7" data-name="ticket" data-desc="obtenir le lien du tableau de bord pour créer et gérer le panneau de tickets" onclick='openModal({"args": [], "desc": "Obtenir le lien du tableau de bord pour cr\u00e9er et g\u00e9rer le panneau de tickets", "emoji": "\ud83c\udfab", "example": "/ticket", "name": "ticket", "preview": {"color": "#5865f2", "desc": "H\u1ec7 th\u1ed1ng Ticket \u0111\u01b0\u1ee3c qu\u1ea3n l\u00fd t\u1ef1 \u0111\u1ed9ng th\u00f4ng qua Dashboard c\u1ee7a bot.", "title": "\ud83c\udfab Ticket System", "type": "embed"}, "usage": "/ticket"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🎫</span>
+              <span class="cmd-name">/ticket</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Obtenir le lien du tableau de bord pour créer et gérer le panneau de tickets</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/ticket</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+
+
+
+        <div class="cmd-card" data-cat="8" data-name="serverinfo" data-desc="afficher les informations détaillées du serveur" onclick='openModal({"args": [], "desc": "Afficher les informations d\u00e9taill\u00e9es du serveur", "emoji": "\ud83c\udfe0", "example": "/serverinfo", "name": "serverinfo", "preview": {"color": "#5865f2", "desc": "Th\u00f4ng tin v\u1ec1 server hi\u1ec7n t\u1ea1i", "fields": [{"name": "\ud83d\udccb Nom", "value": "My Server"}, {"name": "\ud83d\udc51 Propri\u00e9taire", "value": "@Admin"}, {"name": "\ud83d\udc65 Membres", "value": "142"}, {"name": "\ud83d\udcc5 Cr\u00e9\u00e9 le", "value": "01/01/2023"}], "title": "\ud83c\udfe0 Server Info", "type": "embed"}, "usage": "/serverinfo"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🏠</span>
+              <span class="cmd-name">/serverinfo</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Afficher les informations détaillées du serveur</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/serverinfo</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="8" data-name="userinfo" data-desc="afficher les informations détaillées d&#39;un membre" onclick='openModal({"args": [{"desc": "Membre \u00e0 consulter (par d\u00e9faut : vous)", "name": "member", "required": false, "type": "Mention"}], "desc": "Afficher les informations d\u00e9taill\u00e9es d\u0027un membre", "emoji": "\ud83d\udc64", "example": "/userinfo @Nam", "name": "userinfo", "preview": {"color": "#5865f2", "desc": "Th\u00f4ng tin chi ti\u1ebft c\u1ee7a th\u00e0nh vi\u00ean", "fields": [{"name": "\ud83c\udff7\ufe0f Username", "value": "Nam#0001"}, {"name": "\ud83d\udcc5 Rejoint le", "value": "15/06/2023"}, {"name": "\ud83c\udfad Roles", "value": "@Admin, @Member"}, {"name": "\ud83c\udd94 ID", "value": "123456789"}], "title": "\ud83d\udc64 User Info", "type": "embed"}, "usage": "/userinfo [@member]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">👤</span>
+              <span class="cmd-name">/userinfo</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Afficher les informations détaillées d&#39;un membre</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/userinfo [@member]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="8" data-name="avatar" data-desc="voir l&#39;avatar d&#39;un membre avec liens de téléchargement" onclick='openModal({"args": [{"desc": "Membre dont afficher l\u0027avatar (par d\u00e9faut : vous)", "name": "member", "required": false, "type": "Mention"}], "desc": "Voir l\u0027avatar d\u0027un membre avec liens de t\u00e9l\u00e9chargement", "emoji": "\ud83d\uddbc\ufe0f", "example": "/avatar @Nam", "name": "avatar", "preview": {"color": "#5865f2", "desc": "[PNG](https://...) | [JPG](https://...) | [WebP](https://...)", "image": "https://cdn.discordapp.com/embed/avatars/0.png", "title": "\ud83d\uddbc\ufe0f Avatar c\u1ee7a Nam", "type": "embed"}, "usage": "/avatar [@member]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🖼️</span>
+              <span class="cmd-name">/avatar</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Voir l&#39;avatar d&#39;un membre avec liens de téléchargement</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/avatar [@member]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="8" data-name="botinfo" data-desc="afficher les statistiques et détails techniques du bot" onclick='openModal({"args": [], "desc": "Afficher les statistiques et d\u00e9tails techniques du bot", "emoji": "\ud83e\udd16", "example": "/botinfo", "name": "botinfo", "preview": {"color": "#5865f2", "desc": "**\u2699\ufe0f CPU:** `2.5%` | **\ud83d\uddc4\ufe0f RAM:** `45.2 MB`\u003cbr\u003e**\ud83d\udc0d Python:** `3.10.0` | **\ud83c\udff0 Servers:** `5`", "title": "\ud83e\udd16 Th\u00f4ng tin Bot", "type": "embed"}, "usage": "/botinfo"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🤖</span>
+              <span class="cmd-name">/botinfo</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Afficher les statistiques et détails techniques du bot</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/botinfo</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="8" data-name="roleinfo" data-desc="afficher les détails d&#39;un rôle" onclick='openModal({"args": [{"desc": "R\u00f4le \u00e0 inspecter", "name": "role", "required": true, "type": "Mention"}], "desc": "Afficher les d\u00e9tails d\u0027un r\u00f4le", "emoji": "\ud83c\udfad", "example": "/roleinfo @Admin", "name": "roleinfo", "preview": {"color": "#5865f2", "desc": "**\ud83e\udeaa ID:** `123456789`\u003cbr\u003e**\ud83d\udc65 S\u1ed1 ng\u01b0\u1eddi c\u00f3:** `5`\u003cbr\u003e**\ud83d\udccc C\u00f3 th\u1ec3 tag:** \u2705", "title": "\ud83c\udfad Th\u00f4ng tin Role: Admin", "type": "embed"}, "usage": "/roleinfo [@role]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🎭</span>
+              <span class="cmd-name">/roleinfo</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Afficher les détails d&#39;un rôle</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/roleinfo [@role]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="8" data-name="channelinfo" data-desc="afficher les détails d&#39;un salon" onclick='openModal({"args": [{"desc": "Salon \u00e0 inspecter (par d\u00e9faut : actuel)", "name": "channel", "required": false, "type": "Mention"}], "desc": "Afficher les d\u00e9tails d\u0027un salon", "emoji": "\ud83d\udcfa", "example": "/channelinfo #general", "name": "channelinfo", "preview": {"color": "#5865f2", "desc": "**\ud83e\udeaa ID:** `987654321`\u003cbr\u003e**\ud83d\udcc2 Th\u1ec3 lo\u1ea1i:** `text`\u003cbr\u003e**\ud83d\udd1e NSFW:** \u274c", "title": "\ud83d\udcfa Th\u00f4ng tin K\u00eanh: general", "type": "embed"}, "usage": "/channelinfo [#channel]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">📺</span>
+              <span class="cmd-name">/channelinfo</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Afficher les détails d&#39;un salon</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/channelinfo [#channel]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+
+
+
+        <div class="cmd-card" data-cat="9" data-name="play" data-desc="jouer de la musique depuis youtube ou un lien direct" onclick='openModal({"args": [{"desc": "Nom de la chanson ou lien", "name": "query", "required": true, "type": "Text"}], "desc": "Jouer de la musique depuis YouTube ou un lien direct", "emoji": "\u25b6\ufe0f", "example": "/play \u0110en - B\u1ed1 Gi\u00e0  |  /play https://youtu.be/...", "name": "play", "preview": {"color": "#57F287", "desc": "[\u0110en - B\u1ed1 Gi\u00e0](https://youtu.be/...)", "fields": [{"name": "\u23f1 Th\u1eddi l\u01b0\u1ee3ng", "value": "4:32"}, {"name": "\ud83d\udcfa K\u00eanh", "value": "\u0110en V\u00e2u"}], "title": "\ud83c\udfb5 \u0110ang ph\u00e1t", "type": "embed"}, "usage": "/play [t\u00ean b\u00e0i ho\u1eb7c link]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">▶️</span>
+              <span class="cmd-name">/play</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Jouer de la musique depuis YouTube ou un lien direct</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/play [tên bài hoặc link]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="search" data-desc="rechercher des chansons et choisir parmi les résultats" onclick='openModal({"args": [{"desc": "Nom de la chanson \u00e0 rechercher", "name": "query", "required": true, "type": "Text"}], "desc": "Rechercher des chansons et choisir parmi les r\u00e9sultats", "emoji": "\ud83d\udd0d", "example": "/search S\u01a1n T\u00f9ng MTP", "name": "search", "preview": {"desc": "1\ufe0f\u20e3 **H\u00e3y Trao Cho Anh** \u2014 `4:12`\u003cbr\u003e2\ufe0f\u20e3 **Mu\u1ed9n R\u1ed3i M\u00e0 Sao C\u00f2n** \u2014 `4:01`\u003cbr\u003e3\ufe0f\u20e3 **Ch\u1ea1y Ngay \u0110i** \u2014 `3:48`", "options": ["H\u00e3y Trao Cho Anh \u2014 4:12 | S\u01a1n T\u00f9ng MTP", "Mu\u1ed9n R\u1ed3i M\u00e0 Sao C\u00f2n \u2014 4:01 | S\u01a1n T\u00f9ng MTP", "Ch\u1ea1y Ngay \u0110i \u2014 3:48 | S\u01a1n T\u00f9ng MTP", "Kh\u00f4ng Ph\u1ea3i D\u1ea1ng V\u1eeba \u0110\u00e2u \u2014 3:55 | S\u01a1n T\u00f9ng MTP", "N\u01a1i N\u00e0y C\u00f3 Anh \u2014 4:20 | S\u01a1n T\u00f9ng MTP"], "type": "select"}, "usage": "/search [t\u00ean b\u00e0i]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔍</span>
+              <span class="cmd-name">/search</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Rechercher des chansons et choisir parmi les résultats</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/search [tên bài]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="stop" data-desc="arrêter la musique et vider la file d&#39;attente" onclick='openModal({"args": [], "desc": "Arr\u00eater la musique et vider la file d\u0027attente", "emoji": "\u23f9\ufe0f", "example": "/stop", "name": "stop", "preview": {"text": "\u23f9\ufe0f \u0110\u00e3 d\u1eebng nh\u1ea1c v\u00e0 x\u00f3a h\u00e0ng ch\u1edd!", "type": "text"}, "usage": "/stop"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">⏹️</span>
+              <span class="cmd-name">/stop</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Arrêter la musique et vider la file d&#39;attente</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/stop</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="resume" data-desc="reprendre la musique en pause" onclick='openModal({"args": [], "desc": "Reprendre la musique en pause", "emoji": "\u25b6\ufe0f", "example": "/resume", "name": "resume", "preview": {"text": "\u25b6\ufe0f \u0110\u00e3 ti\u1ebfp t\u1ee5c ph\u00e1t!", "type": "text"}, "usage": "/resume"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">▶️</span>
+              <span class="cmd-name">/resume</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Reprendre la musique en pause</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/resume</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="pause" data-desc="mettre en pause le titre en cours" onclick='openModal({"args": [], "desc": "Mettre en pause le titre en cours", "emoji": "\u23f8\ufe0f", "example": "/pause", "name": "pause", "preview": {"text": "\u23f8\ufe0f \u0110\u00e3 t\u1ea1m d\u1eebng!", "type": "text"}, "usage": "/pause"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">⏸️</span>
+              <span class="cmd-name">/pause</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Mettre en pause le titre en cours</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/pause</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="skip" data-desc="passer le titre en cours et jouer le suivant" onclick='openModal({"args": [], "desc": "Passer le titre en cours et jouer le suivant", "emoji": "\u23ed\ufe0f", "example": "/skip", "name": "skip", "preview": {"text": "\u23ed\ufe0f \u0110\u00e3 b\u1ecf qua b\u00e0i h\u00e1t!", "type": "text"}, "usage": "/skip"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">⏭️</span>
+              <span class="cmd-name">/skip</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Passer le titre en cours et jouer le suivant</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/skip</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="nowplaying" data-desc="voir le titre en cours avec barre de progression (alias /np)" onclick='openModal({"args": [], "desc": "Voir le titre en cours avec barre de progression (alias /np)", "emoji": "\ud83c\udfa7", "example": "/nowplaying", "name": "nowplaying", "preview": {"color": "#5865f2", "desc": "`[01:12/03:32]` \u2593\u2593\u2593\u2593\u2593\u2593\u2591\u2591\u2591\u2591\u2591\u2591\u2591\u003cbr\u003e\ud83d\udd01 L\u1eb7p: **T\u1eaft** \u2022 \ud83d\udd0a \u00c2m l\u01b0\u1ee3ng: **100%** \u2022 \ud83d\udcc3 H\u00e0ng ch\u1edd: **12 b\u00e0i**", "title": "\ud83c\udfa7 \u0110ang ph\u00e1t: L\u1ea1c Tr\u00f4i \u2014 S\u01a1n T\u00f9ng M-TP", "type": "embed"}, "usage": "/nowplaying"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🎧</span>
+              <span class="cmd-name">/nowplaying</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Voir le titre en cours avec barre de progression (alias /np)</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/nowplaying</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="queue" data-desc="voir la file musicale (en cours + 10 suivantes)" onclick='openModal({"args": [], "desc": "Voir la file musicale (en cours + 10 suivantes)", "emoji": "\ud83d\udcc3", "example": "/queue", "name": "queue", "preview": {"color": "#5865f2", "desc": "\ud83c\udfb6 **\u0110ang ph\u00e1t:** [B\u00e0i h\u00e1t A](https://youtu.be/abc) `3:45`\u003cbr\u003e\ud83d\udccb **Danh s\u00e1ch ti\u1ebfp theo:**\u003cbr\u003e` 1.` [B\u00e0i h\u00e1t B](https://youtu.be/def) `4:02`\u003cbr\u003e` 2.` [B\u00e0i h\u00e1t C](https://youtu.be/ghi) `3:10`", "title": "\ud83c\udfb6 H\u00e0ng Ch\u1edd Ph\u00e1t Nh\u1ea1c", "type": "embed"}, "usage": "/queue"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">📃</span>
+              <span class="cmd-name">/queue</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Voir la file musicale (en cours + 10 suivantes)</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/queue</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="shuffle" data-desc="mélanger aléatoirement l&#39;ordre de la file" onclick='openModal({"args": [], "desc": "M\u00e9langer al\u00e9atoirement l\u0027ordre de la file", "emoji": "\ud83d\udd00", "example": "/shuffle", "name": "shuffle", "preview": {"text": "\ud83d\udd00 \u0110\u00e3 tr\u1ed9n ng\u1eabu nhi\u00ean **12** b\u00e0i h\u00e1t trong h\u00e0ng ch\u1edd!", "type": "text"}, "usage": "/shuffle"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔀</span>
+              <span class="cmd-name">/shuffle</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Mélanger aléatoirement l&#39;ordre de la file</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/shuffle</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="volume" data-desc="afficher ou régler le volume de lecture (1-150%)" onclick='openModal({"args": [{"desc": "Niveau de volume (1 - 150)", "name": "level", "required": false, "type": "Number"}], "desc": "Afficher ou r\u00e9gler le volume de lecture (1-150%)", "emoji": "\ud83d\udd0a", "example": "/volume 80", "name": "volume", "preview": {"text": "\ud83d\udd0a \u0110\u00e3 \u0111i\u1ec1u ch\u1ec9nh \u00e2m l\u01b0\u1ee3ng th\u00e0nh **80%**!", "type": "text"}, "usage": "/volume [max]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔊</span>
+              <span class="cmd-name">/volume</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Afficher ou régler le volume de lecture (1-150%)</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/volume [max]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="loop" data-desc="activer/désactiver la répétition de la piste actuelle" onclick='openModal({"args": [], "desc": "Activer/d\u00e9sactiver la r\u00e9p\u00e9tition de la piste actuelle", "emoji": "\ud83d\udd02", "example": "/loop", "name": "loop", "preview": {"text": "\ud83d\udd02 \u0110\u00e3 **b\u1eadt** ch\u1ebf \u0111\u1ed9 l\u1eb7p l\u1ea1i!", "type": "text"}, "usage": "/loop"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔂</span>
+              <span class="cmd-name">/loop</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Activer/désactiver la répétition de la piste actuelle</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/loop</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="autoplay" data-desc="activer/désactiver la lecture automatique" onclick='openModal({"args": [], "desc": "Activer/d\u00e9sactiver la lecture automatique", "emoji": "\u267e\ufe0f", "example": "/autoplay", "name": "autoplay", "preview": {"text": "\u267e\ufe0f \u0110\u00e3 **b\u1eadt** Autoplay!", "type": "text"}, "usage": "/autoplay"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">♾️</span>
+              <span class="cmd-name">/autoplay</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Activer/désactiver la lecture automatique</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/autoplay</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="replay" data-desc="rejouer la chanson actuelle depuis le début" onclick='openModal({"args": [], "desc": "Rejouer la chanson actuelle depuis le d\u00e9but", "emoji": "\ud83d\udd01", "example": "/replay", "name": "replay", "preview": {"text": "\ud83d\udd01 \u0110ang ph\u00e1t l\u1ea1i b\u00e0i hi\u1ec7n t\u1ea1i...", "type": "text"}, "usage": "/replay"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔁</span>
+              <span class="cmd-name">/replay</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Rejouer la chanson actuelle depuis le début</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/replay</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="lofi" data-desc="écouter la radio lofi girl 24/7" onclick='openModal({"args": [], "desc": "\u00c9couter la radio Lofi Girl 24/7", "emoji": "\ud83d\udcfb", "example": "/lofi", "name": "lofi", "preview": {"text": "\ud83d\udcfb **Lofi Girl 24/7** \u0111ang b\u1eadt... \u2615\ud83c\udf19", "type": "text"}, "usage": "/lofi"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">📻</span>
+              <span class="cmd-name">/lofi</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Écouter la radio Lofi Girl 24/7</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/lofi</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="join" data-desc="le bot rejoint votre salon vocal actuel" onclick='openModal({"args": [], "desc": "Le bot rejoint votre salon vocal actuel", "emoji": "\ud83d\udd0a", "example": "/join", "name": "join", "preview": {"text": "\u2705 \u0110\u00e3 v\u00e0o **\ud83c\udfb6 music**!", "type": "text"}, "usage": "/join"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔊</span>
+              <span class="cmd-name">/join</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Le bot rejoint votre salon vocal actuel</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/join</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="leave" data-desc="le bot quitte le salon vocal et vide la file" onclick='openModal({"args": [], "desc": "Le bot quitte le salon vocal et vide la file", "emoji": "\ud83d\udeaa", "example": "/leave", "name": "leave", "preview": {"text": "\ud83d\udc4b @User donne une gifle \u00e0 @Friend ! A\u00efe !", "type": "text"}, "usage": "/leave"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🚪</span>
+              <span class="cmd-name">/leave</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Le bot quitte le salon vocal et vide la file</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/leave</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="playlist create" data-desc="créer une nouvelle playlist sur le serveur" onclick='openModal({"args": [{"desc": "Nom de la playlist", "name": "name", "required": true, "type": "Text"}], "desc": "Cr\u00e9er une nouvelle playlist sur le serveur", "emoji": "\ud83c\udd95", "example": "/playlist create Nh\u1ea1c Tr\u1ebb", "name": "playlist create", "preview": {"text": "\u2705 \u0110\u00e3 t\u1ea1o playlist m\u1edbi: **Nh\u1ea1c Tr\u1ebb**!", "type": "text"}, "usage": "/playlist create [nom]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🆕</span>
+              <span class="cmd-name">/playlist create</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Créer une nouvelle playlist sur le serveur</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/playlist create [nom]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="playlist add" data-desc="ajouter un titre à une playlist existante" onclick='openModal({"args": [{"desc": "Lien ou nom de la chanson", "name": "query", "required": true, "type": "Text"}, {"desc": "Nom de la playlist", "name": "name", "required": true, "type": "Text"}], "desc": "Ajouter un titre \u00e0 une playlist existante", "emoji": "\u2795", "example": "/playlist add S\u01a1n T\u00f9ng L\u1ea1c Tr\u00f4i Nh\u1ea1c Tr\u1ebb", "name": "playlist add", "preview": {"text": "\u2705 \u0110\u00e3 th\u00eam **L\u1ea1c Tr\u00f4i \u2014 S\u01a1n T\u00f9ng M-TP** v\u00e0o playlist **Nh\u1ea1c Tr\u1ebb**!", "type": "text"}, "usage": "/playlist add [lien/chanson] [nom]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">➕</span>
+              <span class="cmd-name">/playlist add</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Ajouter un titre à une playlist existante</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/playlist add [lien/chanson] [nom]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="playlist play" data-desc="jouer toute une playlist dans la file" onclick='openModal({"args": [{"desc": "Nom de la playlist", "name": "name", "required": true, "type": "Text"}], "desc": "Jouer toute une playlist dans la file", "emoji": "\u25b6\ufe0f", "example": "/playlist play Nh\u1ea1c Tr\u1ebb", "name": "playlist play", "preview": {"text": "\ud83c\udfb5 \u0110\u00e3 th\u00eam **12** b\u00e0i h\u00e1t t\u1eeb playlist **Nh\u1ea1c Tr\u1ebb** v\u00e0o h\u00e0ng ch\u1edd!", "type": "text"}, "usage": "/playlist play [nom]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">▶️</span>
+              <span class="cmd-name">/playlist play</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Jouer toute une playlist dans la file</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/playlist play [nom]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="playlist show" data-desc="afficher les titres d&#39;une playlist" onclick='openModal({"args": [{"desc": "Nom de la playlist", "name": "name", "required": true, "type": "Text"}], "desc": "Afficher les titres d\u0027une playlist", "emoji": "\ud83d\udccb", "example": "/playlist show Nh\u1ea1c Tr\u1ebb", "name": "playlist show", "preview": {"color": "#5865f2", "desc": "1. **B\u00e0i h\u00e1t A** \u2014 `3:45`\u003cbr\u003e2. **B\u00e0i h\u00e1t B** \u2014 `4:02`\u003cbr\u003e... v\u00e0 10 b\u00e0i h\u00e1t kh\u00e1c.", "title": "\ud83d\udcc2 Playlist: Nh\u1ea1c Tr\u1ebb", "type": "embed"}, "usage": "/playlist show [nom]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">📋</span>
+              <span class="cmd-name">/playlist show</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Afficher les titres d&#39;une playlist</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/playlist show [nom]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="playlist remove" data-desc="supprimer une playlist que vous avez créée" onclick='openModal({"args": [{"desc": "Nom de la playlist", "name": "name", "required": true, "type": "Text"}], "desc": "Supprimer une playlist que vous avez cr\u00e9\u00e9e", "emoji": "\ud83d\uddd1\ufe0f", "example": "/playlist remove Nh\u1ea1c Tr\u1ebb", "name": "playlist remove", "preview": {"text": "\ud83d\uddd1\ufe0f Supprim\u00e9 playlist **Nh\u1ea1c Tr\u1ebb**!", "type": "text"}, "usage": "/playlist remove [nom]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🗑️</span>
+              <span class="cmd-name">/playlist remove</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Supprimer une playlist que vous avez créée</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/playlist remove [nom]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="playlist removesong" data-desc="retirer un titre d&#39;une playlist (à choisir dans la liste)" onclick='openModal({"args": [{"desc": "Nom de la playlist", "name": "name", "required": true, "type": "Text"}], "desc": "Retirer un titre d\u0027une playlist (\u00e0 choisir dans la liste)", "emoji": "\u2716\ufe0f", "example": "/playlist removesong Nh\u1ea1c Tr\u1ebb", "name": "playlist removesong", "preview": {"desc": "\ud83d\uddd1\ufe0f X\u00f3a Playlist \u2014 ch\u1ecdn b\u00e0i h\u00e1t c\u1ea7n g\u1ee1 kh\u1ecfi **Nh\u1ea1c Tr\u1ebb**:", "options": ["B\u00e0i h\u00e1t A \u2014 3:45", "B\u00e0i h\u00e1t B \u2014 4:02", "B\u00e0i h\u00e1t C \u2014 3:10"], "type": "select"}, "usage": "/playlist removesong [nom]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">✖️</span>
+              <span class="cmd-name">/playlist removesong</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Retirer un titre d&#39;une playlist (à choisir dans la liste)</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/playlist removesong [nom]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="playlist loop" data-desc="changer le mode de répétition (désactivé → titre → toute la file)" onclick='openModal({"args": [], "desc": "Changer le mode de r\u00e9p\u00e9tition (D\u00e9sactiv\u00e9 \u2192 titre \u2192 toute la file)", "emoji": "\ud83d\udd01", "example": "/playlist loop", "name": "playlist loop", "preview": {"text": "\ud83d\udd01 \u0110ang l\u1eb7p l\u1ea1i to\u00e0n b\u1ed9 h\u00e0ng ch\u1edd!", "type": "text"}, "usage": "/playlist loop"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔁</span>
+              <span class="cmd-name">/playlist loop</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Changer le mode de répétition (Désactivé → titre → toute la file)</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/playlist loop</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="seek" data-desc="avancer/reculer à une position dans le morceau (ex: 1:30 ou 90)" onclick='openModal({"args": [{"desc": "V\u1ecb tr\u00ed th\u1eddi gian c\u1ea7n tua (VD: 1:30 ho\u1eb7c 90)", "name": "position", "required": true, "type": "Text"}], "desc": "Avancer/reculer \u00e0 une position dans le morceau (ex: 1:30 ou 90)", "emoji": "\u23e9", "example": "/seek 1:30", "name": "seek", "preview": {"text": "\u23e9 \u0110\u00e3 tua b\u00e0i h\u00e1t \u0111\u1ebfn `01:30`.", "type": "text"}, "usage": "/seek [v\u1ecb_tr\u00ed]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">⏩</span>
+              <span class="cmd-name">/seek</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Avancer/reculer à une position dans le morceau (ex: 1:30 ou 90)</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/seek [vị_trí]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="remove" data-desc="supprimer un morceau de la file d&#39;attente par position" onclick='openModal({"args": [{"desc": "S\u1ed1 th\u1ee9 t\u1ef1 c\u1ee7a b\u00e0i h\u00e1t trong h\u00e0ng ch\u1edd", "name": "position", "required": true, "type": "Number"}], "desc": "Supprimer un morceau de la file d\u0027attente par position", "emoji": "\ud83d\uddd1\ufe0f", "example": "/remove 2", "name": "remove", "preview": {"text": "\ud83d\uddd1\ufe0f Supprim\u00e9 b\u00e0i h\u00e1t kh\u1ecfi h\u00e0ng ch\u1edd.", "type": "text"}, "usage": "/remove [v\u1ecb_tr\u00ed]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🗑️</span>
+              <span class="cmd-name">/remove</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Supprimer un morceau de la file d&#39;attente par position</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/remove [vị_trí]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="clearqueue" data-desc="vider tous les morceaux de la file (conserve le morceau actuel)" onclick='openModal({"args": [], "desc": "Vider tous les morceaux de la file (conserve le morceau actuel)", "emoji": "\ud83e\uddf9", "example": "/clearqueue", "name": "clearqueue", "preview": {"text": "\ud83e\uddf9 Supprim\u00e9 s\u1ea1ch 5 b\u00e0i h\u00e1t trong h\u00e0ng ch\u1edd.", "type": "text"}, "usage": "/clearqueue"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🧹</span>
+              <span class="cmd-name">/clearqueue</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Vider tous les morceaux de la file (conserve le morceau actuel)</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/clearqueue</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="jump" data-desc="passer directement à un morceau spécifique dans la file" onclick='openModal({"args": [{"desc": "S\u1ed1 th\u1ee9 t\u1ef1 c\u1ee7a b\u00e0i h\u00e1t mu\u1ed1n nh\u1ea3y t\u1edbi", "name": "position", "required": true, "type": "Number"}], "desc": "Passer directement \u00e0 un morceau sp\u00e9cifique dans la file", "emoji": "\u23ed\ufe0f", "example": "/jump 3", "name": "jump", "preview": {"text": "\u23ed\ufe0f \u0110\u00e3 nh\u1ea3y t\u1edbi b\u00e0i h\u00e1t ch\u1ec9 \u0111\u1ecbnh.", "type": "text"}, "usage": "/jump [v\u1ecb_tr\u00ed]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">⏭️</span>
+              <span class="cmd-name">/jump</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Passer directement à un morceau spécifique dans la file</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/jump [vị_trí]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="topmusic" data-desc="classement des titres les plus écoutés sur le serveur" onclick='openModal({"args": [], "desc": "Classement des titres les plus \u00e9cout\u00e9s sur le serveur", "emoji": "\ud83c\udfc6", "example": "/topmusic", "name": "topmusic", "preview": {"color": "#5865F2", "desc": "\ud83e\udd47 **B\u00e0i h\u00e1t A** \u2014 **45** l\u1ea7n nghe\u003cbr\u003e\ud83e\udd48 **B\u00e0i h\u00e1t B** \u2014 **32** l\u1ea7n nghe\u003cbr\u003e\ud83e\udd49 **B\u00e0i h\u00e1t C** \u2014 **18** l\u1ea7n nghe", "title": "\ud83c\udfc6 Top B\u00e0i H\u00e1t Nghe Nhi\u1ec1u Nh\u1ea5t", "type": "embed"}, "usage": "/topmusic"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🏆</span>
+              <span class="cmd-name">/topmusic</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Classement des titres les plus écoutés sur le serveur</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/topmusic</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="9" data-name="lyrics" data-desc="voir les paroles de la chanson en cours ou rechercher par titre avec pagination" onclick='openModal({"args": [{"desc": "T\u00ean b\u00e0i h\u00e1t c\u1ea7n xem l\u1eddi (b\u1ecf tr\u1ed1ng \u0111\u1ec3 l\u1ea5y b\u00e0i \u0111ang ph\u00e1t)", "name": "query", "required": false, "type": "Text"}], "desc": "Voir les paroles de la chanson en cours ou rechercher par titre avec pagination", "emoji": "\ud83d\udcdc", "example": "/lyrics \u0110en - N\u1ea5u \u0102n Cho Em", "name": "lyrics", "preview": {"color": "#5865F2", "desc": "M\u1eb7t tr\u1eddi soi r\u1ea1ng ng\u1eddi tr\u00ean n\u01b0\u01a1ng cao...\u003cbr\u003eNh\u1eefng n\u1ee5 c\u01b0\u1eddi em th\u01a1 \u0111\u00f3n ch\u00e0o n\u1eafng s\u1edbm...", "title": "\ud83d\udcdc \u0110en - N\u1ea5u \u0102n Cho Em", "type": "embed"}, "usage": "/lyrics [t\u00ean b\u00e0i]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">📜</span>
+              <span class="cmd-name">/lyrics</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Voir les paroles de la chanson en cours ou rechercher par titre avec pagination</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/lyrics [tên bài]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+
+
+
+        <div class="cmd-card" data-cat="10" data-name="daily" data-desc="récupérez votre récompense quotidienne et augmentez votre série" onclick='openModal({"args": [], "desc": "R\u00e9cup\u00e9rez votre r\u00e9compense quotidienne et augmentez votre s\u00e9rie", "emoji": "\ud83d\udcc5", "example": "/daily", "name": "daily", "preview": {"color": "#FEE75C", "desc": "\ud83c\udf89 B\u1ea1n \u0111\u00e3 nh\u1eadn \u0111\u01b0\u1ee3c **+100** \ud83e\ude99!\u003cbr\u003e\ud83d\udd25 Chu\u1ed7i \u0111i\u1ec3m danh: **3 ng\u00e0y li\u00ean ti\u1ebfp**", "title": "\ud83d\udcc5 \u0110i\u1ec3m Danh H\u00e0ng Ng\u00e0y", "type": "embed"}, "usage": "/daily"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">📅</span>
+              <span class="cmd-name">/daily</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Récupérez votre récompense quotidienne et augmentez votre série</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/daily</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="10" data-name="balance" data-desc="consultez votre solde portefeuille, banque et patrimoine total" onclick='openModal({"args": [{"desc": "Membre dont v\u00e9rifier le solde", "name": "member", "required": false, "type": "Mention"}], "desc": "Consultez votre solde portefeuille, banque et patrimoine total", "emoji": "\ud83d\udcb0", "example": "/balance @Nam", "name": "balance", "preview": {"color": "#5865F2", "desc": "\ud83d\udcb5 **V\u00ed:** `500 \ud83e\ude99`\u003cbr\u003e\ud83c\udfe6 **Ng\u00e2n h\u00e0ng:** `2,500 \ud83e\ude99`\u003cbr\u003e\ud83d\udc8e **T\u1ed5ng t\u00e0i s\u1ea3n:** `3,000 \ud83e\ude99`", "title": "V\u00ed Ti\u1ec1n \u0026 T\u00e0i S\u1ea3n \u2014 Nam", "type": "embed"}, "usage": "/balance [@member]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">💰</span>
+              <span class="cmd-name">/balance</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Consultez votre solde portefeuille, banque et patrimoine total</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/balance [@member]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="10" data-name="deposit" data-desc="déposer de l&#39;argent du portefeuille vers la banque" onclick='openModal({"args": [{"desc": "Montant \u00e0 d\u00e9poser (ou \u0027all\u0027)", "name": "amount", "required": true, "type": "Text"}], "desc": "D\u00e9poser de l\u0027argent du portefeuille vers la banque", "emoji": "\ud83c\udfe6", "example": "/deposit 500", "name": "deposit", "preview": {"color": "#57F287", "desc": "\u2705 \u0110\u00e3 n\u1ea1p th\u00e0nh c\u00f4ng **500** \ud83e\ude99 v\u00e0o Ng\u00e2n h\u00e0ng!\u003cbr\u003e\u003cbr\u003e\ud83d\udcb5 **V\u00ed (Wallet):** `0 \ud83e\ude99`\u003cbr\u003e\ud83c\udfe6 **Ng\u00e2n h\u00e0ng (Bank):** `3,000 \ud83e\ude99`", "title": "\ud83c\udfe6 N\u1ea1p Ti\u1ec1n V\u00e0o Ng\u00e2n H\u00e0ng", "type": "embed"}, "usage": "/deposit \u003camount\u003e"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🏦</span>
+              <span class="cmd-name">/deposit</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Déposer de l&#39;argent du portefeuille vers la banque</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/deposit &lt;amount&gt;</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="10" data-name="withdraw" data-desc="retirer de l&#39;argent de la banque vers le portefeuille" onclick='openModal({"args": [{"desc": "Montant \u00e0 retirer (ou \u0027all\u0027)", "name": "amount", "required": true, "type": "Text"}], "desc": "Retirer de l\u0027argent de la banque vers le portefeuille", "emoji": "\ud83c\udfe7", "example": "/withdraw 500", "name": "withdraw", "preview": {"color": "#57F287", "desc": "\u2705 \u0110\u00e3 r\u00fat th\u00e0nh c\u00f4ng **500** \ud83e\ude99 v\u1ec1 V\u00ed!\u003cbr\u003e\u003cbr\u003e\ud83d\udcb5 **V\u00ed (Wallet):** `500 \ud83e\ude99`\u003cbr\u003e\ud83c\udfe6 **Ng\u00e2n h\u00e0ng (Bank):** `2,500 \ud83e\ude99`", "title": "\ud83c\udfe7 R\u00fat Ti\u1ec1n T\u1eeb Ng\u00e2n H\u00e0ng", "type": "embed"}, "usage": "/withdraw \u003camount\u003e"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🏧</span>
+              <span class="cmd-name">/withdraw</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Retirer de l&#39;argent de la banque vers le portefeuille</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/withdraw &lt;amount&gt;</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="10" data-name="pay" data-desc="transférez de l&#39;argent à un autre membre du serveur" onclick='openModal({"args": [{"desc": "Membre destinataire", "name": "member", "required": true, "type": "Mention"}, {"desc": "Montant \u00e0 transf\u00e9rer", "name": "amount", "required": true, "type": "Number"}], "desc": "Transf\u00e9rez de l\u0027argent \u00e0 un autre membre du serveur", "emoji": "\ud83d\udcb8", "example": "/pay @Nam 200", "name": "pay", "preview": {"color": "#57F287", "desc": "\u2705 B\u1ea1n \u0111\u00e3 chuy\u1ec3n th\u00e0nh c\u00f4ng **200 \ud83e\ude99** cho @Nam!", "title": "\ud83d\udcb8 Chuy\u1ec3n Ti\u1ec1n Th\u00e0nh C\u00f4ng", "type": "embed"}, "usage": "/pay \u003c@member\u003e \u003camount\u003e"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">💸</span>
+              <span class="cmd-name">/pay</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Transférez de l&#39;argent à un autre membre du serveur</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/pay &lt;@member&gt; &lt;amount&gt;</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="10" data-name="rich" data-desc="classement des membres les plus riches du serveur" onclick='openModal({"args": [], "desc": "Classement des membres les plus riches du serveur", "emoji": "\ud83c\udfc6", "example": "/rich", "name": "rich", "preview": {"color": "#FEE75C", "desc": "\ud83e\udd47 **Nam** \u2014 `15,400 \ud83e\ude99`\u003cbr\u003e\ud83e\udd48 **Alex** \u2014 `9,850 \ud83e\ude99`\u003cbr\u003e\ud83e\udd49 **C\u00fa** \u2014 `5,200 \ud83e\ude99`", "title": "\ud83c\udfc6 B\u1ea3ng X\u1ebfp H\u1ea1ng \u0110\u1ea1i Gia", "type": "embed"}, "usage": "/rich"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🏆</span>
+              <span class="cmd-name">/rich</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Classement des membres les plus riches du serveur</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/rich</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="10" data-name="coinflip" data-desc="pariez des pièces sur un jeu de pile ou face (pile / face)" onclick='openModal({"args": [{"desc": "Choisissez Pile (tails) ou Face (heads)", "name": "choice", "required": true, "type": "Choice"}, {"desc": "Montant de la mise", "name": "bet", "required": true, "type": "Number"}], "desc": "Pariez des pi\u00e8ces sur un jeu de pile ou face (Pile / Face)", "emoji": "\ud83e\ude99", "example": "/coinflip heads 50", "name": "coinflip", "preview": {"color": "#57F287", "desc": "\u0110\u1ed3ng xu r\u01a1i v\u00e0o m\u1eb7t **Ng\u1eeda**!\u003cbr\u003e\ud83c\udf89 B\u1ea1n nh\u1eadn \u0111\u01b0\u1ee3c **+100 \ud83e\ude99**!", "title": "\ud83e\ude99 Th\u1eafng C\u01b0\u1ee3c Tung \u0110\u1ed3ng Xu!", "type": "embed"}, "usage": "/coinflip \u003cheads/tails\u003e \u003cbet\u003e"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🪙</span>
+              <span class="cmd-name">/coinflip</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Pariez des pièces sur un jeu de pile ou face (Pile / Face)</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/coinflip &lt;heads/tails&gt; &lt;bet&gt;</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="10" data-name="slots" data-desc="tournez la machine à sous avec des multiplicateurs de gains" onclick='openModal({"args": [{"desc": "Montant de la mise", "name": "bet", "required": true, "type": "Number"}], "desc": "Tournez la machine \u00e0 sous avec des multiplicateurs de gains", "emoji": "\ud83c\udfb0", "example": "/slots 50", "name": "slots", "preview": {"color": "#57F287", "desc": "[ \ud83d\udc8e | \ud83d\udc8e | \ud83d\udc8e ]\u003cbr\u003e\ud83c\udf89 B\u1ea1n tr\u00fang x5 v\u00e0 nh\u1eadn \u0111\u01b0\u1ee3c **+250 \ud83e\ude99**!", "title": "\ud83c\udfb0 Th\u1eafng L\u1edbn Slot Machine!", "type": "embed"}, "usage": "/slots \u003cbet\u003e"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🎰</span>
+              <span class="cmd-name">/slots</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Tournez la machine à sous avec des multiplicateurs de gains</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/slots &lt;bet&gt;</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="10" data-name="blackjack" data-desc="jouez au blackjack 21 interactif contre le croupier" onclick='openModal({"args": [{"desc": "Montant de la mise", "name": "bet", "required": true, "type": "Number"}], "desc": "Jouez au Blackjack 21 interactif contre le Croupier", "emoji": "\ud83c\udccf", "example": "/blackjack 100", "name": "blackjack", "preview": {"color": "#5865F2", "desc": "**B\u00e0i c\u1ee7a b\u1ea1n:** \ud83c\udca1 \ud83c\udcaa (21 \u0111i\u1ec3m)\u003cbr\u003e**Nh\u00e0 c\u00e1i:** \ud83c\udcb1 \ud83c\udcb8 (19 \u0111i\u1ec3m)\u003cbr\u003e\ud83c\udf89 **B\u1ea0N TH\u1eaeNG!** Nh\u1eadn \u0111\u01b0\u1ee3c **+200 \ud83e\ude99**!", "title": "\ud83c\udccf \u0110\u00e1nh B\u00e0i X\u00ec D\u00e1ch (Blackjack)", "type": "embed"}, "usage": "/blackjack \u003cbet\u003e"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🃏</span>
+              <span class="cmd-name">/blackjack</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Jouez au Blackjack 21 interactif contre le Croupier</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/blackjack &lt;bet&gt;</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="10" data-name="shop" data-desc="consultez la liste des rôles en vente dans la boutique" onclick='openModal({"args": [], "desc": "Consultez la liste des r\u00f4les en vente dans la boutique", "emoji": "\ud83d\uded2", "example": "/shop", "name": "shop", "preview": {"color": "#5865F2", "desc": "\u2022 **`#1` VIP Member** \u2014 `500 \ud83e\ude99` (C\u00f2n 10)\u003cbr\u003e\u2022 **`#2` Pro Gamer** \u2014 `1,000 \ud83e\ude99` (V\u00f4 h\u1ea1n)\u003cbr\u003e\u003cbr\u003eD\u00f9ng `/buy \u003cID\u003e` \u0111\u1ec3 mua.", "title": "\ud83d\uded2 C\u1eeda H\u00e0ng Server", "type": "embed"}, "usage": "/shop"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🛒</span>
+              <span class="cmd-name">/shop</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Consultez la liste des rôles en vente dans la boutique</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/shop</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="10" data-name="buy" data-desc="achetez un rôle de serveur avec de la monnaie virtuelle" onclick='openModal({"args": [{"desc": "ID de l\u0027article dans la boutique", "name": "item_id", "required": true, "type": "Number"}], "desc": "Achetez un r\u00f4le de serveur avec de la monnaie virtuelle", "emoji": "\ud83d\udecd\ufe0f", "example": "/buy 1", "name": "buy", "preview": {"text": "\ud83c\udf89 B\u1ea1n \u0111\u00e3 mua th\u00e0nh c\u00f4ng **VIP Member**!", "type": "text"}, "usage": "/buy \u003citem_id\u003e"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🛍️</span>
+              <span class="cmd-name">/buy</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Achetez un rôle de serveur avec de la monnaie virtuelle</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/buy &lt;item_id&gt;</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="10" data-name="work" data-desc="exercer un métier pour gagner un salaire dans ton portefeuille (recharge 1 heure)" onclick='openModal({"args": [], "desc": "Exercer un m\u00e9tier pour gagner un salaire dans ton portefeuille (recharge 1 heure)", "emoji": "\ud83d\udcbc", "example": "/work", "name": "work", "preview": {"color": "#57F287", "desc": "@Nam \u0111\u00e3 l\u00e0m c\u00f4ng vi\u1ec7c **L\u1eadp tr\u00ecnh vi\u00ean Fullstack \ud83d\udcbb** v\u00e0 nh\u1eadn \u0111\u01b0\u1ee3c ti\u1ec1n l\u01b0\u01a1ng **+180 \ud83e\ude99**!", "title": "\ud83d\udcbc Lao \u0110\u1ed9ng H\u0103ng Say", "type": "embed"}, "usage": "/work"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">💼</span>
+              <span class="cmd-name">/work</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Exercer un métier pour gagner un salaire dans ton portefeuille (recharge 1 heure)</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/work</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="10" data-name="fish" data-desc="pêche relaxante à la recherche d&#39;espèces aquatiques rares (recharge 15 minutes)" onclick='openModal({"args": [], "desc": "P\u00eache relaxante \u00e0 la recherche d\u0027esp\u00e8ces aquatiques rares (recharge 15 minutes)", "emoji": "\ud83c\udfa3", "example": "/fish", "name": "fish", "preview": {"color": "#3498DB", "desc": "\ud83c\udf0a B\u1ea1n \u0111\u00e3 qu\u0103ng c\u1ea7n v\u00e0 c\u00e2u \u0111\u01b0\u1ee3c **\ud83c\udf63 C\u00e1 H\u1ed3i Nauy** (*Hi\u1ebfm*)!\u003cbr\u003e\ud83d\udcb0 Gi\u00e1 tr\u1ecb \u01b0\u1edbc t\u00ednh: **120 \ud83e\ude99** (\u0111\u00e3 l\u01b0u v\u00e0o t\u00fai \u0111\u1ed3).", "title": "\ud83c\udfa3 \u0110i C\u00e2u C\u00e1 Th\u01b0 Gi\u00e3n", "type": "embed"}, "usage": "/fish"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🎣</span>
+              <span class="cmd-name">/fish</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Pêche relaxante à la recherche d&#39;espèces aquatiques rares (recharge 15 minutes)</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/fish</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="10" data-name="hunt" data-desc="chasser en forêt à la recherche de créatures rares (recharge 15 minutes)" onclick='openModal({"args": [], "desc": "Chasser en for\u00eat \u00e0 la recherche de cr\u00e9atures rares (recharge 15 minutes)", "emoji": "\ud83c\udff9", "example": "/hunt", "name": "hunt", "preview": {"color": "#E67E22", "desc": "\ud83c\udf32 B\u1ea1n \u0111\u00e3 ti\u1ebfn v\u00e0o r\u1eebng s\u00e2u v\u00e0 s\u0103n \u0111\u01b0\u1ee3c **\ud83e\udd8c H\u01b0\u01a1u Sao \u0110\u1ed1m B\u1ea1c** (*Hi\u1ebfm*)!\u003cbr\u003e\ud83d\udcb0 Gi\u00e1 tr\u1ecb \u01b0\u1edbc t\u00ednh: **130 \ud83e\ude99** (\u0111\u00e3 l\u01b0u v\u00e0o t\u00fai \u0111\u1ed3).", "title": "\ud83c\udff9 \u0110i S\u0103n B\u1eafn Trong R\u1eebng", "type": "embed"}, "usage": "/hunt"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🏹</span>
+              <span class="cmd-name">/hunt</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Chasser en forêt à la recherche de créatures rares (recharge 15 minutes)</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/hunt</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="10" data-name="inventory" data-desc="consacrer ton sac personnel et gérer les objets que tu possèdes" onclick='openModal({"args": [], "desc": "Consacrer ton sac personnel et g\u00e9rer les objets que tu poss\u00e8des", "emoji": "\ud83c\udf92", "example": "/inventory", "name": "inventory", "preview": {"color": "#5865F2", "desc": "\ud83d\udfe1 **Huy\u1ec1n Tho\u1ea1i:**\u003cbr\u003e\u2022 **\ud83d\udc09 R\u1ed3ng Bi\u1ec3n Leviathan** x1 (3,000 \ud83e\ude99/m\u00f3n)\u003cbr\u003e\u003cbr\u003e\ud83d\udfe2 **Hi\u1ebfm:**\u003cbr\u003e\u2022 **\ud83c\udf63 C\u00e1 H\u1ed3i Nauy** x2 (120 \ud83e\ude99/m\u00f3n)", "title": "\ud83c\udf92 T\u00fai \u0110\u1ed3 C\u00e1 Nh\u00e2n \u2014 Nam", "type": "embed"}, "usage": "/inventory"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🎒</span>
+              <span class="cmd-name">/inventory</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Consacrer ton sac personnel et gérer les objets que tu possèdes</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/inventory</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="10" data-name="sell" data-desc="vends des objets de ton sac pour les convertir en argent du portefeuille" onclick='openModal({"args": [{"desc": "M\u00e3 ho\u1eb7c t\u00ean v\u1eadt ph\u1ea9m c\u1ea7n b\u00e1n (h\u1ed7 tr\u1ee3 autocomplete)", "name": "item_id", "required": true, "type": "Choice"}, {"desc": "S\u1ed1 l\u01b0\u1ee3ng c\u1ea7n b\u00e1n (m\u1eb7c \u0111\u1ecbnh: 1)", "name": "quantity", "required": false, "type": "Number"}], "desc": "Vends des objets de ton sac pour les convertir en argent du portefeuille", "emoji": "\ud83c\udff7\ufe0f", "example": "/sell ca_hoi 2", "name": "sell", "preview": {"color": "#57F287", "desc": "\u2705 B\u1ea1n \u0111\u00e3 b\u00e1n th\u00e0nh c\u00f4ng **2x \ud83c\udf63 C\u00e1 H\u1ed3i Nauy** v\u00e0 nh\u1eadn \u0111\u01b0\u1ee3c **+240 \ud83e\ude99** v\u00e0o v\u00ed!", "title": "\ud83d\udcb0 B\u00e1n V\u1eadt Ph\u1ea9m Th\u00e0nh C\u00f4ng", "type": "embed"}, "usage": "/sell \u003citem_id\u003e [quantity]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🏷️</span>
+              <span class="cmd-name">/sell</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Vends des objets de ton sac pour les convertir en argent du portefeuille</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/sell &lt;item_id&gt; [quantity]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+
+
+
+        <div class="cmd-card" data-cat="11" data-name="voice lock" data-desc="verrouillez votre salon vocal temporaire (invités uniquement)" onclick='openModal({"args": [], "desc": "Verrouillez votre salon vocal temporaire (invit\u00e9s uniquement)", "emoji": "\ud83d\udd12", "example": "/voice lock", "name": "voice lock", "preview": {"text": "\ud83d\udd12 \u0110\u00e3 KH\u00d3A ph\u00f2ng voice ri\u00eang c\u1ee7a b\u1ea1n!", "type": "text"}, "usage": "/voice lock"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔒</span>
+              <span class="cmd-name">/voice lock</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Verrouillez votre salon vocal temporaire (invités uniquement)</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/voice lock</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="11" data-name="voice unlock" data-desc="déverrouillez votre salon vocal temporaire pour tous" onclick='openModal({"args": [], "desc": "D\u00e9verrouillez votre salon vocal temporaire pour tous", "emoji": "\ud83d\udd13", "example": "/voice unlock", "name": "voice unlock", "preview": {"text": "\ud83d\udd13 \u0110\u00e3 M\u1ede KH\u00d3A ph\u00f2ng voice cho t\u1ea5t c\u1ea3 th\u00e0nh vi\u00ean!", "type": "text"}, "usage": "/voice unlock"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔓</span>
+              <span class="cmd-name">/voice unlock</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Déverrouillez votre salon vocal temporaire pour tous</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/voice unlock</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="11" data-name="voice limit" data-desc="définissez la capacité maximale de votre salon vocal" onclick='openModal({"args": [{"desc": "Limite d\u0027utilisateurs (0 = illimit\u00e9)", "name": "limit", "required": true, "type": "Number"}], "desc": "D\u00e9finissez la capacit\u00e9 maximale de votre salon vocal", "emoji": "\ud83d\udc65", "example": "/voice limit 5", "name": "voice limit", "preview": {"text": "\u2705 \u0110\u00e3 \u0111\u1eb7t gi\u1edbi h\u1ea1n ph\u00f2ng th\u00e0nh **5 ng\u01b0\u1eddi**!", "type": "text"}, "usage": "/voice limit \u003cnumber\u003e"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">👥</span>
+              <span class="cmd-name">/voice limit</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Définissez la capacité maximale de votre salon vocal</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/voice limit &lt;number&gt;</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="11" data-name="voice rename" data-desc="renommez votre salon vocal temporaire" onclick='openModal({"args": [{"desc": "Nouveau nom du salon", "name": "name", "required": true, "type": "Text"}], "desc": "Renommez votre salon vocal temporaire", "emoji": "\u270f\ufe0f", "example": "/voice rename Ph\u00f2ng Ch\u01a1i Game", "name": "voice rename", "preview": {"text": "\u2705 \u0110\u00e3 \u0111\u1ed5i t\u00ean ph\u00f2ng voice th\u00e0nh: **Ph\u00f2ng Ch\u01a1i Game**!", "type": "text"}, "usage": "/voice rename \u003cname\u003e"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">✏️</span>
+              <span class="cmd-name">/voice rename</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Renommez votre salon vocal temporaire</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/voice rename &lt;name&gt;</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+
+
+
+        <div class="cmd-card" data-cat="12" data-name="customcmd list" data-desc="voir la liste des commandes personnalisées et réponses auto" onclick='openModal({"args": [], "desc": "Voir la liste des commandes personnalis\u00e9es et r\u00e9ponses auto", "emoji": "\ud83d\udccb", "example": "/customcmd list", "name": "customcmd list", "preview": {"color": "#5865F2", "desc": "\u2022 **`!ip`** `[exact]` \u2014 45 l\u1ea7n s\u1eed d\u1ee5ng\u003cbr\u003e\u2022 **`!rules`** `[exact]` \u2014 120 l\u1ea7n s\u1eed d\u1ee5ng", "title": "\u26a1 Danh S\u00e1ch L\u1ec7nh T\u00f9y Bi\u1ebfn", "type": "embed"}, "usage": "/customcmd list"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">📋</span>
+              <span class="cmd-name">/customcmd list</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Voir la liste des commandes personnalisées et réponses auto</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/customcmd list</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="12" data-name="customcmd add" data-desc="ajouter une commande de réponse rapide en texte" onclick='openModal({"args": [{"desc": "Mot-cl\u00e9 d\u00e9clencheur (ex : !ip)", "name": "trigger", "required": true, "type": "Text"}, {"desc": "Contenu de la r\u00e9ponse (supporte {user}, {server})", "name": "response", "required": true, "type": "Text"}], "desc": "Ajouter une commande de r\u00e9ponse rapide en texte", "emoji": "\u2795", "example": "/customcmd add !ip IP server l\u00e0 play.example.com", "name": "customcmd add", "preview": {"text": "\u2705 \u0110\u00e3 t\u1ea1o l\u1ec7nh t\u00f9y bi\u1ebfn m\u1edbi: **`!ip`**!", "type": "text"}, "usage": "/customcmd add \u003ctrigger\u003e \u003cresponse\u003e"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">➕</span>
+              <span class="cmd-name">/customcmd add</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Ajouter une commande de réponse rapide en texte</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/customcmd add &lt;trigger&gt; &lt;response&gt;</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="12" data-name="customcmd delete" data-desc="supprimer une commande personnalisée du serveur" onclick='openModal({"args": [{"desc": "Mot-cl\u00e9 de la commande \u00e0 supprimer", "name": "trigger", "required": true, "type": "Text"}], "desc": "Supprimer une commande personnalis\u00e9e du serveur", "emoji": "\ud83d\uddd1\ufe0f", "example": "/customcmd delete !ip", "name": "customcmd delete", "preview": {"text": "\ud83d\uddd1\ufe0f Supprim\u00e9 l\u1ec7nh t\u00f9y bi\u1ebfn: **`!ip`**!", "type": "text"}, "usage": "/customcmd delete \u003ctrigger\u003e"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🗑️</span>
+              <span class="cmd-name">/customcmd delete</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Supprimer une commande personnalisée du serveur</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/customcmd delete &lt;trigger&gt;</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+
+
+
+        <div class="cmd-card" data-cat="13" data-name="ask" data-desc="posez des questions intelligentes à l&#39;assistant ia google gemini" onclick='openModal({"args": [{"desc": "Question pos\u00e9e \u00e0 l\u0027IA", "name": "prompt", "required": true, "type": "Text"}, {"desc": "Image jointe pour analyse", "name": "image", "required": false, "type": "Attachment"}, {"desc": "Activer la recherche web DuckDuckGo en temps r\u00e9el (True/False)", "name": "web", "required": false, "type": "Boolean"}], "desc": "Posez des questions intelligentes \u00e0 l\u0027Assistant IA Google Gemini", "emoji": "\ud83d\udca1", "example": "/ask Tin t\u1ee9c c\u00f4ng ngh\u1ec7 h\u00f4m nay web:True", "name": "ask", "preview": {"color": "#5865F2", "desc": "H\u1ed1 \u0111en l\u00e0 m\u1ed9t v\u00f9ng kh\u00f4ng gian c\u00f3 tr\u01b0\u1eddng h\u1ea5p d\u1eabn m\u1ea1nh \u0111\u1ebfn m\u1ee9c kh\u00f4ng v\u1eadt ch\u1ea5t hay b\u1ee9c x\u1ea1 n\u00e0o c\u00f3 th\u1ec3 tho\u00e1t ra...", "title": "\ud83e\udd16 Tr\u1ee3 L\u00fd AI Zeryn", "type": "embed"}, "usage": "/ask \u003cprompt\u003e [image] [web]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">💡</span>
+              <span class="cmd-name">/ask</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Posez des questions intelligentes à l&#39;Assistant IA Google Gemini</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/ask &lt;prompt&gt; [image] [web]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="13" data-name="summarize" data-desc="lisez et résumez les messages récents du salon de discussion" onclick='openModal({"args": [{"desc": "Nombre de messages \u00e0 r\u00e9sumer (10-50)", "name": "limit", "required": false, "type": "Number"}, {"desc": "URL de l\u0027article \u00e0 r\u00e9sumer", "name": "url", "required": false, "type": "Text"}], "desc": "Lisez et r\u00e9sumez les messages r\u00e9cents du salon de discussion", "emoji": "\ud83d\udccb", "example": "/summarize url:https://vnexpress.net/...", "name": "summarize", "preview": {"color": "#FEE75C", "desc": "\u2022 **Ch\u1ee7 \u0111\u1ec1 ch\u00ednh:** M\u1ecdi ng\u01b0\u1eddi \u0111ang b\u00e0n v\u1ec1 k\u1ebf ho\u1ea1ch ch\u01a1i game cu\u1ed1i tu\u1ea7n.\u003cbr\u003e\u2022 **Quy\u1ebft \u0111\u1ecbnh:** Th\u1ed1ng nh\u1ea5t ch\u01a1i Valorant l\u00fac 20h t\u1ed1i th\u1ee9 7.", "title": "\ud83d\udccb T\u00f3m T\u1eaft Cu\u1ed9c Tr\u00f2 Chuy\u1ec7n", "type": "embed"}, "usage": "/summarize [limit] [url]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">📋</span>
+              <span class="cmd-name">/summarize</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Lisez et résumez les messages récents du salon de discussion</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/summarize [limit] [url]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+
+
+
+        <div class="cmd-card" data-cat="14" data-name="kick" data-desc="expulser un membre" onclick='openModal({"args": [{"desc": "Membre \u00e0 expulser", "name": "member", "required": true, "type": "User"}, {"desc": "Raison de l\u0027expulsion", "name": "reason", "required": false, "type": "Text"}], "desc": "Expulser un membre", "emoji": "\ud83d\udd28", "example": "/kick @User Vi ph\u1ea1m n\u1ed9i quy", "name": "kick", "preview": {"text": "\ud83d\udd28 @User \u0111\u00e3 b\u1ecb \u0111u\u1ed5i kh\u1ecfi server.", "type": "text"}, "usage": "/kick [member] [reason]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔨</span>
+              <span class="cmd-name">/kick</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Expulser un membre</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/kick [member] [reason]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="14" data-name="ban" data-desc="bannir un membre" onclick='openModal({"args": [{"desc": "Membre \u00e0 bannir", "name": "member", "required": true, "type": "User"}, {"desc": "Raison du bannissement", "name": "reason", "required": false, "type": "Text"}, {"desc": "Jours de messages \u00e0 supprimer (0-7)", "name": "delete_days", "required": false, "type": "Number"}], "desc": "Bannir un membre", "emoji": "\u26d4", "example": "/ban @User Spam ph\u00e1 ho\u1ea1i 1", "name": "ban", "preview": {"text": "\u26d4 @User \u0111\u00e3 b\u1ecb c\u1ea5m kh\u1ecfi server.", "type": "text"}, "usage": "/ban [member] [reason] [delete_days]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">⛔</span>
+              <span class="cmd-name">/ban</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Bannir un membre</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/ban [member] [reason] [delete_days]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="14" data-name="unban" data-desc="débannir par id" onclick='openModal({"args": [{"desc": "ID de l\u0027utilisateur", "name": "user_id", "required": true, "type": "Text"}, {"desc": "Raison du d\u00e9bannissement", "name": "reason", "required": false, "type": "Text"}], "desc": "D\u00e9bannir par ID", "emoji": "\u2705", "example": "/unban 123456789 H\u1ebft h\u1ea1n ph\u1ea1t", "name": "unban", "preview": {"text": "\u2705 \u0110\u00e3 h\u1ee7y c\u1ea5m th\u00e0nh c\u00f4ng cho ID 123456789.", "type": "text"}, "usage": "/unban [user_id] [reason]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">✅</span>
+              <span class="cmd-name">/unban</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Débannir par ID</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/unban [user_id] [reason]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="14" data-name="timeout" data-desc="mettre en sourdine" onclick='openModal({"args": [{"desc": "Membre \u00e0 exclure temporairement", "name": "member", "required": true, "type": "User"}, {"desc": "Dur\u00e9e (10m, 2h, 1d)", "name": "duration", "required": true, "type": "Text"}, {"desc": "Raison de l\u0027exclusion", "name": "reason", "required": false, "type": "Text"}], "desc": "Mettre en sourdine", "emoji": "\ud83d\udd07", "example": "/timeout @User 10m Spam chat", "name": "timeout", "preview": {"text": "\ud83d\udd07 @User a \u00e9t\u00e9 exclu 10m.", "type": "text"}, "usage": "/timeout [member] [duration] [reason]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔇</span>
+              <span class="cmd-name">/timeout</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Mettre en sourdine</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/timeout [member] [duration] [reason]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="14" data-name="untimeout" data-desc="retirer la sourdine" onclick='openModal({"args": [{"desc": "Membre dont retirer l\u0027exclusion", "name": "member", "required": true, "type": "User"}, {"desc": "Raison", "name": "reason", "required": false, "type": "Text"}], "desc": "Retirer la sourdine", "emoji": "\ud83d\udd0a", "example": "/untimeout @User \u00c2n x\u00e1", "name": "untimeout", "preview": {"text": "\ud83d\udd0a Exclusion retir\u00e9e pour @User.", "type": "text"}, "usage": "/untimeout [member] [reason]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔊</span>
+              <span class="cmd-name">/untimeout</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Retirer la sourdine</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/untimeout [member] [reason]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="14" data-name="warn" data-desc="avertir un membre" onclick='openModal({"args": [{"desc": "Membre \u00e0 avertir", "name": "member", "required": true, "type": "User"}, {"desc": "Raison de l\u0027avertissement", "name": "reason", "required": true, "type": "Text"}], "desc": "Avertir un membre", "emoji": "\u26a0\ufe0f", "example": "/warn @User D\u00f9ng t\u1eeb ng\u1eef kh\u00f4ng ph\u00f9 h\u1ee3p", "name": "warn", "preview": {"color": "#FEE75C", "desc": "**Th\u00e0nh vi\u00ean:** @User\u003cbr\u003e**L\u00fd do:** D\u00f9ng t\u1eeb ng\u1eef kh\u00f4ng ph\u00f9 h\u1ee3p\u003cbr\u003e**T\u1ed5ng c\u1ea3nh c\u00e1o:** 1", "title": "\u26a0\ufe0f Avertissement de Membre", "type": "embed"}, "usage": "/warn [member] [reason]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">⚠️</span>
+              <span class="cmd-name">/warn</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Avertir un membre</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/warn [member] [reason]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="14" data-name="warnings" data-desc="voir l&#39;historique des avertissements" onclick='openModal({"args": [{"desc": "Membre \u00e0 consulter (par d\u00e9faut : vous)", "name": "member", "required": false, "type": "User"}], "desc": "Voir l\u0027historique des avertissements", "emoji": "\ud83d\udccb", "example": "/warnings @User", "name": "warnings", "preview": {"color": "#FEE75C", "desc": "`#1` \u2014 D\u00f9ng t\u1eeb ng\u1eef kh\u00f4ng ph\u00f9 h\u1ee3p (10 ph\u00fat tr\u01b0\u1edbc)", "title": "\ud83d\udccb C\u1ea3nh c\u00e1o c\u1ee7a User", "type": "embed"}, "usage": "/warnings [member]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">📋</span>
+              <span class="cmd-name">/warnings</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Voir l&#39;historique des avertissements</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/warnings [member]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="14" data-name="delwarn" data-desc="supprimer un avertissement par id" onclick='openModal({"args": [{"desc": "ID de l\u0027avertissement \u00e0 supprimer", "name": "warn_id", "required": true, "type": "Number"}], "desc": "Supprimer un avertissement par ID", "emoji": "\ud83d\uddd1\ufe0f", "example": "/delwarn 1", "name": "delwarn", "preview": {"text": "\u2705 Supprim\u00e9 avertissement #1.", "type": "text"}, "usage": "/delwarn [warn_id]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🗑️</span>
+              <span class="cmd-name">/delwarn</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Supprimer un avertissement par ID</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/delwarn [warn_id]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="14" data-name="clear" data-desc="supprimer des messages en masse" onclick='openModal({"args": [{"desc": "Messages \u00e0 supprimer (1-100)", "name": "amount", "required": true, "type": "Number"}, {"desc": "Supprimer uniquement les messages de cet utilisateur", "name": "member", "required": false, "type": "User"}], "desc": "Supprimer des messages en masse", "emoji": "\ud83e\uddf9", "example": "/clear 20", "name": "clear", "preview": {"text": "\ud83d\uddd1\ufe0f Supprim\u00e9 20 messages.", "type": "text"}, "usage": "/clear [amount] [member]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🧹</span>
+              <span class="cmd-name">/clear</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Supprimer des messages en masse</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/clear [amount] [member]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="14" data-name="slowmode" data-desc="définir le mode lent" onclick='openModal({"args": [{"desc": "D\u00e9lai en secondes (0 = d\u00e9sactiver)", "name": "seconds", "required": true, "type": "Number"}, {"desc": "Salon cible", "name": "channel", "required": false, "type": "Channel"}], "desc": "D\u00e9finir le mode lent", "emoji": "\ud83d\udc0c", "example": "/slowmode 5", "name": "slowmode", "preview": {"text": "\ud83d\udc0c Mode lent activ\u00e9 : 5s.", "type": "text"}, "usage": "/slowmode [seconds] [channel]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🐌</span>
+              <span class="cmd-name">/slowmode</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Définir le mode lent</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/slowmode [seconds] [channel]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="14" data-name="lock" data-desc="verrouiller un salon" onclick='openModal({"args": [{"desc": "Salon \u00e0 verrouiller", "name": "channel", "required": false, "type": "Channel"}], "desc": "Verrouiller un salon", "emoji": "\ud83d\udd12", "example": "/lock", "name": "lock", "preview": {"text": "\ud83d\udd12 Le salon a \u00e9t\u00e9 verrouill\u00e9.", "type": "text"}, "usage": "/lock [channel]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔒</span>
+              <span class="cmd-name">/lock</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Verrouiller un salon</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/lock [channel]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="14" data-name="unlock" data-desc="déverrouiller un salon" onclick='openModal({"args": [{"desc": "Salon \u00e0 d\u00e9verrouiller", "name": "channel", "required": false, "type": "Channel"}], "desc": "D\u00e9verrouiller un salon", "emoji": "\ud83d\udd13", "example": "/unlock", "name": "unlock", "preview": {"text": "\ud83d\udd13 Le salon a \u00e9t\u00e9 d\u00e9verrouill\u00e9.", "type": "text"}, "usage": "/unlock [channel]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🔓</span>
+              <span class="cmd-name">/unlock</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Déverrouiller un salon</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/unlock [channel]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+
+
+
+        <div class="cmd-card" data-cat="15" data-name="hug" data-desc="faire un câlin chaleureux" onclick='openModal({"args": [{"desc": "Personne \u00e0 enlacer", "name": "member", "required": true, "type": "User"}], "desc": "Faire un c\u00e2lin chaleureux", "emoji": "\ud83e\udd17", "example": "/hug @Friend", "name": "hug", "preview": {"text": "\ud83e\udd17 @User fait un gros c\u00e2lin chaleureux \u00e0 @Friend !", "type": "text"}, "usage": "/hug [member]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🤗</span>
+              <span class="cmd-name">/hug</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Faire un câlin chaleureux</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/hug [member]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="15" data-name="pat" data-desc="tapoter la tête" onclick='openModal({"args": [{"desc": "Personne \u00e0 tapoter", "name": "member", "required": true, "type": "User"}], "desc": "Tapoter la t\u00eate", "emoji": "\ud83d\ude0a", "example": "/pat @Friend", "name": "pat", "preview": {"text": "\ud83d\ude0a @User tapote la t\u00eate de @Friend !", "type": "text"}, "usage": "/pat [member]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">😊</span>
+              <span class="cmd-name">/pat</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Tapoter la tête</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/pat [member]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="15" data-name="kiss" data-desc="embrasser quelqu&#39;un" onclick='openModal({"args": [{"desc": "Personne \u00e0 embrasser", "name": "member", "required": true, "type": "User"}], "desc": "Embrasser quelqu\u0027un", "emoji": "\ud83d\ude18", "example": "/kiss @Crush", "name": "kiss", "preview": {"text": "\ud83d\ude18 @User embrasse @Crush ! \ud83d\udc8b", "type": "text"}, "usage": "/kiss [member]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">😘</span>
+              <span class="cmd-name">/kiss</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Embrasser quelqu&#39;un</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/kiss [member]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="15" data-name="slap" data-desc="gifler quelqu&#39;un" onclick='openModal({"args": [{"desc": "Personne \u00e0 gifler", "name": "member", "required": true, "type": "User"}], "desc": "Gifler quelqu\u0027un", "emoji": "\ud83d\udc4b", "example": "/slap @Friend", "name": "slap", "preview": {"text": "\ud83d\udc4b @User donne une gifle \u00e0 @Friend ! A\u00efe !", "type": "text"}, "usage": "/slap [member]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">👋</span>
+              <span class="cmd-name">/slap</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Gifler quelqu&#39;un</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/slap [member]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="15" data-name="feed" data-desc="nourrir quelqu&#39;un" onclick='openModal({"args": [{"desc": "Personne \u00e0 nourrir", "name": "member", "required": true, "type": "User"}], "desc": "Nourrir quelqu\u0027un", "emoji": "\ud83c\udf59", "example": "/feed @Friend", "name": "feed", "preview": {"text": "\ud83c\udf59 @User donne \u00e0 manger \u00e0 @Friend ! C\u0027est bon ?", "type": "text"}, "usage": "/feed [member]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🍙</span>
+              <span class="cmd-name">/feed</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Nourrir quelqu&#39;un</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/feed [member]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="15" data-name="cuddle" data-desc="câliner quelqu&#39;un" onclick='openModal({"args": [{"desc": "Personne \u00e0 c\u00e2liner", "name": "member", "required": true, "type": "User"}], "desc": "C\u00e2liner quelqu\u0027un", "emoji": "\ud83e\uddf8", "example": "/cuddle @Friend", "name": "cuddle", "preview": {"text": "\ud83e\uddf8 @User c\u00e2line tendrement @Friend !", "type": "text"}, "usage": "/cuddle [member]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🧸</span>
+              <span class="cmd-name">/cuddle</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Câliner quelqu&#39;un</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/cuddle [member]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="15" data-name="poke" data-desc="toucher quelqu&#39;un" onclick='openModal({"args": [{"desc": "Personne \u00e0 taquiner", "name": "member", "required": true, "type": "User"}], "desc": "Toucher quelqu\u0027un", "emoji": "\ud83d\udc49", "example": "/poke @Friend", "name": "poke", "preview": {"text": "\ud83d\udc49 @User taquine @Friend !", "type": "text"}, "usage": "/poke [member]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">👉</span>
+              <span class="cmd-name">/poke</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Toucher quelqu&#39;un</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/poke [member]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="15" data-name="highfive" data-desc="taper dans la main" onclick='openModal({"args": [{"desc": "Personne \u00e0 taper dans la main", "name": "member", "required": true, "type": "User"}], "desc": "Taper dans la main", "emoji": "\u270b", "example": "/highfive @Friend", "name": "highfive", "preview": {"text": "\u270b @User tape dans la main de @Friend ! \ud83c\udf89", "type": "text"}, "usage": "/highfive [member]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">✋</span>
+              <span class="cmd-name">/highfive</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Taper dans la main</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/highfive [member]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="15" data-name="cry" data-desc="pleurer émotionnellement" onclick='openModal({"args": [], "desc": "Pleurer \u00e9motionnellement", "emoji": "\ud83d\ude22", "example": "/cry", "name": "cry", "preview": {"text": "\ud83d\ude22 @User est en train de pleurer... consolez-le !", "type": "text"}, "usage": "/cry"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">😢</span>
+              <span class="cmd-name">/cry</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Pleurer émotionnellement</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/cry</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="15" data-name="dance" data-desc="danser joyeusement" onclick='openModal({"args": [], "desc": "Danser joyeusement", "emoji": "\ud83d\udc83", "example": "/dance", "name": "dance", "preview": {"text": "\ud83d\udc83 @User danse joyeusement !", "type": "text"}, "usage": "/dance"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">💃</span>
+              <span class="cmd-name">/dance</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Danser joyeusement</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/dance</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="15" data-name="ship" data-desc="voir la compatibilité amoureuse" onclick='openModal({"args": [{"desc": "Premi\u00e8re personne", "name": "user1", "required": true, "type": "User"}, {"desc": "Deuxi\u00e8me personne (par d\u00e9faut : vous)", "name": "user2", "required": false, "type": "User"}], "desc": "Voir la compatibilit\u00e9 amoureuse", "emoji": "\ud83d\udc98", "example": "/ship @User1 @User2", "name": "ship", "preview": {"color": "#FF69B4", "desc": "**95%** Tr\u1eddi sinh m\u1ed9t c\u1eb7p! \ud83d\udc9e\u003cbr\u003e\u2764\ufe0f\u2764\ufe0f\u2764\ufe0f\u2764\ufe0f\u2764\ufe0f\u2764\ufe0f\u2764\ufe0f\u2764\ufe0f\u2764\ufe0f\ud83d\udda4", "title": "\ud83d\udc98 User1 \u00d7 User2", "type": "embed"}, "usage": "/ship [user1] [user2]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">💘</span>
+              <span class="cmd-name">/ship</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Voir la compatibilité amoureuse</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/ship [user1] [user2]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="15" data-name="marry" data-desc="demander en mariage" onclick='openModal({"args": [{"desc": "Personne \u00e0 demander en mariage", "name": "member", "required": true, "type": "User"}], "desc": "Demander en mariage", "emoji": "\ud83d\udc8d", "example": "/marry @Crush", "name": "marry", "preview": {"color": "#FF69B4", "desc": "\ud83d\udc8d @User \u0111\u00e3 c\u1ea7u h\u00f4n @Crush! B\u1ea1n c\u00f3 \u0111\u1ed3ng \u00fd kh\u00f4ng?", "title": "\ud83d\udc8d Demande en Mariage", "type": "embed"}, "usage": "/marry [member]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">💍</span>
+              <span class="cmd-name">/marry</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Demander en mariage</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/marry [member]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="15" data-name="divorce" data-desc="divorcer" onclick='openModal({"args": [], "desc": "Divorcer", "emoji": "\ud83d\udc94", "example": "/divorce", "name": "divorce", "preview": {"text": "\ud83d\udc94 @User a divorc\u00e9 avec succ\u00e8s.", "type": "text"}, "usage": "/divorce"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">💔</span>
+              <span class="cmd-name">/divorce</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Divorcer</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/divorce</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="15" data-name="profile" data-desc="voir le profil social" onclick='openModal({"args": [{"desc": "Membre \u00e0 consulter", "name": "member", "required": false, "type": "User"}], "desc": "Voir le profil social", "emoji": "\ud83d\udc9d", "example": "/profile @User", "name": "profile", "preview": {"color": "#FF69B4", "desc": "\ud83d\udc8d **\u0110\u1ed1i t\u01b0\u1ee3ng:** @Partner\u003cbr\u003e\ud83d\udcc5 **Ng\u00e0y k\u1ebft h\u00f4n:** 15 ng\u00e0y\u003cbr\u003e\ud83d\udc96 **\u0110i\u1ec3m y\u00eau th\u01b0\u01a1ng:** 42", "title": "\ud83d\udc9d User", "type": "embed"}, "usage": "/profile [member]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">💝</span>
+              <span class="cmd-name">/profile</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Voir le profil social</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/profile [member]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+
+
+
+        <div class="cmd-card" data-cat="16" data-name="birthday set" data-desc="définir votre anniversaire" onclick='openModal({"args": [{"desc": "Jour (1-31)", "name": "day", "required": true, "type": "Number"}, {"desc": "Mois (1-12)", "name": "month", "required": true, "type": "Number"}, {"desc": "Ann\u00e9e de naissance (facultatif)", "name": "year", "required": false, "type": "Number"}], "desc": "D\u00e9finir votre anniversaire", "emoji": "\ud83c\udf82", "example": "/birthday set 15 8 2000", "name": "birthday set", "preview": {"text": "\ud83c\udf82 Date d\u0027anniversaire enregistr\u00e9e : **15/08/2000**", "type": "text"}, "usage": "/birthday set [day] [month] [year]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🎂</span>
+              <span class="cmd-name">/birthday set</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Définir votre anniversaire</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/birthday set [day] [month] [year]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="16" data-name="birthday check" data-desc="voir anniversaire et compte à rebours" onclick='openModal({"args": [{"desc": "Membre \u00e0 consulter", "name": "member", "required": false, "type": "User"}], "desc": "Voir anniversaire et compte \u00e0 rebours", "emoji": "\ud83d\udcc5", "example": "/birthday check @User", "name": "birthday check", "preview": {"color": "#FF69B4", "desc": "\ud83d\udcc5 **Ng\u00e0y sinh:** 15/08/2000\u003cbr\u003e\u23f3 **\u0110\u1ebfm ng\u01b0\u1ee3c:** 45 ng\u00e0y n\u1eefa\u003cbr\u003e\ud83c\udf88 **Tu\u1ed5i:** 26", "title": "\ud83c\udf82 User", "type": "embed"}, "usage": "/birthday check [member]"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">📅</span>
+              <span class="cmd-name">/birthday check</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Voir anniversaire et compte à rebours</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/birthday check [member]</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="16" data-name="birthday list" data-desc="voir les 10 prochains anniversaires" onclick='openModal({"args": [], "desc": "Voir les 10 prochains anniversaires", "emoji": "\ud83d\udccb", "example": "/birthday list", "name": "birthday list", "preview": {"color": "#FF69B4", "desc": "**1.** @User1 \u2014 `01/09` (12d)\u003cbr\u003e**2.** @User2 \u2014 `15/09` (26d)", "title": "\ud83c\udf82 Prochains Anniversaires", "type": "embed"}, "usage": "/birthday list"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">📋</span>
+              <span class="cmd-name">/birthday list</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Voir les 10 prochains anniversaires</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/birthday list</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+        <div class="cmd-card" data-cat="16" data-name="birthday remove" data-desc="supprimer votre anniversaire" onclick='openModal({"args": [], "desc": "Supprimer votre anniversaire", "emoji": "\ud83d\uddd1\ufe0f", "example": "/birthday remove", "name": "birthday remove", "preview": {"text": "\u2705 Supprim\u00e9 votre date d\u0027anniversaire.", "type": "text"}, "usage": "/birthday remove"})'>
+          <div class="cmd-card-header">
+            <div class="cmd-name-wrap">
+              <span class="cmd-emoji">🗑️</span>
+              <span class="cmd-name">/birthday remove</span>
+            </div>
+            <span class="cmd-badge">Slash</span>
+          </div>
+          <div class="cmd-desc">Supprimer votre anniversaire</div>
+          <div class="cmd-card-bottom">
+            <div class="cmd-usage-pill">/birthday remove</div>
+            <span class="cmd-view-btn">Voir l&#39;Aperçu <i class="bi bi-arrow-right"></i></span>
+          </div>
+        </div>
+
+
+    </div>
+  </main>
+
+  <!-- Interactive Modal / Preview -->
+  <div class="modal-overlay" id="cmd-modal" onclick="closeModal(event)">
+    <div class="modal-card" onclick="event.stopPropagation()">
+      <div class="modal-top">
+        <div class="modal-title-wrap">
+          <span id="m-emoji" style="font-size: 1.8rem;">📖</span>
+          <div>
+            <div id="m-name" style="font-size: 1.35rem; font-weight: 800; font-family: 'JetBrains Mono', monospace; color: var(--text-primary);">/help</div>
+            <div id="m-desc" style="font-size: 0.85rem; color: var(--text-muted); margin-top: 2px;"></div>
+          </div>
+        </div>
+        <button class="modal-close-btn" onclick="closeModal()"><i class="bi bi-x"></i></button>
+      </div>
+
+      <!-- Syntax & Input Simulation -->
+      <div class="modal-section-title">1. Syntaxe de Saisie (Discord Slash)</div>
+      <div class="discord-chat-bar" id="m-input-box">
+        <span class="discord-chat-prefix">/</span>
+        <span id="m-input-cmd" style="font-weight: 600; color: #fff;"></span>
+        <span id="m-input-args"></span>
+      </div>
+
+      <!-- Arguments Table -->
+      <div id="m-args-section" style="display: none;">
+        <div class="modal-section-title">Paramètres (Arguments)</div>
+        <div class="args-list" id="m-args-list"></div>
+      </div>
+
+      <!-- Output Simulation -->
+      <div class="modal-section-title">2. Résultat Visuel de Sortie (Discord Output Simulation)</div>
+      <div class="discord-embed-wrap">
+        <div class="discord-avatar">🤖</div>
+        <div class="discord-body">
+          <div class="discord-author-row">
+            <span class="discord-author-name">Zeryn</span>
+            <span class="discord-bot-tag">BOT</span>
+          </div>
+          <div class="discord-embed-card" id="m-embed-card">
+            <div class="discord-embed-title" id="m-embed-title"></div>
+            <div class="discord-embed-desc" id="m-embed-desc"></div>
+            <div class="discord-fields-grid" id="m-embed-fields"></div>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top: 24px; text-align: right;">
+        <button class="btn-pink-pill" style="padding: 10px 22px; font-size: 0.9rem;" onclick="closeModal()">
+          Fermer
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Language dropdown toggle
+    function toggleLangMenu() {
+      document.getElementById('lang-menu').classList.toggle('show');
+    }
+    window.addEventListener('click', (e) => {
+      if (!e.target.closest('.lang-dropdown')) {
+        const menu = document.getElementById('lang-menu');
+        if (menu) menu.classList.remove('show');
+      }
+    });
+
+    let currentCategory = 'all';
+
+    function selectCategory(catIdx, btn) {
+      currentCategory = catIdx;
+      document.querySelectorAll('.cat-tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      filterCommands();
+    }
+
+    function filterCommands() {
+      const q = document.getElementById('cmd-search').value.toLowerCase().trim();
+      const cards = document.querySelectorAll('.cmd-card');
+
+      cards.forEach(card => {
+        const cat = card.getAttribute('data-cat');
+        const name = card.getAttribute('data-name');
+        const desc = card.getAttribute('data-desc');
+
+        const matchesCat = (currentCategory === 'all' || cat === currentCategory);
+        const matchesQuery = (!q || name.includes(q) || desc.includes(q));
+
+        if (matchesCat && matchesQuery) {
+          card.style.display = 'flex';
+        } else {
+          card.style.display = 'none';
+        }
+      });
+    }
+
+    // Modal logic with safe DOM construction
+    function openModal(cmd) {
+      document.getElementById('m-emoji').textContent = cmd.emoji || '⚡';
+      document.getElementById('m-name').textContent = '/' + cmd.name;
+      document.getElementById('m-desc').textContent = cmd.desc || '';
+
+      // Input preview
+      document.getElementById('m-input-cmd').textContent = cmd.name;
+      const argsWrap = document.getElementById('m-input-args');
+      argsWrap.innerHTML = '';
+
+      const argsSection = document.getElementById('m-args-section');
+      const argsList = document.getElementById('m-args-list');
+      argsList.innerHTML = '';
+
+      if (cmd.args && cmd.args.length > 0) {
+        argsSection.style.display = 'block';
+        cmd.args.forEach(arg => {
+          // Chat tag
+          const tag = document.createElement('span');
+          tag.className = 'discord-arg-tag';
+          tag.textContent = arg.name + (arg.required ? '*' : '');
+          tag.style.marginRight = '6px';
+          argsWrap.appendChild(tag);
+
+          // Arg item
+          const item = document.createElement('div');
+          item.className = 'arg-item';
+          const left = document.createElement('div');
+          left.className = 'arg-name';
+          left.textContent = (arg.required ? '[Bắt buộc] ' : '[Tùy chọn] ') + arg.name;
+          const right = document.createElement('div');
+          right.className = 'arg-desc';
+          right.textContent = arg.desc || '';
+          item.appendChild(left);
+          item.appendChild(right);
+          argsList.appendChild(item);
+        });
+      } else {
+        argsSection.style.display = 'none';
+      }
+
+      // Output preview
+      const preview = cmd.preview || {};
+      const embedCard = document.getElementById('m-embed-card');
+      embedCard.style.borderLeftColor = preview.color || '#a855f7';
+
+      const titleEl = document.getElementById('m-embed-title');
+      titleEl.textContent = preview.title || ('/' + cmd.name);
+
+      const descEl = document.getElementById('m-embed-desc');
+      // Format markdown breaks cleanly without XSS
+      descEl.textContent = (preview.desc || cmd.desc || '').replace(/<br>/g, '\n').replace(/\*\*/g, '');
+
+      const fieldsEl = document.getElementById('m-embed-fields');
+      fieldsEl.innerHTML = '';
+      if (preview.fields && preview.fields.length > 0) {
+        fieldsEl.style.display = 'grid';
+        preview.fields.forEach(f => {
+          const fBox = document.createElement('div');
+          const fName = document.createElement('div');
+          fName.className = 'discord-field-name';
+          fName.textContent = f.name;
+          const fVal = document.createElement('div');
+          fVal.className = 'discord-field-val';
+          fVal.textContent = (f.value || '').replace(/\*\*/g, '');
+          fBox.appendChild(fName);
+          fBox.appendChild(fVal);
+          fieldsEl.appendChild(fBox);
+        });
+      } else {
+        fieldsEl.style.display = 'none';
+      }
+
+      document.getElementById('cmd-modal').classList.add('active');
+    }
+
+    function closeModal(e) {
+      if (!e || e.target === document.getElementById('cmd-modal') || e.target.closest('.modal-close-btn') || e.target.tagName === 'BUTTON') {
+        document.getElementById('cmd-modal').classList.remove('active');
+      }
+    }
+  </script>
+  <script id="theme-i18n" type="application/json">{"auto": "Auto", "dark": "Sombre", "light": "Clair", "tooltip": "Changer de th\u00e8me (Clair / Sombre / Auto)"}</script>
+  <script src="/static/js/theme.js?v=18.0"></script>
+</body>
+</html>
