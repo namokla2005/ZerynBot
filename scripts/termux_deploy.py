@@ -149,6 +149,36 @@ def _deploy_health_ok(raw_health: str, dash_running: bool) -> bool:
     return data.get("online") is True
 
 
+def _wait_deploy_ready(executor, cfg, *, timeout=120.0, poll_interval=3.0):
+    """Allow gateway login/sync to finish before deciding to roll back."""
+    import shlex
+    directory = cfg['bot_dir']
+    quoted_dir = ('"$HOME"/' + shlex.quote(directory[2:])) if directory.startswith('~/') else shlex.quote(directory)
+    deadline = time.monotonic() + timeout
+    status = health = ""
+    while time.monotonic() < deadline:
+        try:
+            remaining = max(0.1, deadline - time.monotonic())
+            health, _, _ = executor.exec(
+                "curl -s -m 5 http://localhost:5000/health", timeout=min(10.0, remaining)
+            )
+            # Curl is cheap; avoid repeated Python/config imports during startup.
+            if _deploy_health_ok(health, True):
+                remaining = max(0.1, deadline - time.monotonic())
+                status, _, _ = executor.exec(
+                    f"cd -- {quoted_dir} && python main.py --status", timeout=min(10.0, remaining)
+                )
+                if "Bot:       RUNNING" in status and "Dashboard: RUNNING" in status:
+                    return status, health
+        except (OSError, EOFError):
+            # Only transient transport errors retry; authentication/programming errors propagate.
+            status = health = ""
+        remaining = deadline - time.monotonic()
+        if remaining > 0:
+            time.sleep(min(poll_interval, remaining))
+    return status, health
+
+
 def _rollback_remote(executor, cfg, prev_head: str) -> None:
     import re
 
@@ -241,21 +271,17 @@ def run_remote_deploy():
 
     # 3. Post-Deployment Comprehensive Inspection (Kiểm tra 1 lượt hoàn chỉnh)
     print("\n🔍 [3/3] Đang kiểm tra 1 lượt hoàn chỉnh toàn bộ hệ thống trên Termux...")
-    print("⏳ Chờ 6 giây để các tiến trình khởi tạo và nạp module...")
-    time.sleep(6)
+    print("⏳ Chờ bot đăng nhập Gateway và health ready (tối đa 120 giây)...")
+    out_status, out_health = _wait_deploy_ready(executor, cfg)
 
     # 3.1 Check process status via python main.py --status
-    cmd_status = f"cd {cfg['bot_dir']} && python main.py --status"
-    out_status, _, _ = executor.exec(cmd_status, timeout=10.0)
     print("\n📊 1. Trạng thái tiến trình (main.py --status):")
     print(out_status)
 
     bot_running = "Bot:       RUNNING" in out_status
     dash_running = "Dashboard: RUNNING" in out_status
 
-    # 3.2 Check Dashboard Health endpoint
-    cmd_health = f"cd {cfg['bot_dir']} && curl -s -m 5 http://localhost:5000/health"
-    out_health, _, _ = executor.exec(cmd_health, timeout=10.0)
+    # 3.2 Use the health read by the readiness poll.
     print(f"\n🌐 2. Kiểm tra Health Endpoint (http://localhost:5000/health):")
     print(f"   Response: {out_health or '(không có phản hồi)'}")
     dash_healthy = _deploy_health_ok(out_health, dash_running)
