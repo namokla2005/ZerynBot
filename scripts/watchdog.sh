@@ -112,7 +112,7 @@ if [ -f "$PID_FILE" ]; then
     if [ -n "$old_pid" ] && [ "$old_pid" != "$$" ] && pid_is "$old_pid" "watchdog.sh"; then
         echo "[Watchdog] Đã phát hiện watchdog cũ (PID $old_pid). Đang dừng..."
         # Its own trap cleans up its owned children; never sweep arbitrary PIDs.
-        stop_owned "$old_pid" watchdog.sh
+        stop_owned "$old_pid" watchdog.sh 30 || exit 1
     fi
 fi
 echo $$ > "$PID_FILE"
@@ -177,6 +177,16 @@ restart_dashboard() {
 }
 
 # ─── Cơ chế 2: Health-check nền ────────────────────────────────────────────────
+health_parent_alive() {
+    # /proc field 4 is the actual parent, unlike Bash's inherited $PPID.
+    # Builtin reads avoid two external processes on every health tick.
+    local stat_line state parent rest
+    IFS= read -r stat_line < "/proc/${BASHPID:-$$}/stat" || return 1
+    stat_line=${stat_line##*) }
+    read -r state parent rest <<< "$stat_line"
+    [ "$parent" = "$$" ]
+}
+
 health_loop() {
     local bot_fail=0
     local dash_fail=0
@@ -188,11 +198,9 @@ health_loop() {
         # KHÔNG dùng $PPID: trong subshell bash giữ nguyên PPID của shell cha, nên
         # khi watchdog được main.py khởi động rồi main.py exit, $PPID = 1 dù watchdog
         # còn sống -> health_loop tự thoát oan. Đọc ppid thật của BASHPID.
-        _hp=$(ps -o ppid= -p "${BASHPID:-$$}" 2>/dev/null | tr -d ' ')
-        if [ "$_hp" = "1" ]; then
-            exit 0
-        fi
+        health_parent_alive || exit 0
         sleep "$HEALTH_INTERVAL"
+        health_parent_alive || exit 0
         tick=$((tick + 1))
 
         # ─── Cloudflared: tiến trình còn sống, và tunnel còn thật sự thông ──────
@@ -267,19 +275,17 @@ health_loop() {
     done
 }
 
-# Khởi động health-check nền & Dọn dẹp an toàn khi nhận tín hiệu dừng
-health_loop &
-HEALTH_PID=$!
-
-# Dựng tunnel ngay khi watchdog lên, không đợi vòng health đầu tiên (90 giây).
-ensure_tunnel
-
+# Dọn dẹp an toàn; arm the trap before spawning either background service.
 cleanup_and_exit() {
+    # TERM/INT handlers exit; disable EXIT first to avoid a second cleanup pass.
+    trap - INT TERM EXIT
     [ -n "$HEALTH_PID" ] && stop_owned "$HEALTH_PID" watchdog.sh
-    if [ -f "$BOT_PID_FILE" ]; then
+    # The direct child is known before Python can write its PID file.
+    b_pid=${BOT_CHILD_PID:-}
+    if [ -z "$b_pid" ] && [ -f "$BOT_PID_FILE" ]; then
         b_pid=$(cat "$BOT_PID_FILE" 2>/dev/null)
-        [ -n "$b_pid" ] && stop_owned "$b_pid" "main.py --bot"
     fi
+    [ -n "$b_pid" ] && stop_owned "$b_pid" "main.py --bot"
     # Tunnel là con của watchdog: để nó sống sót sau khi watchdog chết sẽ thành orphan,
     # và lần khởi động sau sẽ có HAI cloudflared cùng tunnel -> tunnel flap liên tục.
     stop_tunnel
@@ -288,6 +294,13 @@ cleanup_and_exit() {
     exit 0
 }
 trap cleanup_and_exit INT TERM EXIT
+
+# Khởi động health-check nền
+health_loop &
+HEALTH_PID=$!
+
+# Dựng tunnel ngay khi watchdog lên, không đợi vòng health đầu tiên (90 giây).
+ensure_tunnel
 
 # ─── Vòng lặp chính: Chạy bot + Supervisor Auto-Recovery ────────────────────────
 restart_count=0
@@ -330,8 +343,12 @@ while true; do
 
     echo "[Watchdog] Đang chạy bot..."
     START_TIME=$(date +%s)
-    python main.py --bot
+    # wait is interruptible: a foreground Python delays Bash's TERM trap.
+    python main.py --bot &
+    BOT_CHILD_PID=$!
+    wait "$BOT_CHILD_PID"
     EXIT_CODE=$?
+    BOT_CHILD_PID=""
     END_TIME=$(date +%s)
     RUNTIME=$((END_TIME - START_TIME))
     rm -f "$BOT_PID_FILE" 2>/dev/null

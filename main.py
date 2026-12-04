@@ -304,7 +304,7 @@ def stop_services(keep_watchdog: bool = False):
         try:
             wd_pid = _read_pid(PID_WATCHDOG)
             if wd_pid and _is_pid_running(wd_pid):
-                _kill_gracefully(wd_pid, "Watchdog", timeout=1.0)
+                _kill_gracefully(wd_pid, "Watchdog", timeout=30.0)
                 if not _is_pid_running(wd_pid):
                     _remove_pid(PID_WATCHDOG)
         except Exception as e:
@@ -314,7 +314,7 @@ def stop_services(keep_watchdog: bool = False):
             # Only this installation's exact watchdog can be discovered/stopped.
             orphan = _pgrep_pid("watchdog.sh")
             if orphan:
-                _kill_gracefully(orphan, "Watchdog", timeout=1.0)
+                _kill_gracefully(orphan, "Watchdog", timeout=30.0)
 
             subprocess.run("termux-wake-unlock 2>/dev/null", shell=True)
 

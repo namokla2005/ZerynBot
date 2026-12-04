@@ -195,7 +195,7 @@ def _rollback_remote(executor, cfg, prev_head: str) -> None:
     print(f"↩️ Rollback về {prev_head[:8]} và restart...")
     executor.exec(
         f"cd {cfg['bot_dir']} && git reset --hard {prev_head} && python main.py --restart",
-        timeout=45.0,
+        timeout=90.0,
     )
 
 
@@ -258,7 +258,7 @@ def run_remote_deploy():
     # 2. Restart Bot
     print("\n🔄 [2/3] Đang khởi động lại Bot & Dashboard: python main.py --restart...")
     cmd_restart = f"cd {cfg['bot_dir']} && python main.py --restart"
-    out_restart, err_restart, code_restart = executor.exec(cmd_restart, timeout=25.0)
+    out_restart, err_restart, code_restart = executor.exec(cmd_restart, timeout=90.0)
     if out_restart:
         print(out_restart)
     if err_restart:

@@ -3,6 +3,8 @@ from discord.ext import commands
 import sys
 import os
 import asyncio
+import math
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 from database import async_increment_stat
@@ -14,6 +16,7 @@ class Stats(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
         self._stat_buffer: dict = {}  # {(guild_id, stat_type, stat_key): count}
+        self._stats_pending = asyncio.Event()
         self._flush_task = asyncio.create_task(self._flush_stats())
 
     def cog_unload(self):
@@ -28,8 +31,17 @@ class Stats(commands.Cog):
         được ghi ngay khi bot tắt (xem _force_flush trong cog_unload).
         """
         await self.bot.wait_until_ready()
+        next_flush = time.monotonic() + 60
         while not self.bot.is_closed():
-            await asyncio.sleep(60)
+            # No timer while empty. Retain the old 60s slots across idle gaps,
+            # rather than delaying the first event by a fresh full minute.
+            if not self._stat_buffer:
+                await self._stats_pending.wait()
+            now = time.monotonic()
+            if now > next_flush:
+                next_flush += math.ceil((now - next_flush) / 60) * 60
+            await asyncio.sleep(max(0, next_flush - now))
+            self._stats_pending.clear()
             if not self._stat_buffer:
                 continue
             buffer = self._stat_buffer.copy()
@@ -39,6 +51,7 @@ class Stats(commands.Cog):
                     await async_increment_stat(guild_id, stat_type, stat_key, count)
                 except Exception as e:
                     print(f"[Stats] Flush error: {e}")
+            next_flush = time.monotonic() + 60
 
     async def _force_flush(self):
         """Flush khẩn cấp khi cog bị unload."""
@@ -63,18 +76,21 @@ class Stats(commands.Cog):
 
         self._stat_buffer[key_total] = self._stat_buffer.get(key_total, 0) + 1
         self._stat_buffer[key_channel] = self._stat_buffer.get(key_channel, 0) + 1
+        self._stats_pending.set()
 
     @commands.Cog.listener()
     async def on_member_join(self, member: discord.Member):
         guild_id = str(member.guild.id)
         key = (guild_id, "member", "join")
         self._stat_buffer[key] = self._stat_buffer.get(key, 0) + 1
+        self._stats_pending.set()
 
     @commands.Cog.listener()
     async def on_member_remove(self, member: discord.Member):
         guild_id = str(member.guild.id)
         key = (guild_id, "member", "leave")
         self._stat_buffer[key] = self._stat_buffer.get(key, 0) + 1
+        self._stats_pending.set()
 
     @staticmethod
     def _classify(action_type: str, keys: set, legacy: dict) -> str:
@@ -106,6 +122,7 @@ class Stats(commands.Cog):
         )
         key = (guild_id, "automod", action_label)
         self._stat_buffer[key] = self._stat_buffer.get(key, 0) + 1
+        self._stats_pending.set()
 
     @commands.Cog.listener()
     async def on_ticket_action(self, guild: discord.Guild, user: discord.Member, action_type: str, ticket_name: str):
@@ -120,6 +137,7 @@ class Stats(commands.Cog):
         )
         key = (guild_id, "ticket", action_label)
         self._stat_buffer[key] = self._stat_buffer.get(key, 0) + 1
+        self._stats_pending.set()
 
 async def setup(bot: commands.Bot):
     await bot.add_cog(Stats(bot))

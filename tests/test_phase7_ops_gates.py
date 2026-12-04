@@ -101,7 +101,8 @@ def test_watchdog_has_separate_bot_and_dashboard_counters():
     assert 'stop_owned "$b_pid" "main.py --bot" 15' in src, "15s grace must pass through the identity-preserving bridge"
     assert 'main._kill_gracefully' in src
     assert 'timeout=float(sys.argv[3])' in src
-    assert 'ps -o ppid= -p "${BASHPID:-$$}"' in src, "health_loop phải tự thoát khi watchdog chết"
+    assert 'health_parent_alive || exit 0' in src, "health_loop phải tự thoát khi watchdog chết"
+    assert '/proc/${BASHPID:-$$}/stat' in src, "đọc PPID thật bằng builtin, không fork ps/tr mỗi nhịp"
 
 
 def test_cleanup_uses_copytruncate_not_mv():
