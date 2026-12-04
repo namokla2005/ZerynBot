@@ -1227,9 +1227,11 @@ def test_cog_bulk_reorder_and_deletion_guard(temp_db):
     assert db.get_server_builder_job(j_re["id"])["status"] == "completed"
     assert len(guild._state.http.bulk_calls) == 1
     _, payload, _ = guild._state.http.bulk_calls[0]
-    cat_entry = next(row for row in payload if row["position"] == 0 and "parent_id" not in row)
-    child_entry = next(row for row in payload if row.get("parent_id") == cat_entry["id"])
-    assert child_entry["position"] == 0
+    assert all("parent_id" not in row for row in payload)
+    created_cat = next(ch for ch in guild.categories if ch.name == "SORTED")
+    created_child = next(ch for ch in guild.channels if ch.name == "new-first")
+    assert created_child.category_id == created_cat.id
+    assert next(row for row in payload if row["id"] == created_child.id)["position"] == 0
 
     # 2. Safe mode blocks deletion; unsafe + confirmed executes deletion
     plan_del = {"operations": [{"op": "delete_channel", "channel_id": "3002", "name": "old-chat", "type": 0, "cost_seconds": 1.0, "label": "Delete old-chat"}]}
@@ -1244,7 +1246,8 @@ def test_cog_bulk_reorder_and_deletion_guard(temp_db):
     assert existing_ch.deleted is True
 
 
-def test_cog_bulk_reorder_splits_multi_parent_moves(temp_db):
+@pytest.mark.parametrize("cached,can_edit", [(True, True), (False, True), (True, False)])
+def test_cog_bulk_reorder_splits_multi_parent_moves(temp_db, cached, can_edit):
     """Discord 40009: KHÔNG được đổi parent_id của nhiều kênh trong 1 bulk call.
 
     Khi >= 1 kênh đổi danh mục thật sự: chuyển từng kênh qua http.edit_channel
@@ -1259,6 +1262,11 @@ def test_cog_bulk_reorder_splits_multi_parent_moves(temp_db):
     ch_b = FakeChannel(4012, "beta", 0, guild, category=cat_b, position=0)
     guild.categories.extend([cat_a, cat_b])
     guild.channels.extend([cat_a, cat_b, ch_a, ch_b])
+    if not cached:
+        guild.channels.clear()
+        guild.categories.clear()
+    if not can_edit:
+        guild._state.http.edit_channel = None
     _, cog = _new_cog(guild)
 
     plan = {
@@ -1284,14 +1292,23 @@ def test_cog_bulk_reorder_splits_multi_parent_moves(temp_db):
 
     # 2 kênh đổi danh mục → 2 lần PATCH riêng, đúng parent đích
     edits = guild._state.http.channel_edit_calls
-    assert len(edits) == 2, edits
-    by_id = {cid: kwargs for cid, kwargs in edits}
-    assert by_id[4011]["parent_id"] == 4002
-    assert by_id[4012]["parent_id"] == 4001
+    if can_edit:
+        assert len(edits) == 2, edits
+        by_id = {cid: kwargs for cid, kwargs in edits}
+        assert by_id[4011]["parent_id"] == 4002
+        assert by_id[4012]["parent_id"] == 4001
+        assert len(guild._state.http.bulk_calls) == 1
+    else:
+        assert not edits
+        assert len(guild._state.http.bulk_calls) == 3
+        moves = [rows for _, rows, _ in guild._state.http.bulk_calls[:-1]]
+        assert moves == [
+            [{"id": 4011, "position": 0, "parent_id": 4002}],
+            [{"id": 4012, "position": 0, "parent_id": 4001}],
+        ]
 
-    # Cuối cùng: ĐÚNG 1 bulk call khoá thứ tự, KHÔNG kèm parent_id nào
-    assert len(guild._state.http.bulk_calls) == 1
-    _, payload, _ = guild._state.http.bulk_calls[0]
+    # Final bulk call only orders channels; parent changes are always separate.
+    _, payload, _ = guild._state.http.bulk_calls[-1]
     assert all("parent_id" not in row for row in payload)
     assert {row["id"] for row in payload} == {4001, 4002, 4011, 4012}
 

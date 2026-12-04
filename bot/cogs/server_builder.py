@@ -1701,7 +1701,7 @@ class ServerBuilder(commands.Cog, name="ServerBuilder"):
                             parent = getattr(ch.category, "id", None)
                         current_parents[cid] = _as_id(parent)
                     for row in parent_rows:
-                        if row["id"] in current_parents and current_parents[row["id"]] != row["parent_id"]:
+                        if row["id"] not in current_parents or current_parents[row["id"]] != row["parent_id"]:
                             move_rows.append(row)
 
                 http_move: Any = getattr(http, "edit_channel", None) if http is not None else None
@@ -1733,7 +1733,14 @@ class ServerBuilder(commands.Cog, name="ServerBuilder"):
                         label_suffix=" → order",
                     )
                 else:
-                    await _send_bulk(payload)
+                    # Even unchanged parent_id fields must not be batched together.
+                    # If edit_channel is unavailable, move one channel per bulk call.
+                    for row in move_rows:
+                        await _send_bulk([row], label_suffix=f" → move #{row['id']}")
+                    await _send_bulk(
+                        [{"id": row["id"], "position": row["position"]} for row in payload],
+                        label_suffix=" → order",
+                    )
             return
 
         if op == "delete_role":

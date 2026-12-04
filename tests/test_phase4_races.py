@@ -270,3 +270,50 @@ def test_warn_has_role_hierarchy_guards():
     assert "interaction.guild.me.top_role" in src, (
         "/warn thiếu guard vai trò bot — auto-kick sẽ chạy bằng quyền của bot"
     )
+
+
+@pytest.mark.parametrize("case", ["success", "higher_role", "bot_role", "disabled"])
+async def test_ban_acknowledges_before_io_and_uses_followup(monkeypatch, case):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    from cogs import moderation
+
+    acknowledged = False
+
+    async def defer(**kwargs):
+        nonlocal acknowledged
+        acknowledged = True
+
+    async def module_enabled(*args):
+        assert acknowledged, "DB work must start after acknowledging the interaction"
+        return case != "disabled"
+
+    async def member_io(*args, **kwargs):
+        assert acknowledged, "DM/ban must run after acknowledging the interaction"
+
+    monkeypatch.setattr(moderation, "async_is_module_enabled", module_enabled)
+    monkeypatch.setattr(moderation, "async_get_guild_settings", AsyncMock(return_value={"language": "en"}))
+    user = SimpleNamespace(top_role=5)
+    member = SimpleNamespace(
+        top_role=6 if case == "higher_role" else 2,
+        mention="<@123>", send=AsyncMock(side_effect=member_io), ban=AsyncMock(side_effect=member_io),
+    )
+    interaction = SimpleNamespace(
+        user=user,
+        guild=SimpleNamespace(id=1, name="Test", owner=object(), me=SimpleNamespace(top_role=1 if case == "bot_role" else 10)),
+        response=SimpleNamespace(defer=AsyncMock(side_effect=defer), is_done=lambda: acknowledged, send_message=AsyncMock()),
+        followup=SimpleNamespace(send=AsyncMock()),
+    )
+    cog = moderation.Moderation(SimpleNamespace())
+    await moderation.Moderation.ban.callback(cog, interaction, member, delete_days=2)
+    interaction.response.defer.assert_awaited_once_with(thinking=True)
+    interaction.response.send_message.assert_not_awaited()
+    interaction.followup.send.assert_awaited_once()
+    if case == "success":
+        member.ban.assert_awaited_once()
+        assert member.ban.await_args.kwargs["delete_message_days"] == 2
+        assert "embed" in interaction.followup.send.await_args.kwargs
+    else:
+        member.send.assert_not_awaited()
+        member.ban.assert_not_awaited()
+        assert interaction.followup.send.await_args.kwargs["ephemeral"] is True

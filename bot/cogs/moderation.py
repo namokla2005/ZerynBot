@@ -55,9 +55,8 @@ class Moderation(commands.Cog):
         enabled = await async_is_module_enabled(str(interaction.guild.id), "moderation")
         if not enabled:
             s = await async_get_guild_settings(str(interaction.guild.id))
-            await interaction.response.send_message(
-                tr(s, "common.module_disabled", module="Moderation"), ephemeral=True
-            )
+            send = interaction.followup.send if interaction.response.is_done() else interaction.response.send_message
+            await send(tr(s, "common.module_disabled", module="Moderation"), ephemeral=True)
             return None
         return await async_get_guild_settings(str(interaction.guild.id))
 
@@ -94,13 +93,15 @@ class Moderation(commands.Cog):
     @app_commands.guild_only()
     async def ban(self, interaction: discord.Interaction, member: discord.Member,
                   reason: str = None, delete_days: app_commands.Range[int, 0, 7] = 0):
+        # Acknowledge before DB/DM/ban requests can exhaust Discord's 3-second deadline.
+        await interaction.response.defer(thinking=True)
         s = await self._check_module(interaction)
         if not s:
             return
         if member.top_role >= interaction.user.top_role and interaction.user != interaction.guild.owner:
-            return await interaction.response.send_message(tr(s, "mod.cannot_target_higher"), ephemeral=True)
+            return await interaction.followup.send(tr(s, "mod.cannot_target_higher"), ephemeral=True)
         if not interaction.guild.me.top_role > member.top_role:
-            return await interaction.response.send_message(tr(s, "mod.bot_role_too_low"), ephemeral=True)
+            return await interaction.followup.send(tr(s, "mod.bot_role_too_low"), ephemeral=True)
 
         reason_text = reason or tr(s, "mod.no_reason")
         try:
@@ -112,7 +113,7 @@ class Moderation(commands.Cog):
             description=f"{e('zb_ban')} " + tr(s, "mod.ban_success", user=member.mention, reason=reason_text),
             color=config.COLOR_ERROR,
         )
-        await interaction.response.send_message(embed=embed)
+        await interaction.followup.send(embed=embed)
 
     # ─── /unban ─────────────────────────────────────────────────────────
     @app_commands.command(name="unban", description="Unban a user by ID")
