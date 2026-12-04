@@ -11,9 +11,14 @@ packages. Nothing in this directory deploys or changes DNS automatically.
 - Deploy as a **Worker route over the existing Cloudflare origin/tunnel**, not an
   apex Worker Custom Domain. Keep the existing DNS and Termux origin unchanged.
   Parent deployment automation owns account IDs, environment values and routes.
-- Route only the public surface: exact apex `/`, `/docs*`, `/tos*`, `/privacy*`,
-  `/commands*`, `/public-language/*`, `/static/*`. Wildcard routing is broader
-  than the code's allowlist: `/docs/private` still passes through untouched.
+- Route public prefixes `/docs*`, `/tos*`, `/privacy*`, `/commands*`,
+  `/public-language/*` and `/static/*`. The deployed apex catch-all also handles
+  root URLs containing tracking queries, which an exact `/` route misses.
+  **More-specific script-null bypass routes** exclude `/api/*`, `/dashboard*`,
+  `/admin*`, `/login*`, `/logout*`, `/callback*`, `/invite*`, `/health*`,
+  `/support*` and `/ui/*` before the catch-all. Every route has
+  `request_limit_fail_open=true`; exhaustion bypasses the Worker instead of
+  serving Error 1027. The code's exact allowlist still protects all other paths.
   Preview on a workers.dev endpoint can exercise the public upstream, but cannot
   validate the same-zone Termux fallback contract. Verify that on the routed
   hostname before enabling production traffic.
@@ -79,3 +84,53 @@ Tests run the real module and native Node Request/Response objects with the
 network transport replaced by contract assertions. They do not prove a deployed
 route, origin tunnel, CDN caching behavior or live Vercel output; those are rollout
 checks for the deployment owner.
+
+## Verified deployment
+
+See `deployment.json` for the account/project IDs, source hash, route IDs and
+production origin. These are public resource identifiers, not credentials.
+
+- Vercel project `zeryn-public` is Git-linked to `namokla2005/ZerynBot`, branch
+  `main`, root `public_site`; no serverless functions or Termux credentials.
+- Public content is live at `https://zerynbot.id.vn`. The Vercel origin serves
+  `https://zeryn-public.vercel.app/vi/index.html` and the other locale files.
+- All 24 production page/locale combinations returned HTTP 200, the edge marker,
+  and SHA-256 matching the committed export; none set a Flask session cookie.
+- Root tracking queries and public language redirects were verified live.
+- `/login` remained 200 from Flask, `/dashboard` redirected to `/login`, an
+  unauthenticated API read remained 401, and `POST /docs` remained 405. A missing
+  static-file probe returned the original Flask 404, proving routed fallback.
+- Existing DNS records, SSH tunnel and mail records were not modified.
+- Termux's export freshness check passed on Linux. Bot PID 6748 and BotRaphael
+  PIDs 5230/12786 stayed unchanged; no bot restart was needed for this rollout.
+- Local integrated suite: 1473 passed, 1 skipped; focused final exporter/edge
+  suite: 11 passed; Node routing suite: 10 passed. The skip requires Linux /proc.
+- Live desktop/mobile checks found no broken images or horizontal overflow on
+  landing/docs. Cloudflare's injected analytics beacon is blocked by the existing
+  Flask-matched CSP; application/theme scripts still load. Do not widen CSP merely
+  to hide that analytics warning.
+
+### Updating content
+
+1. Edit the original templates/locales/catalog/assets, not generated HTML.
+2. Run `python scripts/build_public_site.py`, then `--check` and the test suite.
+3. Commit the exporter output and push `main`; Git-linked Vercel deploys it.
+4. Allow up to 300 seconds for upstream edge cache freshness; verify the public
+   marker and exact content, plus private-route bypasses. Worker code changes
+   require a separate Worker upload and settings readback.
+
+### Rollback and limits
+
+Remove only the eight Worker-attached route IDs listed in `deployment.json`,
+checking each current script/pattern before deletion. The ten null-script bypass
+routes can remain as no-ops or be removed by their recorded IDs. Existing origin
+DNS immediately continues serving Flask; do not change tunnel/DNS or stop the bot.
+Verify `/health`, public pages and OAuth/session routing after rollback.
+
+All 18 routes were read back with `request_limit_fail_open=true`; Workers Free
+quota exhaustion bypasses this Worker. Public pages then remain available through
+Flask, but `/public-language/*` can return Flask 404 and fallback pages may use a
+different session language. Upstream failure similarly changes language behavior.
+Public navbar content is intentionally anonymous even for logged-in users; the
+actual signed dashboard session remains on Termux. `www` remains on the original
+tunnel and was not migrated. No CPU/RAM reduction percentage was measured.

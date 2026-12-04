@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "public_origin": "https://zerynbot.id.vn",
+  "vercel": {
+    "team_id": "team_WyBOuSrZWOT6f8sVcfjL4G8U",
+    "project_id": "prj_p5Tmy5xOnjBbITPD8RVQ8hdTpsKg",
+    "project_name": "zeryn-public",
+    "root_directory": "public_site",
+    "origin": "https://zeryn-public.vercel.app",
+    "initial_deployment_id": "dpl_6yaRZoP1fibdT3ipuxjpUCa4ki7B",
+    "source_revision": "16de07d238c3de884eb9e4bf1f70446ee2866f5f"
+  },
+  "cloudflare": {
+    "account_id": "ae8586a57220cc50ca9671f0537b9d9c",
+    "zone_id": "817a1b04d42b367f8e4a8b56e24149e9",
+    "worker": "zeryn-public-edge",
+    "worker_source_sha256": "ee26cfbc1682e3afaddad897f5bbcebe69280ff23a29b09f8ac65f446b6de164",
+    "preview": "https://zeryn-public-edge.zerynbot-edge.workers.dev",
+    "compatibility_date": "2025-01-01",
+    "request_limit_fail_open": true,
+    "worker_routes": {
+      "zerynbot.id.vn/": "ba96da031358429f955151f582b0e56e",
+      "zerynbot.id.vn/*": "724e53e24e9341859fc27702ffa27730",
+      "zerynbot.id.vn/docs*": "490dd34651e443cfa93e40fdf8ecec89",
+      "zerynbot.id.vn/tos*": "7ee2b85a80b245e19faf589fb082eaa0",
+      "zerynbot.id.vn/privacy*": "8433e9d9977e4e16939d5620d363ba0b",
+      "zerynbot.id.vn/commands*": "19ad2ae98ef74a8aa854c5326befb40f",
+      "zerynbot.id.vn/public-language/*": "7cf467e778e84b52829cce4093b42b55",
+      "zerynbot.id.vn/static/*": "0c85cd905fcb447ea52f4aeca2ac8780"
+    },
+    "dynamic_bypass_routes": {
+      "zerynbot.id.vn/api/*": "3fdf3a7d20dc49a2a5a72ec8f6575f1c",
+      "zerynbot.id.vn/dashboard*": "3dcef32d78d54eb090165c8515946903",
+      "zerynbot.id.vn/admin*": "98709968e1fe458e9487387499c4a4c6",
+      "zerynbot.id.vn/login*": "e4b552ef15bf4bfaae7839a821a795f2",
+      "zerynbot.id.vn/logout*": "69bae8cf2e044ba8a790394704d4bb57",
+      "zerynbot.id.vn/callback*": "8d19c52dd56a44cbbb5b34b3a7c21a44",
+      "zerynbot.id.vn/invite*": "81f92dbd20624514b222f2eaf3679e14",
+      "zerynbot.id.vn/health*": "35af9a72f8f243b5aab611d0397eec8c",
+      "zerynbot.id.vn/support*": "f4824a8c4c7b4e6ba4c88163c2d5e068",
+      "zerynbot.id.vn/ui/*": "f3600ba3e7a641ec9e948b29b643520d"
+    }
+  }
+}
