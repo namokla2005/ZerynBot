@@ -2175,5 +2175,7 @@
   "theme.to_light": "Claro",
   "theme.to_dark": "Oscuro",
   "theme.auto": "Auto",
-  "theme.tooltip": "Cambiar tema (Claro / Oscuro / Auto)"
+  "theme.tooltip": "Cambiar tema (Claro / Oscuro / Auto)",
+  "embeds.image_preview_failed": "No se puede previsualizar esta imagen. Comprueba la URL, el formato y el tamaño.",
+  "automod.spam_text_flood": "Spam de texto (demasiadas marcas superpuestas o líneas repetidas en un mensaje)"
 }

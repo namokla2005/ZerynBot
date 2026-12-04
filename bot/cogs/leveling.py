@@ -156,20 +156,18 @@ class Leveling(commands.Cog):
             return
             
         settings = await async_get_leveling_settings(guild_id)
-        user_data = await async_get_user_level(guild_id, str(message.author.id))
-        
         now = time.time()
-        last_msg_at = user_data.get("last_message_at", 0)
-        
-        # 60s cooldown for message XP
-        if now - last_msg_at < 60:
+        low, high = settings.get("message_xp_min", 15), settings.get("message_xp_max", 25)
+        if any(type(value) is not int or not 0 <= value <= 2**63 - 1 for value in (low, high)) or low > high:
+            log.warning("[Leveling] Invalid message XP configuration for guild %s; award skipped", guild_id)
             return
-            
-        xp_gain = random.randint(settings.get("message_xp_min", 15), settings.get("message_xp_max", 25))
+        xp_gain = random.randint(low, high)
         result = await async_add_user_xp(
             guild_id, str(message.author.id), xp_gain,
-            level_from_xp=calc_level_from_xp, last_message_at=now,
+            level_from_xp=calc_level_from_xp, last_message_at=now, message_cooldown=60,
         )
+        if result is None:
+            return
         old_level, new_level = result["old_level"], result["level"]
         
         if new_level > old_level:
@@ -202,7 +200,10 @@ class Leveling(commands.Cog):
 
                 settings = await async_get_leveling_settings(guild_id)
                 voice_xp_gain = settings.get("voice_xp", 10)
-                if voice_xp_gain <= 0:
+                if type(voice_xp_gain) is not int or not 0 <= voice_xp_gain <= 2**63 - 1:
+                    log.warning("[Leveling] Invalid voice XP configuration for guild %s; award skipped", guild_id)
+                    continue
+                if voice_xp_gain == 0:
                     continue
 
                 now = time.time()

@@ -10,7 +10,7 @@ import sys, os, asyncio
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 import discord
-from discord.ext import commands
+from discord.ext import commands, tasks
 from discord import app_commands
 from datetime import datetime, timezone
 import config
@@ -18,7 +18,7 @@ from database import (
     async_get_guild_settings, async_is_module_enabled,
     async_get_tempvoice_settings, async_add_active_temp_channel,
     async_remove_active_temp_channel, async_get_active_temp_channel,
-    async_update_temp_channel_lock
+    async_update_temp_channel_lock, get_active_temp_channels
 )
 from i18n import tr
 try:
@@ -43,7 +43,9 @@ class RenameVoiceModal(discord.ui.Modal):
         self.add_item(self.new_name)
 
     async def on_submit(self, interaction: discord.Interaction):
-        gs = await async_get_guild_settings(str(interaction.guild.id)) if interaction.guild else None
+        gs = await _authorize_modal(interaction, self.channel)
+        if gs is None:
+            return
         try:
             await self.channel.edit(name=self.new_name.value)
             await interaction.response.send_message(
@@ -69,6 +71,9 @@ class LimitVoiceModal(discord.ui.Modal):
         self.add_item(self.limit_input)
 
     async def on_submit(self, interaction: discord.Interaction):
+        gs = await _authorize_modal(interaction, self.channel)
+        if gs is None:
+            return
         try:
             val = int(self.limit_input.value)
             if val < 0 or val > 99:
@@ -102,6 +107,15 @@ class TempVoiceControlView(discord.ui.View):
     async def _resolve(interaction: discord.Interaction):
         """Trả về (channel, owner_id, settings); channel=None nếu không hợp lệ."""
         settings = await async_get_guild_settings(str(interaction.guild.id)) if interaction.guild else {}
+        if not interaction.guild:
+            return None, None, settings
+        enabled = await async_is_module_enabled(str(interaction.guild.id), "tempvoice")
+        tv_settings = await async_get_tempvoice_settings(str(interaction.guild.id))
+        if not enabled or not tv_settings.get("enabled"):
+            await interaction.response.send_message(
+                tr(settings, "common.module_disabled", module="TempVoice"), ephemeral=True
+            )
+            return None, None, settings
 
         channel = None
         voice_state = getattr(interaction.user, "voice", None)
@@ -116,8 +130,17 @@ class TempVoiceControlView(discord.ui.View):
             )
             return None, None, settings
 
+        # A panel belongs to the voice-channel message where it was posted. Never
+        # redirect an old panel to a different room just because its owner moved.
+        if interaction.channel is None or interaction.channel.id != channel.id:
+            await interaction.response.send_message(
+                tr(settings, "tempvoice.not_owner"), ephemeral=True
+            )
+            return None, None, settings
+
         active = await async_get_active_temp_channel(str(channel.id))
-        if not active:
+        if (not active or str(active.get("guild_id")) != str(interaction.guild.id)
+                or channel.guild.id != interaction.guild.id):
             await interaction.response.send_message(
                 tr(settings, "tempvoice.not_owner"), ephemeral=True
             )
@@ -125,7 +148,8 @@ class TempVoiceControlView(discord.ui.View):
 
         return channel, str(active.get("owner_id") or ""), settings
 
-    async def _authorize(self, interaction: discord.Interaction, owner_id: str, settings: dict) -> bool:
+    @staticmethod
+    async def _authorize(interaction: discord.Interaction, owner_id: str, settings: dict) -> bool:
         """Chỉ chủ phòng (hoặc Admin) được dùng nút."""
         if owner_id == str(interaction.user.id):
             return True
@@ -197,12 +221,71 @@ class TempVoiceControlView(discord.ui.View):
         await interaction.response.send_modal(RenameVoiceModal(channel, s))
 
 
+async def _authorize_modal(interaction, original_channel):
+    """A modal is stale UI: reload toggles, tracking and ownership at submission."""
+    channel, owner_id, settings = await TempVoiceControlView._resolve(interaction)
+    if channel is None:
+        return None
+    if channel.id != original_channel.id or channel.guild.id != original_channel.guild.id:
+        await interaction.response.send_message(tr(settings, "tempvoice.not_owner"), ephemeral=True)
+        return None
+    if not await TempVoiceControlView._authorize(interaction, owner_id, settings):
+        return None
+    return settings
+
+
 class TempVoice(commands.Cog):
     """Module quản lý Kênh Voice Tạm Thời (Join-to-Create Voice Hub)."""
 
     def __init__(self, bot: commands.Bot):
         self.bot = bot
         self._creating_lock = set()
+        self._deleting_lock = set()
+        self._cleanup_cursor = 0
+
+    async def cog_load(self):
+        self.cleanup_empty_channels.start()
+
+    def cog_unload(self):
+        self.cleanup_empty_channels.cancel()
+
+    @tasks.loop(seconds=60)
+    async def cleanup_empty_channels(self):
+        """One bounded, rotating retry batch on the bot loop; DB rows survive reloads."""
+        try:
+            pending = []
+            for guild in self.bot.guilds:
+                rows = await asyncio.to_thread(get_active_temp_channels, str(guild.id))
+                pending.extend((guild, row) for row in rows)
+            pending.sort(key=lambda item: (str(item[0].id), str(item[1]["channel_id"])))
+            if not pending:
+                self._cleanup_cursor = 0
+                return
+            start = self._cleanup_cursor % len(pending)
+            count = min(25, len(pending))
+            self._cleanup_cursor = (start + count) % len(pending)
+            for offset in range(count):
+                guild, row = pending[(start + offset) % len(pending)]
+                channel_id = str(row["channel_id"])
+                try:
+                    channel = guild.get_channel(int(channel_id))
+                    if channel is None:
+                        # Cache absence is NOT proof of deletion. Confirm with REST.
+                        try:
+                            channel = await guild.fetch_channel(int(channel_id))
+                        except discord.NotFound:
+                            await async_remove_active_temp_channel(channel_id)
+                            continue
+                    await self._delete_empty_channel(channel)
+                except Exception as exc:
+                    print(f"[TempVoice] Cleanup retry {channel_id} failed: {exc}")
+        except Exception as exc:
+            # A DB outage must not permanently stop the maintenance loop.
+            print(f"[TempVoice] Cleanup scan failed: {exc}")
+
+    @cleanup_empty_channels.before_loop
+    async def before_cleanup_empty_channels(self):
+        await self.bot.wait_until_ready()
 
     async def cog_check(self, ctx: commands.Context) -> bool:
         if not ctx.guild:
@@ -228,9 +311,12 @@ class TempVoice(commands.Cog):
             return
 
         guild = member.guild
+        # Cleanup is independent of both creation toggles, including after disable.
+        if before.channel and before.channel != after.channel:
+            await self._delete_empty_channel(before.channel)
+
         if not await async_is_module_enabled(str(guild.id), "tempvoice"):
             return
-
         tv_settings = await async_get_tempvoice_settings(str(guild.id))
         if not tv_settings.get("enabled"):
             return
@@ -286,17 +372,24 @@ class TempVoice(commands.Cog):
             finally:
                 self._creating_lock.discard(member.id)
 
-        # 2. Thành viên rời kênh voice tạm -> Nếu 0 người thì xóa kênh
-        if before.channel and before.channel != after.channel:
-            active_info = await async_get_active_temp_channel(str(before.channel.id))
-            if active_info:
-                # Kiểm tra số lượng thành viên thực tế còn lại trong voice
-                if len(before.channel.members) == 0:
-                    try:
-                        await async_remove_active_temp_channel(str(before.channel.id))
-                        await before.channel.delete(reason="TempVoice: Không còn thành viên trong phòng")
-                    except Exception as e:
-                        print(f"[TempVoice] Error deleting empty voice channel: {e}")
+    async def _delete_empty_channel(self, channel):
+        """Keep the durable row on failure; only a successful DELETE/404 removes it."""
+        channel_id = str(channel.id)
+        if channel_id in self._deleting_lock:
+            return
+        self._deleting_lock.add(channel_id)
+        try:
+            if not await async_get_active_temp_channel(channel_id) or channel.members:
+                return
+            try:
+                await channel.delete(reason="TempVoice: empty channel cleanup")
+            except discord.NotFound:
+                pass
+            await async_remove_active_temp_channel(channel_id)
+        except Exception as exc:
+            print(f"[TempVoice] Error deleting empty voice channel: {exc}")
+        finally:
+            self._deleting_lock.discard(channel_id)
 
     # ─── Slash Commands for TempVoice ──────────────────────────────────────────
     voice_group = app_commands.Group(name="voice", description="Lệnh điều khiển phòng Voice cá nhân")

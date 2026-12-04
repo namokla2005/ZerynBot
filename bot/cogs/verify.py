@@ -107,6 +107,12 @@ class VerifyView(discord.ui.View):
             await interaction.response.send_message(tr(gs, "verify.lenh_nay_chi_dung_trong"), ephemeral=True)
             return
 
+        if not await async_is_module_enabled(str(guild.id), "verify"):
+            await interaction.response.send_message(
+                tr(gs, "verify.module_verify_dang_tat"), ephemeral=True
+            )
+            return
+
         try:
             s = await async_get_verify_settings(str(guild.id))
         except Exception as exc:  # bảo hiểm nếu DB lỗi
@@ -218,6 +224,12 @@ class Verify(commands.Cog, name="Verify"):
         self.bot = bot
 
     async def cog_check(self, ctx: commands.Context) -> bool:
+        if not ctx.guild:
+            return False
+        # Disabling must remain available to restore hard-gate overrides/pending roles.
+        # Existing manage_roles checks on the command still apply.
+        if getattr(getattr(ctx, "command", None), "name", None) == "disable":
+            return True
         gs = await async_get_guild_settings(str(ctx.guild.id)) if ctx.guild else None
         if not await async_is_module_enabled(str(ctx.guild.id), "verify"):
             await ctx.send(tr(gs, "verify.module_verify_dang_tat"), ephemeral=True)
@@ -564,6 +576,8 @@ class Verify(commands.Cog, name="Verify"):
         if member.bot:
             return
         guild_id = str(member.guild.id)
+        if not await async_is_module_enabled(guild_id, "verify"):
+            return
         try:
             s = await async_get_verify_settings(guild_id)
         except Exception as exc:

@@ -152,6 +152,7 @@
           <div class="embed-box" id="prev-bar">
             <!-- Thumbnail -->
             <img class="preview-thumbnail" id="prev-thumbnail" src="" alt="" style="display:none">
+            <span id="prev-thumbnail-error" role="status" hidden>{{ t('embeds.image_preview_failed') }}</span>
             <!-- Author -->
             <div class="embed-author-row" id="prev-author" style="display:none">
               <span class="embed-author-name"></span>
@@ -164,9 +165,11 @@
             <div class="preview-fields" id="prev-fields" style="display:none"></div>
             <!-- Image -->
             <img class="preview-image" id="prev-image" src="" alt="" style="display:none">
+            <span id="prev-image-error" role="status" hidden>{{ t('embeds.image_preview_failed') }}</span>
             <!-- Footer -->
             <div class="preview-footer" id="prev-footer" style="display:none">
               <img class="preview-footer-icon" id="prev-footer-icon" src="" alt="">
+            <span id="prev-footer-icon-error" role="status" hidden>{{ t('embeds.image_preview_failed') }}</span>
               <span id="prev-footer-text"></span>
             </div>
           </div>
@@ -219,5 +222,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="{{ url_for('static', filename='js/embed_builder.js') }}?v=13.0"></script>
+<script src="{{ url_for('static', filename='js/embed_builder.js') }}?v=14.0"></script>
 {% endblock %}

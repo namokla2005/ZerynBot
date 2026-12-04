@@ -2,7 +2,8 @@
 """Watchdog giám sát cloudflared — trước đây tunnel chết thì web tắt im lặng.
 
 Test chạy CHÍNH các hàm trong scripts/watchdog.sh (không phải bản copy), trong một
-sandbox có `cloudflared` giả nằm trên PATH.
+sandbox with mocked launches, sleeps, ownership bridge and signals. No real tunnel
+or foreign process is launched or stopped.
 """
 import shutil
 import subprocess
@@ -17,7 +18,7 @@ needs_bash = pytest.mark.skipif(not BASH, reason="cần bash (Termux/CI Linux)")
 
 def _functions() -> str:
     script = (ROOT / "scripts" / "watchdog.sh").read_text(encoding="utf-8").replace("\r\n", "\n")
-    start = script.index("pid_is() {")
+    start = script.index("pid_role() {")
     end = script.index("# ─── Đảm bảo duy nhất 1 watchdog chạy")
     return script[start:end]
 
@@ -34,10 +35,9 @@ def _tunnel_vars() -> str:
 def sandbox(tmp_path):
     (tmp_path / "data").mkdir()
     (tmp_path / "bin").mkdir()
-    fake = tmp_path / "bin" / "fake-cloudflared"   # tên chứa "cloudflared" để pid_is khớp
-    # LF, không phải CRLF: `#!/bin/sh` + `sleep 60\r` làm /bin/sh thoát ngay với
-    # "invalid number" trên Linux/Termux (và Git Bash trên Windows cũng vậy).
-    fake.write_bytes(b"#!/bin/sh\nsleep 60\n")
+    fake = tmp_path / "bin" / "fake-cloudflared"
+    # Only command -v sees this sentinel. The launch fake must intercept it.
+    fake.write_bytes(b"#!/bin/sh\nexit 97\n")
     fake.chmod(0o755)
     (tmp_path / ".env").write_text("CLOUDFLARED_TOKEN=tok-abc-123\n")
     return tmp_path
@@ -48,14 +48,46 @@ def _run(sandbox, body: str) -> subprocess.CompletedProcess:
         f'cd "{sandbox.as_posix()}"\n'
         f'export PATH="{sandbox.as_posix()}/bin:$PATH"\n'
         f'export CLOUDFLARED_BIN="{sandbox.as_posix()}/bin/fake-cloudflared"\n'
+        'unset CLOUDFLARED_TOKEN\n'
         + _tunnel_vars()
         + "\n"
         + _functions()
+        + r'''
+# Keep the real shell functions, but never import the live lifecycle module in a
+# child interpreter, start a service, or send a signal. Registry = fake identity.
+python() {
+    [ "$1" = "-c" ] || return 90
+    printf '%s:%s\n' "$3" "$4" >> data/bridge.calls
+    [ "$4" = tunnel ] || return 91
+    [ -f data/owned.identity ] || return 1
+    [ "$3" = "$(cat data/owned.identity)" ] || return 1
+    case "$2" in
+        *main._owned_process_identity*) return 0 ;;
+        *main._kill_gracefully*)
+            printf '%s:%s:%s\n' "$3" "$4" "$5" >> data/stopped.calls
+            rm -f data/owned.identity
+            return 0 ;;
+        *) return 92 ;;
+    esac
+}
+nohup() {
+    [ "$1" = env ] && [ "$2" = "TUNNEL_TOKEN=tok-abc-123" ] &&
+    [ "$3" = "$CLOUDFLARED_BIN" ] && [ "$4" = tunnel ] && [ "$5" = run ] || return 93
+    # The background shell job terminates immediately; it is not a real service.
+    printf '%s\n' "$BASHPID" > data/owned.identity
+    printf 'launch\n' >> data/launch.calls
+}
+sleep() { wait; }
+kill() { printf 'FORBIDDEN_SIGNAL\n' >> data/unsafe.calls; return 94; }
+'''
         + "\n"
         + body
     )
-    return subprocess.run([BASH, "-c", script], capture_output=True, text=True,
-                          encoding="utf-8", errors="replace", timeout=60)
+    assert BASH is not None
+    result = subprocess.run([BASH, "-c", script], capture_output=True, text=True,
+                            encoding="utf-8", errors="replace", timeout=60)
+    assert not (sandbox / "data" / "unsafe.calls").exists(), "real signal path attempted"
+    return result
 
 
 # ─── Guard nguồn ─────────────────────────────────────────────────────────────
@@ -86,21 +118,42 @@ pid2=$(cat data/cloudflared.pid)
 echo "pid1=$pid1 pid2=$pid2"
 """)
     assert r.returncode == 0, r.stderr
-    assert "pid1=" in r.stdout and "pid1=" in r.stdout
+    assert "pid1=" in r.stdout and "pid2=" in r.stdout
+    assert (sandbox / "data" / "launch.calls").read_text().splitlines() == ["launch"]
     pid1 = r.stdout.split("pid1=")[1].split()[0]
     pid2 = r.stdout.split("pid2=")[1].strip()
     assert pid1 == pid2, f"lần gọi thứ hai đã spawn thêm cloudflared: {pid1} -> {pid2}"
 
 
 @needs_bash
+def test_path_binary_is_resolved_before_launch(sandbox):
+    r = _run(sandbox, r'''
+export PATH="$PWD/bin:$PATH"
+export CLOUDFLARED_BIN=fake-cloudflared
+nohup() {
+    case "$3" in
+        /*|?:/*) ;;
+        *) echo RELATIVE_BINARY >&2; return 96 ;;
+    esac
+    [ "${3##*/}" = fake-cloudflared ] || return 97
+    printf '%s\n' "$BASHPID" > data/owned.identity
+    printf 'launch\n' >> data/launch.calls
+}
+ensure_tunnel || exit 8
+ensure_tunnel || exit 9
+''')
+    assert r.returncode == 0, r.stderr
+    assert (sandbox / "data/launch.calls").read_text().splitlines() == ["launch"]
+
+
+@needs_bash
 def test_foreign_pid_is_not_mistaken_for_the_tunnel(sandbox):
     """Sau reboot, PID trong file có thể là tiến trình khác — phải spawn tunnel mới."""
     r = _run(sandbox, """
-sleep 30 & foreign=$!                # tien trinh la, cmdline KHONG chua 'cloudflared'
-echo $foreign > data/cloudflared.pid
+foreign=424242                     # synthetic foreign PID, never a live process
+printf '%s\n' "$foreign" > data/cloudflared.pid
 ensure_tunnel
 new=$(cat data/cloudflared.pid)
-kill -9 $foreign 2>/dev/null
 [ "$new" != "$foreign" ] || { echo "VAN_DUNG_PID_LA"; exit 4; }
 pid_is "$new" cloudflared && echo "OK_DA_TAO_TUNNEL"
 """)
@@ -120,6 +173,21 @@ echo "DA_DUNG"
 """)
     assert r.returncode == 0, r.stderr
     assert "DA_DUNG" in r.stdout
+    stopped = (sandbox / "data" / "stopped.calls").read_text().splitlines()
+    assert len(stopped) == 1 and stopped[0].endswith(":tunnel:3")
+    assert not (sandbox / "data" / "owned.identity").exists()
+
+
+@needs_bash
+def test_stop_tunnel_rejects_foreign_pid(sandbox):
+    r = _run(sandbox, '''
+printf '424242\\n' > data/cloudflared.pid
+stop_tunnel
+[ ! -f data/cloudflared.pid ] || exit 7
+''')
+    assert r.returncode == 0, r.stderr
+    assert not (sandbox / "data" / "stopped.calls").exists()
+    assert not (sandbox / "data" / "launch.calls").exists()
 
 
 @needs_bash

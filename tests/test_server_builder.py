@@ -22,6 +22,18 @@ for _p in (str(ROOT), str(ROOT / "bot")):
 from conftest import MOCK_GUILD_ID, MOCK_USER_ID, authed_client, login, set_csrf_token  # noqa: E402
 
 
+@pytest.fixture(autouse=True)
+def _isolate_builder_settings_cache():
+    # temp_db switches SQLite files, but guild settings are cached by guild ID.
+    # Successful binding tests must not leak their settings to the next DB/test.
+    from cache import cache
+    cache.clear()
+    try:
+        yield
+    finally:
+        cache.clear()
+
+
 def _import_engine():
     try:
         import server_builder_engine as sbe
@@ -938,6 +950,10 @@ class FakeChannel:
         self.deleted = False
         self.set_perm_calls = []
 
+    def permissions_for(self, member):
+        # Authorized fixtures expose live channel rights; denial tests override this.
+        return member.guild_permissions
+
     async def edit(self, **kwargs):
         self.edits.append(kwargs)
         if "name" in kwargs:
@@ -1122,11 +1138,24 @@ def _new_cog(guild):
     return sb_cog, cog
 
 
+def _authorized_builder_guild(*args, **kwargs):
+    """Opt in to a present, non-admin actor; bare FakeGuild stays unauthorized."""
+    guild = FakeGuild(*args, **kwargs)
+    permissions = discord.Permissions.all()
+    permissions.administrator = False
+    guild._members[111] = types.SimpleNamespace(
+        id=111, guild_permissions=permissions,
+        top_role=FakeRole(9111, "Builder", position=100),
+        roles=[guild.default_role],
+    )
+    return guild
+
+
 def test_cog_executes_4cat_preset_verify_gate_fallback_and_bindings(temp_db):
     import database as db
     sbe = _import_engine()
 
-    guild = FakeGuild(features=(), bitrate_limit=96000)  # non-COMMUNITY -> type 5 falls back to 0
+    guild = _authorized_builder_guild(features=(), bitrate_limit=96000)  # non-COMMUNITY -> type 5 falls back to 0
     pending_role = FakeRole(5001, "Unverified", position=1)
     guild.roles.append(pending_role)
     db.upsert_guild(str(guild.id), language="en")
@@ -1178,7 +1207,7 @@ def test_cog_executes_4cat_preset_verify_gate_fallback_and_bindings(temp_db):
     assert "chat-chung" in cached_names
 
     # COMMUNITY guild preserves Announcement (news=True)
-    comm_guild = FakeGuild(gid=999999999999999998, features=("COMMUNITY",), bitrate_limit=96000)
+    comm_guild = _authorized_builder_guild(gid=999999999999999998, features=("COMMUNITY",), bitrate_limit=96000)
     comm_tree = {
         "roles": [],
         "categories": [{"temp_id": "c", "name": "INFO", "channels": [{"temp_id": "n", "name": "news", "type": 5}]}],
@@ -1197,7 +1226,7 @@ def test_cog_executes_4cat_preset_verify_gate_fallback_and_bindings(temp_db):
 def test_cog_bulk_reorder_and_deletion_guard(temp_db):
     import database as db
 
-    guild = FakeGuild()
+    guild = _authorized_builder_guild()
     existing_cat = FakeCategory(3001, "OLD", guild, position=0)
     existing_ch = FakeChannel(3002, "old-chat", 0, guild, category=existing_cat, position=0)
     guild.categories.append(existing_cat)
@@ -1255,7 +1284,7 @@ def test_cog_bulk_reorder_splits_multi_parent_moves(temp_db, cached, can_edit):
     """
     import database as db
 
-    guild = FakeGuild()
+    guild = _authorized_builder_guild()
     cat_a = FakeCategory(4001, "CAT-A", guild, position=0)
     cat_b = FakeCategory(4002, "CAT-B", guild, position=1)
     ch_a = FakeChannel(4011, "alpha", 0, guild, category=cat_a, position=0)
@@ -1263,6 +1292,9 @@ def test_cog_bulk_reorder_splits_multi_parent_moves(temp_db, cached, can_edit):
     guild.categories.extend([cat_a, cat_b])
     guild.channels.extend([cat_a, cat_b, ch_a, ch_b])
     if not cached:
+        # Keep resource authorization available independently of the reorder cache.
+        resources = {ch.id: ch for ch in guild.channels}
+        guild.get_channel = resources.get
         guild.channels.clear()
         guild.categories.clear()
     if not can_edit:
@@ -1317,7 +1349,7 @@ def test_cog_create_role_succeeds_when_bot_top_role_position_is_1(temp_db):
     import database as db
 
     # Fresh guild where bot role position == 1 and Moderator target position == 1
-    fresh_guild = FakeGuild(gid=999999999999999997, bot_top_pos=1)
+    fresh_guild = _authorized_builder_guild(gid=999999999999999997, bot_top_pos=1)
     _, cog = _new_cog(fresh_guild)
     plan_fresh = {
         "operations": [
@@ -1357,7 +1389,7 @@ def test_cog_create_role_succeeds_when_bot_top_role_position_is_1(temp_db):
     assert mod_role in fresh_guild.categories[0].overwrites
 
     # Guild with bot_top_pos=5 clamps desired position=10 to 4
-    mid_guild = FakeGuild(gid=999999999999999996, bot_top_pos=5)
+    mid_guild = _authorized_builder_guild(gid=999999999999999996, bot_top_pos=5)
     _, mid_cog = _new_cog(mid_guild)
     plan_clamp = {
         "operations": [
@@ -1384,7 +1416,7 @@ def test_cog_create_role_succeeds_when_bot_top_role_position_is_1(temp_db):
 def test_cog_rename_deferral_429_paused_rl_and_cancel(temp_db):
     import database as db
 
-    guild = FakeGuild()
+    guild = _authorized_builder_guild()
     ch = FakeChannel(2001, "old-name", 0, guild)
     guild.channels.append(ch)
     _, cog = _new_cog(guild)
@@ -1467,6 +1499,43 @@ def test_cog_rename_deferral_429_paused_rl_and_cancel(temp_db):
     assert len(paused_then_cancelled) == 1
     assert elapsed < 5.0
     assert db.get_server_builder_job(j3["id"])["status"] == "cancelled"
+
+
+@pytest.mark.parametrize("actor_state", ["missing", "revoked"])
+@pytest.mark.parametrize("operation", [
+    {"op": "create_role", "temp_id": "forbidden", "name": "Forbidden"},
+    {"op": "update_role", "role_id": "5301", "changes": {"name": "Forbidden"}},
+    {"op": "bulk_reorder_roles", "items": [{"id": "5301", "position": 2}]},
+    {"op": "delete_role", "role_id": "5301"},
+])
+def test_cog_role_gates_deny_each_operation_and_stop(temp_db, actor_state, operation):
+    import database as db
+
+    guild = _authorized_builder_guild()
+    role = FakeRole(5301, "Existing", position=4, guild=guild)
+    guild.roles.append(role)
+    if actor_state == "missing":
+        guild._members.clear()
+    else:
+        guild._members[111].guild_permissions.manage_roles = False
+    _, cog = _new_cog(guild)
+    # A later otherwise-authorized channel operation must remain unattempted.
+    operations = [operation, {"op": "create_channel", "name": "unattempted", "type": 0}]
+    job = db.create_server_builder_job(
+        str(guild.id), "111", {"operations": operations},
+        {"safe_mode": False, "confirm_deletions": True,
+         "auto_bind_modules": False, "send_guides": False}, 2, 2.0,
+    )
+    asyncio.run(cog._execute_job(asyncio.run(db.async_claim_next_server_builder_job())))
+    done = db.get_server_builder_job(job["id"])
+    assert done["status"] == "failed"
+    assert done["failed_steps"] == done["completed_steps"] == 1
+    assert "1 operation(s) unattempted" in done["error_message"]
+    expected = "no longer a guild member" if actor_state == "missing" else "no longer holds manage_roles"
+    assert any(expected in entry["message"] for entry in done["step_logs"])
+    assert [r.name for r in guild.roles] == ["@everyone", "Existing"]
+    assert not role.edit_calls and not role.delete_calls
+    assert not guild._state.http.move_role_calls and not guild.channels
 
 
 def test_cog_on_ready_stale_recovery_and_loadable(temp_db):
@@ -1802,8 +1871,11 @@ def test_cog_roles_update_batch_reorder_delete_toctou_and_bindings(temp_db):
     asyncio.run(toctou_cog._execute_job(asyncio.run(db.async_claim_next_server_builder_job())))
     done_toc = db.get_server_builder_job(j_toc["id"])
     assert done_toc["status"] == "failed"
-    assert done_toc["failed_steps"] == 4
-    assert any("Actor no longer holds manage_roles or administrator" in entry["message"] for entry in done_toc["step_logs"])
+    assert done_toc["failed_steps"] == 1
+    assert done_toc["completed_steps"] == 1
+    assert "3 operation(s) unattempted" in done_toc["error_message"]
+    assert not r_existing.edit_calls and not toctou_guild._state.http.move_role_calls
+    assert any("Actor no longer holds manage_roles or a role hierarchy ceiling" in entry["message"] for entry in done_toc["step_logs"])
     assert r_existing.name == "Existing" and r_existing.deleted is False
     assert all(r.name != "Illegal" for r in toctou_guild.roles)
 
@@ -2080,7 +2152,7 @@ def test_dashboard_apply_permissions_conflict_deletions_idor_and_templates(clien
     assert "manage_roles" in resp_no_roles.get_json()["missing"]
 
     # 2. Deletions unconfirmed when safe_mode=False -> 400
-    _mock_live_discord(monkeypatch, perm_bits=0x10 | 0x10000000)
+    _mock_live_discord(monkeypatch, perm_bits=0x10 | 0x10000000 | 0x400)
     resp_del = client.post(
         f"/api/guild/{MOCK_GUILD_ID}/server-builder/apply",
         json={"tree": target_tree, "safe_mode": False, "confirm_deletions": False},

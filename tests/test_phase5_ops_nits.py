@@ -73,47 +73,56 @@ def test_paramiko_import_is_optional():
 def _bash(body_and_expr: str) -> int:
     """Chay ham pid_is() that trong watchdog.sh, khong ban lai ban copy."""
     script = (ROOT / "scripts" / "watchdog.sh").read_text(encoding="utf-8").replace("\r\n", "\n")
-    start = script.index("pid_is() {")
-    end = script.index("\n}", start) + 2
-    r = subprocess.run(["bash", "-c", script[start:end] + "\n" + body_and_expr],
+    start = script.index("pid_role() {")
+    end = script.index("# ─── Cloudflared:", start)
+    # Mock the ownership bridge, not live /proc or signals. The production helper
+    # must pass both PID and the mapped service role to Python.
+    bridge = '''
+python() {
+    [ "$1" = "-c" ] || return 90
+    case "$2" in *main._owned_process_identity*) ;; *) return 91 ;; esac
+    [ "$3" = "424242" ] && [ "$4" = "bot" ]
+}
+kill() { return 92; }
+'''
+    assert BASH is not None
+    r = subprocess.run([BASH, "-c", bridge + script[start:end] + "\n" + body_and_expr],
                        capture_output=True, timeout=30)
     return r.returncode
 
 
 @needs_bash
-def test_pid_is_accepts_a_real_matching_process():
-    assert _bash("pid_is $$ bash") == 0, "phải nhận ra shell đang chạy (cmdline chứa 'bash')"
+def test_pid_is_accepts_an_identity_verified_service():
+    assert _bash('pid_is 424242 "main.py --bot"') == 0
 
 
 @needs_bash
-def test_pid_is_rejects_dead_foreign_and_empty_pids():
-    assert _bash("pid_is 999999 bash") != 0, "PID chết thì không được nhận"
-    # Chuỗi cần tìm được GHÉP lúc chạy: viết thẳng ra thì nó nằm luôn trong cmdline của
-    # shell đang được test và grep sẽ tự khớp chính nó.
-    assert _bash("pid_is $$ \"$(printf 'zz%s' qqq)\"") != 0, "cmdline không khớp phải bị từ chối"
-    assert _bash('pid_is "" bash') != 0, "PID rỗng phải bị từ chối"
+@pytest.mark.parametrize("expr", [
+    'pid_is 999999 "main.py --bot"',
+    'pid_is 424242 "main.py --dashboard"',
+    'pid_is 424242 "other/main.py --bot"',
+    'pid_is 424242 bash',
+    'pid_is "" "main.py --bot"',
+])
+def test_pid_is_rejects_dead_foreign_and_empty_pids(expr):
+    assert _bash(expr) != 0
 
 
 def test_watchdog_kills_only_verified_pids():
-    """`kill -0` một mình không chứng minh PID đó là bot/dashboard của mình.
-
-    Mỗi dòng kill PID đọc từ data/*.pid phải nằm trong một nhánh `if pid_is <biến> ...`
-    (quét ngược lại tối đa 16 dòng). Sau reboot, PID có thể đã do tiến trình khác kế.
-    """
-    lines = (ROOT / "scripts" / "watchdog.sh").read_text(encoding="utf-8").splitlines()
-    bad = []
-    for i, line in enumerate(lines):
-        m = re.search(r'kill -(?:15|9) "\$(old_pid|old_b|d_pid|b_pid)"', line)
-        if not m:
-            continue
-        var = "$" + m.group(1)
-        window = "\n".join(lines[max(0, i - 16):i + 1])
-        if f'pid_is "{var}"' not in window:
-            bad.append(f"{i + 1}: {line.strip()}")
-    assert not bad, (
-        "những chỗ kill chưa đi qua kiểm tra danh tính PID — sau reboot là giết nhầm:\n"
-        + "\n".join(bad)
-    )
+    """No shell signal bypass may skip the birth-identity-preserving bridge."""
+    src = (ROOT / "scripts" / "watchdog.sh").read_text(encoding="utf-8")
+    assert not re.search(r'^\s*(?:kill|pkill)\s', src, re.MULTILINE)
+    assert 'main._owned_process_identity' in src
+    assert 'main._kill_gracefully' in src
+    for target in (
+        'stop_owned "$old_pid" watchdog.sh',
+        'stop_owned "$old_b" "main.py --bot"',
+        'stop_owned "$d_pid" "main.py --dashboard"',
+        'stop_owned "$b_pid" "main.py --bot" 15',
+        'stop_owned "$t_pid" cloudflared',
+        'stop_owned "$HEALTH_PID" watchdog.sh',
+    ):
+        assert target in src
 
 
 @needs_bash

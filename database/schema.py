@@ -648,6 +648,18 @@ def init_db():
         if "language" not in cols:
             conn.execute("ALTER TABLE guilds ADD COLUMN language TEXT DEFAULT 'vi'")
             
+        # Additive migration only; legacy ended rows have no recorded winners and
+        # must NOT be replayed (their prior Discord delivery is unknowable).
+        gw_cols = {row[1] for row in conn.execute("PRAGMA table_info(giveaways)")}
+        for name, declaration in (
+            ("winners_json", "TEXT"),
+            ("delivery_token", "TEXT"),
+            ("delivery_lease_until", "REAL NOT NULL DEFAULT 0"),
+            ("announced_at", "REAL NOT NULL DEFAULT 0"),
+        ):
+            if name not in gw_cols:
+                conn.execute(f"ALTER TABLE giveaways ADD COLUMN {name} {declaration}")
+
         cursor.execute("PRAGMA table_info(leveling_settings)")
         lvl_cols = [row[1] for row in cursor.fetchall()]
         if "stack_rewards" not in lvl_cols:

@@ -2175,5 +2175,7 @@
   "theme.to_light": "Sáng",
   "theme.to_dark": "Tối",
   "theme.auto": "Tự động",
-  "theme.tooltip": "Đổi giao diện (Sáng / Tối / Tự động)"
+  "theme.tooltip": "Đổi giao diện (Sáng / Tối / Tự động)",
+  "embeds.image_preview_failed": "Không thể xem trước ảnh. Hãy kiểm tra URL, định dạng và kích thước ảnh.",
+  "automod.spam_text_flood": "Spam văn bản (quá nhiều dấu chồng hoặc dòng lặp trong một tin nhắn)"
 }

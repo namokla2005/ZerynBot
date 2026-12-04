@@ -2175,5 +2175,7 @@
   "theme.to_light": "浅色",
   "theme.to_dark": "深色",
   "theme.auto": "自动",
-  "theme.tooltip": "切换主题（浅色 / 深色 / 自动）"
+  "theme.tooltip": "切换主题（浅色 / 深色 / 自动）",
+  "embeds.image_preview_failed": "无法预览此图片。请检查网址、图片格式和大小。",
+  "automod.spam_text_flood": "文本刷屏（单条消息中叠加符号或重复行过多）"
 }

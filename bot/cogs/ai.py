@@ -483,62 +483,25 @@ async def _fetch_duckduckgo_search(query: str, max_results: int = 4) -> list[dic
     return results
 
 
+AI_WEB_MAX_BYTES = 1024 * 1024
+
+
 async def _fetch_url_article_content(url: str, max_chars: int = 4000) -> str | None:
-    """Tải và trích xuất nội dung văn bản sạch của bài viết/báo chí từ liên kết URL.
-
-    Chống SSRF: kiểm tra URL bằng ``is_safe_http_url`` (chặn localhost / IP private /
-    link-local / scheme lạ) ở bước đầu và tại MỌI bước redirect, đồng thời giới hạn
-    số lần redirect để không bị chuyển hướng về nội bộ sau khi đã qua kiểm tra.
-    """
-    import urllib.parse as _urlparse
-
-    def _safe(url_candidate: str) -> bool:
-        if is_safe_http_url is None:
-            return False  # Fail-closed
-        return is_safe_http_url(url_candidate)
-
-    # Bước 0: loại bỏ URL không an toàn ngay từ đầu
-    if not url or not _safe(url):
+    """Bound bytes before decoding/parsing; pin public DNS at every redirect."""
+    from secure_http_transport import async_fetch_public_bytes
+    result = await async_fetch_public_bytes(
+        url, max_bytes=AI_WEB_MAX_BYTES, timeout=8.0,
+        content_types={"text/html", "application/xhtml+xml"},
+    )
+    if result is None:
         return None
-
-    headers = {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
-        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
-    }
+    body, _media = result
+    parser = CleanTextParser()
     try:
-        session = await _get_ai_session()
-        current_url = url
-        max_redirects = 3
-        for _hop in range(max_redirects + 1):
-            async with session.get(
-                current_url, headers=headers, allow_redirects=False,
-                timeout=aiohttp.ClientTimeout(total=8),
-            ) as resp:
-                if resp.status in (301, 302, 303, 307, 308):
-                    location = resp.headers.get("Location")
-                    if not location:
-                        return None
-                    next_url = _urlparse.urljoin(current_url, location)
-                    # Kiểm tra SSRF cho cả target redirect
-                    if not _safe(next_url):
-                        return None
-                    current_url = next_url
-                    continue
-                if resp.status == 200:
-                    ctype = resp.headers.get("Content-Type", "").lower()
-                    if "text/html" in ctype or "application/xhtml" in ctype:
-                        html = await resp.text()
-                        parser = CleanTextParser()
-                        parser.feed(html)
-                        clean = parser.get_text()
-                        if len(clean) > max_chars:
-                            clean = clean[:max_chars]
-                        return clean
-                    return None
-                return None
+        parser.feed(body.decode("utf-8", errors="replace"))
+        return parser.get_text()[:max(0, max_chars)]
     except Exception:
-        pass
-    return None
+        return None
 
 
 class AI(commands.Cog):

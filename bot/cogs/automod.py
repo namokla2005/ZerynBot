@@ -251,7 +251,7 @@ def _embed_scan_parts(emb) -> list[str]:
     return parts
 
 
-def message_scan_text(message) -> str:
+def message_scan_parts(message) -> list[str]:
     """Mọi phần văn bản của message mà automod PHẢI xét tới.
 
     Trước đây chỉ `message.content.lower()` được dùng, nên nhét link lừa đảo vào embed
@@ -277,7 +277,66 @@ def message_scan_text(message) -> str:
             parts.append(getattr(answer, "text", None) or "")
     for att in getattr(message, "attachments", None) or []:
         parts.append(getattr(att, "url", None) or "")
-    return normalize_scan_text(chr(10).join(parts))
+    return parts
+
+
+def message_scan_text(message) -> str:
+    return normalize_scan_text(chr(10).join(message_scan_parts(message)))
+
+
+_SPAM_SURFACE_LIMIT = 65536
+_INLINE_MARKDOWN_RE = re.compile(
+    r"(?P<delimiter>\*{1,2}|_{1,2}|~{2}|\|{2}|`{1,3})(?P<body>[^*_~|`\n]{1,4096})(?P=delimiter)"
+)
+
+
+def _text_flood(part: str) -> bool:
+    """Linear, bounded scan. Do not combine independent metadata into lines."""
+    part = part[:_SPAM_SURFACE_LIMIT]
+    marks = heavy_clusters = run = total_run = 0
+    for ch in part:
+        # Ordinary accents are allowed, but an eight-mark stack is not prose.
+        combining = unicodedata.combining(ch)
+        total_run = total_run + 1 if combining else 0
+        if total_run >= 8:
+            return True
+        # Variation selectors/ZWJ are emoji presentation, not Zalgo.
+        decorative = (0x0300 <= ord(ch) <= 0x036F or 0x1AB0 <= ord(ch) <= 0x1AFF
+                      or 0x1DC0 <= ord(ch) <= 0x1DFF or 0x20D0 <= ord(ch) <= 0x20FF
+                      or 0xFE20 <= ord(ch) <= 0xFE2F)
+        # Arabic/Hebrew/Indic vowel points are writing, not decorative overlays.
+        if combining and decorative and ch not in "̧̨̛̣̀́̂̃̄̆̇̈̉̊̋̌":
+            marks += 1
+            run += 1
+            if run == 2:
+                heavy_clusters += 1
+            if run >= 8:
+                return True
+        else:
+            run = 0
+    if marks >= 8 and heavy_clusters >= 3:
+        return True
+    counts = {}
+    for line in part.splitlines():
+        # Retain accents and punctuation; formatting/case/spacing alone may vary.
+        line = " ".join(line.strip().casefold().split())
+        if len(line) < 4 or not any(ch.isalnum() for ch in line):
+            continue
+        counts[line] = counts.get(line, 0) + 1
+        if counts[line] >= 6:
+            return True
+    return False
+
+
+def message_has_text_flood(message) -> bool:
+    remaining = _SPAM_SURFACE_LIMIT
+    for part in message_scan_parts(message):
+        if remaining <= 0:
+            break
+        if _text_flood(part[:remaining]):
+            return True
+        remaining -= len(part)
+    return False
 
 
 def _looks_like_filename(domain: str) -> bool:
@@ -531,6 +590,10 @@ class Automod(commands.Cog):
             if emoji_count >= max_emoji:
                 return await self._handle_violation(message, tr(await self._reason_lang(message.guild), "automod.spam_emoji_qua_nhieu", count=emoji_count), settings)
 
+        if (settings.get("spam_enabled") and not is_spam_allowed
+                and message_has_text_flood(message)):
+            return await self._handle_violation(message, tr(await self._reason_lang(message.guild), "automod.spam_text_flood"), settings)
+
         if await self._check_text_rules(message, settings, content):
             return
 
@@ -600,11 +663,16 @@ class Automod(commands.Cog):
         """
         if after.guild is None:
             return
-        same_text = normalize_scan_text(before.content or "") == normalize_scan_text(after.content or "")
-        if same_text and not after.embeds and not after.stickers:
+        same_text = message_scan_parts(before) == message_scan_parts(after)
+        if same_text:
             return
         settings = await self._automod_gate(after)
         if settings is None:
+            return
+        if (settings.get("spam_enabled")
+                and str(getattr(getattr(after, "channel", None), "id", "")) not in settings.get("spam_allowed_channels", [])
+                and message_has_text_flood(after)):
+            await self._handle_violation(after, tr(await self._reason_lang(after.guild), "automod.spam_text_flood"), settings)
             return
         if await self._check_text_rules(after, settings, message_scan_text(after)):
             return
@@ -668,8 +736,14 @@ class Automod(commands.Cog):
         # 2. Bad words check
         if settings.get("bad_words_enabled"):
             bad_words = settings.get("bad_words", [])
+            # Strip only Discord inline formatting, never whitespace, hyphens,
+            # dots or arbitrary punctuation (which would concatenate prose).
+            unformatted = content
+            for _ in range(3):
+                unformatted = _INLINE_MARKDOWN_RE.sub(r"\g<body>", unformatted)
             for word in bad_words:
-                if word.lower() in content:
+                needle = normalize_scan_text(word)
+                if needle and (needle in content or needle in unformatted):
                     await self._handle_violation(message, tr(await self._reason_lang(message.guild), "automod.su_dung_tu_cam", word=word), settings)
                     return True
 

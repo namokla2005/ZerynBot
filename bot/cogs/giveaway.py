@@ -23,6 +23,9 @@ from database import (
     async_update_giveaway,
     async_toggle_giveaway_participant,
     async_get_active_giveaways,
+    async_claim_giveaway_delivery,
+    async_finish_giveaway_delivery,
+    async_get_pending_giveaway_deliveries,
     async_get_guild_settings
 )
 from i18n import t, tr
@@ -262,7 +265,6 @@ class Giveaway(commands.Cog):
         if gw["ended"] == 1:
             return await ctx.send(tr(s, "giveaway.ended_already"))
 
-        await async_update_giveaway(message_id, ended=1)
         await ctx.send(tr(s, "giveaway.ending_process"))
         await self.roll_giveaway(gw)
 
@@ -293,23 +295,27 @@ class Giveaway(commands.Cog):
             await ctx.send(tr(s, "giveaway.channel_not_found"))
 
     async def roll_giveaway(self, gw: dict):
+        gw = await async_claim_giveaway_delivery(gw["message_id"])
+        if gw is None:
+            return
+        try:
+            await self._deliver_giveaway(gw)
+        except Exception:
+            import logging
+            logging.getLogger(__name__).warning("Giveaway %s delivery failed; retry pending", gw["message_id"], exc_info=True)
+            await async_finish_giveaway_delivery(gw["message_id"], gw["delivery_token"], success=False)
+        else:
+            await async_finish_giveaway_delivery(gw["message_id"], gw["delivery_token"])
+
+    async def _deliver_giveaway(self, gw: dict):
         channel = self.bot.get_channel(int(gw["channel_id"]))
         if not channel:
-            return
-
-        try:
-            msg = await channel.fetch_message(int(gw["message_id"]))
-        except (discord.NotFound, discord.HTTPException):
-            return
+            raise RuntimeError("Giveaway channel unavailable")
+        msg = await channel.fetch_message(int(gw["message_id"]))
 
         s = await async_get_guild_settings(gw["guild_id"])
         participants = json.loads(gw["participants_json"])
-        winners_count = gw["winners_count"]
-
-        if len(participants) <= winners_count:
-            winners = participants
-        else:
-            winners = random.sample(participants, winners_count)
+        winners = json.loads(gw["winners_json"])
 
         winners_mentions = ", ".join([f"<@{w}>" for w in winners]) if winners else None
 
@@ -339,13 +345,14 @@ class Giveaway(commands.Cog):
     async def giveaway_loop(self):
         active_gws = await async_get_active_giveaways()
         now = time.time()
-        for gw in active_gws:
-            if gw["end_at"] <= now:
-                gw_fresh = await async_get_giveaway(gw["message_id"])
-                if gw_fresh and gw_fresh.get("ended") == 1:
-                    continue
-                await async_update_giveaway(gw["message_id"], ended=1)
-                await self.roll_giveaway(gw)
+        pending = await async_get_pending_giveaway_deliveries()
+        for gw in active_gws + pending:
+            if gw["ended"] or gw["end_at"] <= now:
+                try:
+                    await self.roll_giveaway(gw)
+                except Exception:
+                    import logging
+                    logging.getLogger(__name__).exception("Giveaway %s finalization failed", gw["message_id"])
 
     @giveaway_loop.before_loop
     async def before_giveaway_loop(self):

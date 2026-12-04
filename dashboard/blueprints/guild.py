@@ -22,6 +22,7 @@ from i18n import tr
 from dashboard.auth import channel_belongs_to_guild, get_guild_emojis, get_guild_roles
 from dashboard.extensions import limiter, logger
 from dashboard.web_helpers import (
+    _assignment_roles,
     _get_guild_from_session,
     _safe_channel,
     _safe_role,
@@ -145,8 +146,11 @@ def server_welcome(guild_id: str):
 def server_autoroles(guild_id: str):
     if request.method == "POST":
         form = request.form
-        autoroles_user = [r for r in (_safe_role(guild_id, rid) for rid in form.getlist("autoroles_user")) if r]
-        autoroles_bot = [r for r in (_safe_role(guild_id, rid) for rid in form.getlist("autoroles_bot")) if r]
+        selected_user = form.getlist("autoroles_user")
+        selected_bot = form.getlist("autoroles_bot")
+        _assignment_roles(guild_id, selected_user + selected_bot)
+        autoroles_user = list(dict.fromkeys(selected_user))
+        autoroles_bot = list(dict.fromkeys(selected_bot))
         
         import json
         fields = {
@@ -187,11 +191,31 @@ def server_leveling(guild_id: str):
     if request.method == "POST":
         form = request.form
         
+        # Validate the complete request before either settings or rewards are written.
+        xp = {}
+        try:
+            for key, default in (("message_xp_min", 15), ("message_xp_max", 25), ("voice_xp", 10)):
+                value = int(form.get(key, default))
+                if not 0 <= value <= 2**63 - 1:
+                    raise ValueError
+                xp[key] = value
+            if xp["message_xp_min"] > xp["message_xp_max"]:
+                raise ValueError
+        except (ValueError, TypeError):
+            return jsonify({"ok": False, "error": "invalid_xp_bounds"}), 400
+        _assignment_roles(guild_id, [value for key, value in form.items() if key.startswith("level_role_") and value])
+
+        # Resolve every reward before saving either half of the configuration.
+        roles = {}
+        for key, value in form.items():
+            if key.startswith("level_role_") and value:
+                safe_role = _safe_role(guild_id, value)
+                if safe_role:
+                    roles[key.removeprefix("level_role_")] = safe_role
+
         # Save Leveling Settings
         settings = {
-            "message_xp_min": _to_int(form.get("message_xp_min"), 15),
-            "message_xp_max": _to_int(form.get("message_xp_max"), 25),
-            "voice_xp": _to_int(form.get("voice_xp"), 10),
+            **xp,
             "announce_channel_id": _safe_channel(guild_id, form.get("announce_channel_id", "")),
             "announce_message": form.get("announce_message", "🎉 Chúc mừng {user} đã đạt cấp **{level}**!"),
             "stack_rewards": _to_int(form.get("stack_rewards"), 0)
@@ -199,14 +223,6 @@ def server_leveling(guild_id: str):
         db.set_leveling_settings(guild_id, settings)
         
         # Save Level Roles
-        roles = {}
-        for key, value in form.items():
-            if key.startswith("level_role_") and value:
-                level_str = key.replace("level_role_", "")
-                safe_role = _safe_role(guild_id, value)
-                if safe_role:
-                    roles[level_str] = safe_role
-                
         db.set_level_roles(guild_id, roles)
         
         flash("✅ Đã lưu cài đặt Leveling & XP!", "success")
@@ -331,13 +347,14 @@ def server_automod(guild_id: str):
 def server_verify(guild_id: str):
     if request.method == "POST":
         form = request.form
+        _assignment_roles(guild_id, [form.get("verified_role_id"), form.get("pending_role_id")])
         enabled = 1 if form.get("enabled") else 0
         fields = {
             "enabled": enabled,
             "hide_channels": 1 if form.get("hide_channels") else 0,
             "channel_id": _safe_channel(guild_id, form.get("channel_id") or None),
-            "verified_role_id": _safe_role(guild_id, form.get("verified_role_id") or None),
-            "pending_role_id": _safe_role(guild_id, form.get("pending_role_id") or None),
+            "verified_role_id": form.get("verified_role_id") or None,
+            "pending_role_id": form.get("pending_role_id") or None,
             "log_channel_id": _safe_channel(guild_id, form.get("log_channel_id") or None),
             "verify_text": form.get("verify_text", "").strip(),
             "button_label": form.get("button_label", "").strip() or "Tôi đã đọc nội quy & Xác thực",
@@ -393,9 +410,10 @@ def server_moderation(guild_id: str):
 def server_birthday(guild_id: str):
     if request.method == "POST":
         form = request.form
+        _assignment_roles(guild_id, [form.get("role_id")])
         fields = {
             "channel_id": _safe_channel(guild_id, form.get("channel_id") or None),
-            "role_id": _safe_role(guild_id, form.get("role_id") or None),
+            "role_id": form.get("role_id") or None,
             "message_template": form.get("message_template", "").strip() or None,
             "gift_coins": _to_int(form.get("gift_coins"), 500),
             "gift_xp": _to_int(form.get("gift_xp"), 200),
@@ -545,6 +563,7 @@ def server_economy(guild_id: str):
 @bp.route("/dashboard/<guild_id>/economy/add_item", methods=["POST"])
 @guild_access_required
 def server_economy_add_item(guild_id: str):
+    _assignment_roles(guild_id, [request.form.get("role_id")])
     name = request.form.get("name", "").strip()
     role_id = _safe_role(guild_id, request.form.get("role_id", "").strip())
     price = _to_int(request.form.get("price"), 100)

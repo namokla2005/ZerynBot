@@ -777,6 +777,96 @@ class ServerBuilder(commands.Cog, name="ServerBuilder"):
             effective_top = live_actor_top_pos if live_actor_top_pos is not None else opt_top
         return actor_revoked_roles, effective_top
 
+    def _authorize_operation(
+        self, guild: Any, actor_user_id: str, operation: dict[str, Any],
+        options: dict[str, Any], id_map: dict[str, str],
+    ) -> int | None:
+        """Fail closed on missing members and re-evaluate live per-resource rights."""
+        try:
+            from server_builder_engine import operation_channel_scopes, PRIVILEGED_OVERWRITE_NAMES, PERMISSION_BIT_BY_NAME
+        except ImportError:
+            from bot.server_builder_engine import operation_channel_scopes, PRIVILEGED_OVERWRITE_NAMES, PERMISSION_BIT_BY_NAME
+
+        if actor_user_id.isdigit() and str(getattr(guild, "owner_id", "")) == actor_user_id:
+            return None
+        actor = guild.get_member(int(actor_user_id)) if actor_user_id.isdigit() else None
+        if actor is None:
+            raise PermissionError("Actor is no longer a guild member")
+        perms = getattr(actor, "guild_permissions", None)
+        if perms is None:
+            raise PermissionError("Actor permissions are unavailable")
+        revoked, top = self._actor_role_gate(guild, actor_user_id, options)
+        op = operation.get("op")
+        if op in _ROLE_MUTATION_OPS and (revoked or top is None):
+            raise PermissionError("Actor no longer holds manage_roles or a role hierarchy ceiling")
+        if op == "bind_modules":
+            if not (perms.administrator or perms.manage_guild):
+                raise PermissionError("Actor lacks manage_guild for module binding")
+            if any(normalize_role_bind_module(key) for key in (operation.get("bindings") or {})):
+                if revoked or top is None:
+                    raise PermissionError("Actor lacks manage_roles for role binding")
+        if not perms.administrator:
+            changed_bits = 0
+            if op == "create_role":
+                raw_permissions = operation.get("permissions_bitfield")
+                if raw_permissions is None:
+                    raw_permissions = operation.get("permissions")
+                changed_bits = _permissions(raw_permissions).value
+            elif op == "update_role":
+                desired = _extract_role_permissions(operation.get("changes") or {})
+                role = self._get_role(guild, operation.get("role_id"), id_map)
+                if desired is not None and role is not None:
+                    changed_bits = desired.value ^ role.permissions.value
+            elif op == "bind_modules":
+                for key, ref in (operation.get("bindings") or {}).items():
+                    if normalize_role_bind_module(key) and ref is not None:
+                        role = self._get_role(guild, ref, id_map)
+                        if role is not None:
+                            changed_bits |= role.permissions.value
+            if op in {"create_category", "create_channel", "update_overwrites", "sync_permissions"}:
+                channel = self._get_channel(guild, operation.get("channel_id"), id_map)
+                previous_entries = _serialize_overwrites(channel, guild) if channel is not None else []
+                desired_entries = operation.get("overwrites") or []
+                if op == "sync_permissions":
+                    category = self._get_channel(
+                        guild, operation.get("category_temp_id") or operation.get("category_id"), id_map
+                    )
+                    desired_entries = _serialize_overwrites(category, guild) if category is not None else []
+
+                def overwrite_map(entries):
+                    return {
+                        (str(entry.get("type") or "role"), self._resolve_id(entry.get("id"), id_map)):
+                        (permissions_to_bitfield(entry.get("allow", 0)), permissions_to_bitfield(entry.get("deny", 0)))
+                        for entry in entries
+                    }
+
+                previous, desired = overwrite_map(previous_entries), overwrite_map(desired_entries)
+                overwrite_changes = 0
+                for target in previous.keys() | desired.keys():
+                    old_allow, old_deny = previous.get(target, (0, 0))
+                    new_allow, new_deny = desired.get(target, (0, 0))
+                    overwrite_changes |= (old_allow ^ new_allow) | (old_deny ^ new_deny)
+                privileged = sum(1 << PERMISSION_BIT_BY_NAME[name] for name in PRIVILEGED_OVERWRITE_NAMES)
+                changed_bits |= overwrite_changes & privileged
+            if changed_bits & ~perms.value:
+                raise PermissionError("Actor no longer holds permissions required by role/overwrite changes")
+        for ref, permission in operation_channel_scopes(operation):
+            effective = perms
+            if ref is not None:
+                channel = self._get_channel(guild, ref, id_map)
+                if channel is None:
+                    raise LookupError(f"Authorization channel {ref} was not found")
+                if not perms.administrator:
+                    resolver = getattr(channel, "permissions_for", None)
+                    if resolver is None:
+                        raise PermissionError("Channel permissions are unavailable")
+                    effective = resolver(actor)
+                    if not effective.view_channel:
+                        raise PermissionError(f"Actor lacks view_channel on {ref}")
+            if not (effective.administrator or getattr(effective, permission, False)):
+                raise PermissionError(f"Actor lacks {permission} on {ref or 'guild'}")
+        return top
+
     def _get_channel(self, guild: Any, value: Any, id_map: dict[str, str]) -> Any:
         resolved = self._resolve_id(value, id_map)
         if resolved is None:
@@ -2103,14 +2193,9 @@ class ServerBuilder(commands.Cog, name="ServerBuilder"):
                 )
                 prev_failed = failed
                 try:
-                    if op_name in _ROLE_MUTATION_OPS:
-                        actor_revoked_roles, effective_actor_top = self._actor_role_gate(
-                            guild, actor_user_id, options
-                        )
-                        if actor_revoked_roles:
-                            raise PermissionError(
-                                "Actor no longer holds manage_roles or administrator permission"
-                            )
+                    effective_actor_top = self._authorize_operation(
+                        guild, actor_user_id, operation, options, id_map
+                    )
 
                     if op_name == "bind_modules":
                         merged_bindings: dict[str, Any] = {}
@@ -2119,6 +2204,10 @@ class ServerBuilder(commands.Cog, name="ServerBuilder"):
                         merged_bindings.update(discovered_bindings)
                         if isinstance(operation.get("bindings"), dict):
                             merged_bindings.update(operation["bindings"])
+                        effective_actor_top = self._authorize_operation(
+                            guild, actor_user_id,
+                            {"op": "bind_modules", "bindings": merged_bindings}, options, id_map,
+                        )
                         await self._bind_modules(
                             job_id,
                             guild,
@@ -2189,6 +2278,14 @@ class ServerBuilder(commands.Cog, name="ServerBuilder"):
                     last_progress_flush = now_mono
                 if cancelled:
                     raise _JobCancelled
+                if failed > prev_failed:
+                    # Every later phase assumes earlier creation/migration succeeded.
+                    # Do not delete originals or bind modules after partial failure.
+                    raise RuntimeError(
+                        f"Stopped after failed prerequisite at step {index + 1}; "
+                        f"{total_ops - index - 1} operation(s) unattempted. "
+                        "Reload live server state before retrying; no rollback was performed."
+                    )
 
             if not any(op.get("op") == "bind_modules" for op in operations):
                 fallback_bindings: dict[str, Any] = {}
@@ -2196,6 +2293,10 @@ class ServerBuilder(commands.Cog, name="ServerBuilder"):
                     fallback_bindings.update(plan_bindings)
                 fallback_bindings.update(discovered_bindings)
                 if fallback_bindings:
+                    effective_actor_top = self._authorize_operation(
+                        guild, actor_user_id,
+                        {"op": "bind_modules", "bindings": fallback_bindings}, options, id_map,
+                    )
                     await self._bind_modules(
                         job_id,
                         guild,

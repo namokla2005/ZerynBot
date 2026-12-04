@@ -10,6 +10,7 @@ import sys, os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 import io
+import asyncio
 import time
 import discord
 from discord.ext import commands
@@ -67,6 +68,10 @@ class Events(commands.Cog):
         self._last_full_cache: dict = {}
         self._last_channel_refresh: dict = {}
         self._last_role_refresh: dict = {}
+        self._cache_refresh_tasks: dict = {}
+        self._cache_refresh_deadlines: dict = {}
+        self._cache_refresh_closed = False
+        self._removed_cache_guilds: set = set()
 
     # ─── Cache on startup ──────────────────────────────────────────────────────
     @commands.Cog.listener()
@@ -78,6 +83,7 @@ class Events(commands.Cog):
 
     @commands.Cog.listener()
     async def on_guild_join(self, guild: discord.Guild):
+        self._removed_cache_guilds.discard(str(guild.id))
         import logging
         logger = logging.getLogger("BotV2")
         # ─ Kiểm tra blacklist trước (wrap try/except: đề phòng DB chưa migrate bảng guild_blacklist) ─
@@ -106,8 +112,12 @@ class Events(commands.Cog):
 
     @commands.Cog.listener()
     async def on_guild_remove(self, guild: discord.Guild):
+        self._removed_cache_guilds.add(str(guild.id))
+        await self._cancel_cache_refreshes(str(guild.id))
         await async_remove_guild(str(guild.id))
         self._last_full_cache.pop(str(guild.id), None)
+        self._last_channel_refresh.pop(str(guild.id), None)
+        self._last_role_refresh.pop(str(guild.id), None)
 
     @commands.Cog.listener()
     async def on_guild_update(self, before: discord.Guild, after: discord.Guild):
@@ -141,34 +151,78 @@ class Events(commands.Cog):
         await self._refresh_roles(after.guild)
 
     async def _refresh_channels(self, guild: discord.Guild) -> None:
-        """Cache lại danh sách kênh (debounce 10s/guild để tránh ghi dồn dập)."""
-        guild_id = str(guild.id)
-        if guild_id in (getattr(self.bot, "_sb_active_guilds", None) or ()):
-            return
-        now = time.time()
-        if now - self._last_channel_refresh.get(guild_id, 0) < self.CHANNEL_REFRESH_DEBOUNCE:
-            return
-        self._last_channel_refresh[guild_id] = now
-        try:
-            await async_cache_channels(guild_id, self._serialize_channels(guild))
-        except Exception as e:
-            import logging
-            logging.getLogger("BotV2").warning(f"[Events] Channel cache refresh error: {e}")
+        await self._refresh_cache_part(guild, "channels")
 
     async def _refresh_roles(self, guild: discord.Guild) -> None:
-        """Cache lại danh sách role (debounce 10s/guild)."""
+        await self._refresh_cache_part(guild, "roles")
+
+    async def _refresh_cache_part(self, guild, kind):
+        """Leading refresh plus one coalesced trailing writer per guild and kind."""
+        if self._cache_refresh_closed or str(guild.id) in self._removed_cache_guilds:
+            return
         guild_id = str(guild.id)
-        if guild_id in (getattr(self.bot, "_sb_active_guilds", None) or ()):
+        key = (guild_id, kind)
+        now = time.monotonic()
+        self._cache_refresh_deadlines[key] = now + self.CHANNEL_REFRESH_DEBOUNCE
+        if key in self._cache_refresh_tasks:
             return
-        now = time.time()
-        if now - self._last_role_refresh.get(guild_id, 0) < self.CHANNEL_REFRESH_DEBOUNCE:
-            return
-        self._last_role_refresh[guild_id] = now
+        last = self._last_channel_refresh if kind == "channels" else self._last_role_refresh
+        immediate = now - last.get(guild_id, float("-inf")) >= self.CHANNEL_REFRESH_DEBOUNCE
+        task = asyncio.create_task(self._cache_refresh_worker(guild, kind, immediate))
+        self._cache_refresh_tasks[key] = task
+        if immediate and guild_id not in (getattr(self.bot, "_sb_active_guilds", None) or ()):
+            await asyncio.shield(task)
+
+    async def _cache_refresh_worker(self, guild, kind, immediate):
+        guild_id = str(guild.id)
+        key = (guild_id, kind)
+        last = self._last_channel_refresh if kind == "channels" else self._last_role_refresh
         try:
-            await async_cache_roles(guild_id, self._serialize_roles(guild))
-        except Exception as e:
-            import logging
-            logging.getLogger("BotV2").warning(f"[Events] Role cache refresh error: {e}")
+            while True:
+                if not immediate:
+                    delay = self._cache_refresh_deadlines[key] - time.monotonic()
+                    if delay > 0:
+                        await asyncio.sleep(delay)
+                        continue
+                if guild_id in (getattr(self.bot, "_sb_active_guilds", None) or ()):
+                    await asyncio.sleep(self.CHANNEL_REFRESH_DEBOUNCE)
+                    continue
+                version = self._cache_refresh_deadlines[key]
+                writer = async_cache_channels if kind == "channels" else async_cache_roles
+                try:
+                    await writer(guild_id, getattr(self, "_serialize_" + kind)(guild))
+                    last[guild_id] = time.monotonic()
+                except Exception as exc:
+                    import logging
+                    logging.getLogger("BotV2").warning("[Events] %s cache refresh error: %s", kind, exc)
+                    # Keep the dirty snapshot scheduled even if no more events arrive.
+                    await asyncio.sleep(self.CHANNEL_REFRESH_DEBOUNCE)
+                    immediate = False
+                    continue
+                if self._cache_refresh_deadlines[key] == version:
+                    break
+                immediate = False
+        finally:
+            if self._cache_refresh_tasks.get(key) is asyncio.current_task():
+                self._cache_refresh_tasks.pop(key, None)
+                self._cache_refresh_deadlines.pop(key, None)
+
+    async def _cancel_cache_refreshes(self, guild_id=None):
+        tasks = [task for key, task in self._cache_refresh_tasks.items()
+                 if guild_id is None or key[0] == guild_id]
+        for task in tasks:
+            task.cancel()
+        if tasks:
+            await asyncio.gather(*tasks, return_exceptions=True)
+        # A cancelled task may never have entered its coroutine's finally block.
+        for key, task in list(self._cache_refresh_tasks.items()):
+            if task in tasks:
+                self._cache_refresh_tasks.pop(key, None)
+                self._cache_refresh_deadlines.pop(key, None)
+
+    async def cog_unload(self):
+        self._cache_refresh_closed = True
+        await self._cancel_cache_refreshes()
 
     @staticmethod
     def _serialize_channels(guild: discord.Guild) -> list:
@@ -239,9 +293,19 @@ class Events(commands.Cog):
                     role_ids = json.loads(roles_str)
                     
                     roles_to_add = []
+                    me = member.guild.me
                     for rid in role_ids:
-                        r = member.guild.get_role(int(rid))
-                        if r:
+                        try:
+                            r = member.guild.get_role(int(rid))
+                        except (TypeError, ValueError):
+                            continue
+                        # Recheck mutable live roles, including legacy saved configuration.
+                        if (r and me and me.guild_permissions.manage_roles
+                                and not r.managed and not r.is_default()
+                                and not r.permissions.administrator
+                                and r.position < me.top_role.position
+                                and (me.guild_permissions.administrator
+                                     or not (r.permissions.value & ~me.guild_permissions.value))):
                             roles_to_add.append(r)
                     
                     if roles_to_add:

@@ -145,7 +145,8 @@ async def async_update_user_xp(guild_id: str, user_id: str, xp: int, level: int,
     await cache.adelete(f"level:{guild_id}:{user_id}")
 
 async def async_add_user_xp(guild_id: str, user_id: str, xp_delta: int, *, level_from_xp,
-                            last_message_at: float = None, last_voice_xp_at: float = None) -> dict:
+                            last_message_at: Optional[float] = None, last_voice_xp_at: Optional[float] = None,
+                            message_cooldown: Optional[float] = None) -> Optional[dict]:
     """Cộng XP NGUYÊN TỬ: đọc -> tính -> ghi trong cùng một write-transaction.
 
     `async_update_user_xp` ghi giá trị TUYỆT ĐỐI mà caller tự tính từ một SELECT trước
@@ -156,15 +157,23 @@ async def async_add_user_xp(guild_id: str, user_id: str, xp_delta: int, *, level
 
     `level_from_xp` được truyền vào để công thức level chỉ sống ở MỘT nơi trong cog.
     Trả về {old_xp, xp, old_level, level} để caller quyết định thông báo level-up.
+    With message_cooldown, check the persisted timestamp under the same write
+    lock as the award; return None on cooldown, without consuming or awarding XP.
     """
+    if message_cooldown is not None and (last_message_at is None or message_cooldown < 0):
+        raise ValueError("message_cooldown requires a timestamp and nonnegative duration")
     async with _connect_async() as db:
         await db.execute("BEGIN IMMEDIATE")
         db.row_factory = aiosqlite.Row
         async with db.execute(
-            "SELECT xp, level FROM user_levels WHERE guild_id = ? AND user_id = ?",
+            "SELECT xp, level, last_message_at, last_voice_xp_at FROM user_levels WHERE guild_id = ? AND user_id = ?",
             (guild_id, user_id),
         ) as cur:
             row = await cur.fetchone()
+
+        if message_cooldown is not None and row and last_message_at - float(row["last_message_at"] or 0) < message_cooldown:
+            await db.rollback()
+            return None
 
         old_xp = int(row["xp"]) if row else 0
         old_level = int(row["level"]) if row else 0

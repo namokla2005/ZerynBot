@@ -1034,92 +1034,14 @@ def is_safe_http_url(url: str) -> bool:
 
 
 def safe_download_image(url: str, max_bytes: int = 5 * 1024 * 1024, timeout: float = 8.0) -> bytes | None:
-    """
-    Tải tài nguyên hình ảnh HTTP an toàn:
-    - Kiểm tra is_safe_http_url trước khi gửi
-    - Tắt allow_redirects tự động, tự kiểm tra URL ở MỌI chặng redirect (tối đa 3 hops)
-    - Đọc theo stream và ngắt nếu vượt quá max_bytes (chống DoS / cạn kiệt RAM Termux)
-    - Trả về bytes nếu hợp lệ, None nếu có lỗi / URL không an toàn / vượt kích thước
-    """
-    if not is_safe_http_url(url):
-        return None
-
-    current_url = url
-    headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
-
-    for _ in range(4):  # Tối đa 3 lần redirect
-        if not is_safe_http_url(current_url):
-            return None
-        try:
-            resp = requests.get(
-                current_url,
-                headers=headers,
-                timeout=timeout,
-                allow_redirects=False,
-                stream=True,
-            )
-            if resp.is_redirect or resp.status_code in (301, 302, 303, 307, 308):
-                location = resp.headers.get("Location")
-                if not location:
-                    return None
-                current_url = urljoin(current_url, location)
-                continue
-
-            if resp.status_code != 200:
-                return None
-
-            clength = resp.headers.get("Content-Length")
-            if clength and clength.isdigit() and int(clength) > max_bytes:
-                return None
-
-            content = bytearray()
-            for chunk in resp.iter_content(chunk_size=16384):
-                if chunk:
-                    content.extend(chunk)
-                    if len(content) > max_bytes:
-                        return None
-            return bytes(content)
-        except Exception:
-            return None
-
-    return None
+    """Fetch only through the pinned, bounded, proxy-free public transport."""
+    from secure_http_transport import fetch_public_bytes
+    result = fetch_public_bytes(url, max_bytes=max_bytes, timeout=timeout)
+    return result[0] if result else None
 
 
 async def async_safe_download_image(url: str, max_bytes: int = 5 * 1024 * 1024, timeout: float = 8.0) -> bytes | None:
-    """Async variant cho Discord bot (aiohttp)."""
-    if not is_safe_http_url(url):
-        return None
-
-    import aiohttp
-    current_url = url
-    headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
-    client_timeout = aiohttp.ClientTimeout(total=timeout)
-
-    try:
-        async with aiohttp.ClientSession(headers=headers, timeout=client_timeout) as session:
-            for _ in range(4):
-                if not is_safe_http_url(current_url):
-                    return None
-                async with session.get(current_url, allow_redirects=False) as resp:
-                    if resp.status in (301, 302, 303, 307, 308):
-                        location = resp.headers.get("Location")
-                        if not location:
-                            return None
-                        current_url = urljoin(current_url, location)
-                        continue
-                    if resp.status != 200:
-                        return None
-
-                    clength = resp.headers.get("Content-Length")
-                    if clength and clength.isdigit() and int(clength) > max_bytes:
-                        return None
-
-                    content = bytearray()
-                    async for chunk in resp.content.iter_chunked(16384):
-                        content.extend(chunk)
-                        if len(content) > max_bytes:
-                            return None
-                    return bytes(content)
-    except Exception:
-        return None
-    return None
+    """Use the same DNS/socket policy off the bot event loop."""
+    from secure_http_transport import async_fetch_public_bytes
+    result = await async_fetch_public_bytes(url, max_bytes=max_bytes, timeout=timeout)
+    return result[0] if result else None

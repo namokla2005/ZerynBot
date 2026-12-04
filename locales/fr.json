@@ -2175,5 +2175,7 @@
   "theme.to_light": "Clair",
   "theme.to_dark": "Sombre",
   "theme.auto": "Auto",
-  "theme.tooltip": "Changer de thème (Clair / Sombre / Auto)"
+  "theme.tooltip": "Changer de thème (Clair / Sombre / Auto)",
+  "embeds.image_preview_failed": "Impossible de prévisualiser cette image. Vérifiez son URL, son format et sa taille.",
+  "automod.spam_text_flood": "Spam textuel (trop de signes superposés ou de lignes répétées dans un message)"
 }

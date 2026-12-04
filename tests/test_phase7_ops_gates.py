@@ -98,7 +98,9 @@ def test_watchdog_has_separate_bot_and_dashboard_counters():
     assert "bot_fail=$((bot_fail + 1))" in src
     assert "dash_fail=$((dash_fail + 1))" in src
     assert 'if [ "$http_code" = "503" ]' in src
-    assert "seq 1 15" in src, "phải chờ 15s trước SIGKILL"
+    assert 'stop_owned "$b_pid" "main.py --bot" 15' in src, "15s grace must pass through the identity-preserving bridge"
+    assert 'main._kill_gracefully' in src
+    assert 'timeout=float(sys.argv[3])' in src
     assert 'ps -o ppid= -p "${BASHPID:-$$}"' in src, "health_loop phải tự thoát khi watchdog chết"
 
 

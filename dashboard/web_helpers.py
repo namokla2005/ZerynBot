@@ -184,6 +184,54 @@ def _safe_role(guild_id: str, role_id):
     return str(role_id) if str(role_id) in ids else None
 
 
+def _assignment_roles(guild_id: str, role_ids) -> list[str]:
+    """Authorize role-assignment configuration against fresh Server Builder authority.
+
+    Membership-only _safe_role remains suitable for notification/exemption fields.
+    Assignment mutations must never trust the session or SQLite role snapshot.
+    """
+    from flask import abort
+    from dashboard import auth
+
+    snapshot = auth.get_guild_live_structure(str(guild_id), force_refresh=True)
+    actor = auth.get_actor_guild_authority(
+        str(guild_id), str(session.get("user", {}).get("id", "")), snapshot,
+        bypass_member_cache=True,
+    ) if snapshot else None
+    bot = (snapshot or {}).get("bot_permissions") or {}
+    if (not actor or not snapshot.get("bot_in_guild")
+            or not (actor.get("is_owner") or actor.get("administrator") or actor.get("manage_roles"))
+            or not (bot.get("administrator") or bot.get("manage_roles"))):
+        abort(403)
+    roles = {str(r.get("id")): r for r in snapshot.get("roles", [])}
+    result = []
+    for value in role_ids:
+        if not value:
+            continue
+        rid = str(value)
+        role = roles.get(rid)
+        if (not role or role.get("managed") or role.get("is_everyone")
+                or rid == str(guild_id) or role.get("name") == "@everyone"):
+            abort(403)
+        try:
+            bits = int(role["permissions"])
+            position = int(role["position"])
+            bot_top = int(snapshot["bot_top_role_pos"])
+            actor_top = None if actor.get("is_owner") else int(actor["user_top_role_pos"])
+            actor_bits = int(actor["bitfield"])
+            bot_bits = int(bot["bitfield"])
+        except (KeyError, ValueError, TypeError):
+            abort(403)
+        if (bits < 0 or bits & 8 or position >= bot_top
+                or (actor_top is not None and position >= actor_top)
+                or (not (actor.get("is_owner") or actor.get("administrator")) and bits & ~actor_bits)
+                or (not bot.get("administrator") and bits & ~bot_bits)):
+            abort(403)
+        if rid not in result:
+            result.append(rid)
+    return result
+
+
 def _to_int(value, default: int = 0, lo: int = None, hi: int = None) -> int:
     """Parse int từ form: chuỗi rác trả default thay vì 500 cả trang.
 

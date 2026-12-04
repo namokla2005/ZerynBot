@@ -103,24 +103,27 @@ def test_pgrep_pid_handles_no_match(monkeypatch):
 
     monkeypatch.setattr(main.os, "name", "posix")
 
-    class R:
-        returncode = 1
-        stdout = ""
-
-    monkeypatch.setattr(main.subprocess, "run", lambda *a, **k: R())
+    monkeypatch.setattr(main.os, "listdir", lambda path: ["12345"])
+    monkeypatch.setattr(main, "_process_snapshot", lambda pid: None)
+    assert main._pgrep_pid("main.py --bot") is None
     assert main._pgrep_pid("khong-co-tien-trinh") is None
 
 
-def test_pgrep_pid_returns_first_pid(monkeypatch):
+def test_pgrep_pid_returns_first_owned_pid(monkeypatch):
     import main
 
     monkeypatch.setattr(main.os, "name", "posix")
-
-    class R:
-        returncode = 0
-        stdout = "12345\n67890\n"
-
-    monkeypatch.setattr(main.subprocess, "run", lambda *a, **k: R())
+    monkeypatch.setattr(main.os, "getpid", lambda: 99999)
+    monkeypatch.setattr(main.os, "listdir", lambda path: ["self", "11111", "22222", "33333", "12345", "67890"])
+    snapshots = {
+        # A same-basename service, a foreign script, and another role must not win.
+        11111: ("birth-foreign-cwd", main.BASE_DIR + "/other", ["python3", "main.py", "--bot"]),
+        22222: ("birth-foreign-script", main.BASE_DIR, ["python3", "other/main.py", "--bot"]),
+        33333: ("birth-dashboard", main.BASE_DIR, ["python3", "main.py", "--dashboard"]),
+        12345: ("birth-owned-first", main.BASE_DIR, ["python3", os.path.join(main.BASE_DIR, "main.py"), "--bot"]),
+        67890: ("birth-owned-second", main.BASE_DIR, ["python3", "main.py", "--bot"]),
+    }
+    monkeypatch.setattr(main, "_process_snapshot", snapshots.get)
     assert main._pgrep_pid("main.py --bot") == 12345
 
 

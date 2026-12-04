@@ -603,7 +603,7 @@
 
       {% if session.get('user') %}
         <a href="{{ url_for('guild.home') }}" class="btn-pink-pill" style="padding: 8px 18px; font-size: 0.88rem;">
-          <img src="{{ session['user'].get('avatar_url') or url_for('static', filename='img/default_avatar.png') }}" style="width:20px;height:20px;border-radius:50%;vertical-align:middle;margin-right:6px;">
+          <img src="{{ session.get('avatar') or session['user'].get('avatar_url') or url_for('static', filename='img/logo_v3.png') }}" style="width:20px;height:20px;border-radius:50%;vertical-align:middle;margin-right:6px;">
           Dashboard
         </a>
       {% else %}

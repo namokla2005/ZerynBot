@@ -31,6 +31,34 @@ const refs = {
   prevFooterText: () => document.getElementById('prev-footer-text'),
 };
 
+// Only same-origin image URLs reach <img>; original URLs remain in saved embeds.
+function setPreviewImage(element, rawUrl) {
+  if (!element) return;
+  const value = (rawUrl || '').trim();
+  if (element.dataset.previewUrl === value) return;
+  element.dataset.previewUrl = value;
+  clearTimeout(element._previewTimer);
+  element.removeAttribute('src');
+  element.style.display = 'none';
+  const error = document.getElementById(`${element.id}-error`);
+  if (error) error.hidden = true;
+  if (!value) return;
+  element._previewTimer = setTimeout(() => {
+    const src = `/api/guild/${encodeURIComponent(GUILD_ID)}/embed-image-preview?url=${encodeURIComponent(value)}`;
+    element.onload = () => {
+      if (element.dataset.previewUrl !== value) return;
+      element.style.display = 'block';
+      if (error) error.hidden = true;
+    };
+    element.onerror = () => {
+      if (element.dataset.previewUrl !== value) return;
+      element.style.display = 'none';
+      if (error) error.hidden = false;
+    };
+    element.src = src;
+  }, 700);
+}
+
 // ─── Update preview in real time ──────────────────────────────────────────────
 function updatePreview() {
   const color       = refs.color()?.value       || '#5865f2';
@@ -109,29 +137,8 @@ function isSafeWebUrl(url) {
     }
   }
 
-  // Thumbnail
-  const prevThumb = refs.prevThumbnail();
-  if (prevThumb) {
-    if (thumbnail) {
-      prevThumb.src = thumbnail;
-      prevThumb.style.display = 'block';
-      prevThumb.onerror = () => prevThumb.style.display = 'none';
-    } else {
-      prevThumb.style.display = 'none';
-    }
-  }
-
-  // Image
-  const prevImg = refs.prevImage();
-  if (prevImg) {
-    if (image) {
-      prevImg.src = image;
-      prevImg.style.display = 'block';
-      prevImg.onerror = () => prevImg.style.display = 'none';
-    } else {
-      prevImg.style.display = 'none';
-    }
-  }
+  setPreviewImage(refs.prevThumbnail(), thumbnail);
+  setPreviewImage(refs.prevImage(), image);
 
   // Footer
   const prevFooter = refs.prevFooter();
@@ -140,8 +147,7 @@ function isSafeWebUrl(url) {
     const iconEl = refs.prevFooterIcon();
     const textEl = refs.prevFooterText();
     if (iconEl) {
-      iconEl.src = footerIcon;
-      iconEl.style.display = footerIcon ? 'block' : 'none';
+      setPreviewImage(iconEl, footerIcon);
     }
     if (textEl) textEl.textContent = footerText;
   }

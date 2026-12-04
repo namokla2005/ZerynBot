@@ -18,7 +18,6 @@ import os
 import json
 import time
 import shutil
-import shlex
 import subprocess
 import signal
 import asyncio
@@ -84,23 +83,80 @@ def _is_pid_running(pid: int | None) -> bool:
         return False
 
 
-def _pgrep_pid(pattern: str, exclude_self: bool = True) -> Optional[int]:
-    """Trả PID đầu tiên khớp pattern, hoặc None. Không bao giờ raise khi không khớp."""
-    if os.name == "nt":
+def _process_snapshot(pid: int):
+    """Read birth identity, cwd and argv; inaccessible processes fail closed."""
+    if not isinstance(pid, int) or isinstance(pid, bool) or pid <= 1:
         return None
     try:
-        res = subprocess.run(
-            ["pgrep", "-f", pattern], capture_output=True, text=True, timeout=5
-        )
-    except (FileNotFoundError, subprocess.TimeoutExpired):
+        if os.name == "nt":
+            import psutil  # Optional: without it lifecycle discovery fails closed.
+            proc = psutil.Process(pid)
+            return (proc.create_time(), proc.cwd(), proc.cmdline())
+        root = f"/proc/{pid}"
+        def birth():
+            with open(root + "/stat", encoding="utf-8") as f:
+                return f.read().rsplit(")", 1)[1].split()[19]
+        start = birth()
+        with open(root + "/cmdline", "rb") as f:
+            argv = [os.fsdecode(a) for a in f.read(65536).split(b"\0") if a]
+        cwd = os.readlink(root + "/cwd")
+        if start != birth():
+            return None
+        return (start, cwd, argv)
+    except Exception:
         return None
-    if res.returncode != 0:
+
+
+def _owned_process_identity(pid: int, role: str):
+    """Require this installation's exact script, cwd and interpreter/role."""
+    snapshot = _process_snapshot(pid)
+    if not snapshot:
         return None
-    my_pid = os.getpid() if exclude_self else None
-    for line in (res.stdout or "").splitlines():
-        line = line.strip()
-        if line.isdigit() and int(line) != my_pid:
-            return int(line)
+    birth, cwd, argv = snapshot
+    canonical = lambda p: os.path.normcase(os.path.realpath(p))
+    if canonical(cwd) != canonical(BASE_DIR) or len(argv) < 2:
+        return None
+    interpreter = os.path.basename(argv[0]).lower().removesuffix(".exe")
+    if role == "watchdog":
+        if interpreter not in ("bash", "sh") or len(argv) != 2:
+            return None
+        script = os.path.join(BASE_DIR, "scripts", "watchdog.sh")
+    elif role in ("bot", "dashboard"):
+        if not (interpreter == "python" or interpreter.startswith("python3")):
+            return None
+        modes = ("--bot", "--sync") if role == "bot" else ("--dashboard",)
+        if len(argv) != 3 or argv[2] not in modes:
+            return None
+        script = os.path.join(BASE_DIR, "main.py")
+    elif role == "tunnel":
+        if argv[1:] != ["tunnel", "run"]:
+            return None
+        binary = shutil.which(os.environ.get("CLOUDFLARED_BIN", "cloudflared"))
+        if not binary or canonical(argv[0]) != canonical(binary):
+            return None
+        return (birth, canonical(cwd), tuple(argv))
+    else:
+        return None
+    if canonical(os.path.join(cwd, argv[1])) != canonical(script):
+        return None
+    return (birth, canonical(cwd), tuple(argv))
+
+
+def _pgrep_pid(pattern: str, exclude_self: bool = True) -> Optional[int]:
+    """Enumerate PIDs but validate ownership; never broad cmdline matching."""
+    role = "watchdog" if pattern == "watchdog.sh" else (
+        "dashboard" if "--dashboard" in pattern else "bot" if "--bot" in pattern else None)
+    if os.name == "nt" or not role:
+        return None
+    try:
+        candidates = os.listdir("/proc")
+    except OSError:
+        return None
+    for value in candidates:
+        if value.isdigit():
+            pid = int(value)
+            if (not exclude_self or pid != os.getpid()) and _owned_process_identity(pid, role):
+                return pid
     return None
 
 
@@ -137,15 +193,43 @@ def _kill_gracefully(pid: int, name: str, timeout: float = 1.5) -> bool:
     """Tắt tiến trình an toàn: gửi SIGTERM trước, chờ tiến trình thoát, nếu không thoát mới SIGKILL."""
     if not pid or pid == os.getpid():
         return False
+    role = {"Bot": "bot", "Dashboard": "dashboard", "Watchdog": "watchdog", "Tunnel": "tunnel"}.get(name)
+    if role is None:
+        return False
+    identity = _owned_process_identity(pid, role)
+    if not identity:
+        return False
     if not _is_pid_running(pid):
         return True
+    pidfd = None
     try:
+        if (os.name != "nt" and callable(getattr(os, "pidfd_open", None))
+                and callable(getattr(signal, "pidfd_send_signal", None))):
+            # Pin the kernel process before rechecking, closing the PID-reuse race.
+            pidfd = os.pidfd_open(pid, 0)
+        if _owned_process_identity(pid, role) != identity:
+            return False
         if os.name == "nt":
-            subprocess.run(["taskkill", "/F", "/PID", str(pid)], capture_output=True)
+            # psutil retains the creation time and checks PID reuse on terminate.
+            import psutil
+            proc = psutil.Process(pid)
+            if proc.create_time() != identity[0]:
+                return False
+            proc.terminate()
+            try:
+                proc.wait(timeout=timeout)
+            except psutil.TimeoutExpired:
+                if _owned_process_identity(pid, role) != identity:
+                    return False
+                proc.kill()
+                proc.wait(timeout=timeout)
             return True
         else:
             try:
-                os.kill(pid, signal.SIGTERM)
+                if pidfd is not None:
+                    signal.pidfd_send_signal(pidfd, signal.SIGTERM)
+                else:
+                    os.kill(pid, signal.SIGTERM)
             except ProcessLookupError:
                 return True
             except PermissionError as e:
@@ -157,11 +241,18 @@ def _kill_gracefully(pid: int, name: str, timeout: float = 1.5) -> bool:
                 if not _is_pid_running(pid):
                     print(f" - Stopped {name} (PID {pid})")
                     return True
+                if _owned_process_identity(pid, role) != identity:
+                    return False
                 time.sleep(0.25)
 
             if _is_pid_running(pid):
+                if _owned_process_identity(pid, role) != identity:
+                    return False
                 try:
-                    os.kill(pid, signal.SIGKILL)
+                    if pidfd is not None:
+                        signal.pidfd_send_signal(pidfd, signal.SIGKILL)
+                    else:
+                        os.kill(pid, signal.SIGKILL)
                     time.sleep(0.25)
                     print(f" - Force stopped {name} (PID {pid})")
                 except ProcessLookupError:
@@ -173,6 +264,9 @@ def _kill_gracefully(pid: int, name: str, timeout: float = 1.5) -> bool:
     except Exception as e:
         print(f" - Error stopping {name} (PID {pid}): {e}")
         return False
+    finally:
+        if pidfd is not None:
+            os.close(pidfd)
 
 
 def stop_services(keep_watchdog: bool = False):
@@ -217,22 +311,10 @@ def stop_services(keep_watchdog: bool = False):
             print(f" - Warning khi dừng Watchdog: {e}")
 
         if os.name != "nt":
-            # Dọn sạch các tiến trình watchdog cũ còn sót lại để tránh orphan
-            my_pid = os.getpid()
-            try:
-                out = subprocess.check_output(["pgrep", "-f", "watchdog.sh"], text=True).strip()
-                for p in out.splitlines():
-                    p_str = p.strip()
-                    if p_str.isdigit() and int(p_str) != my_pid:
-                        try:
-                            os.kill(int(p_str), signal.SIGTERM)
-                            time.sleep(0.2)
-                            if _is_pid_running(int(p_str)):
-                                os.kill(int(p_str), signal.SIGKILL)
-                        except (ProcessLookupError, PermissionError):
-                            pass
-            except Exception:
-                pass
+            # Only this installation's exact watchdog can be discovered/stopped.
+            orphan = _pgrep_pid("watchdog.sh")
+            if orphan:
+                _kill_gracefully(orphan, "Watchdog", timeout=1.0)
 
             subprocess.run("termux-wake-unlock 2>/dev/null", shell=True)
 
@@ -271,7 +353,7 @@ def get_live_bot_pid() -> Optional[int]:
     """Tìm PID chính xác của Bot đang chạy (kể cả khi Watchdog vừa restart)."""
     # 1. Kiểm tra file bot.pid
     pid = _read_pid(PID_BOT)
-    if pid and _is_pid_running(pid):
+    if pid and _owned_process_identity(pid, "bot"):
         return pid
 
     # 2. Kiểm tra file data/health.json do Bot ghi
@@ -281,7 +363,7 @@ def get_live_bot_pid() -> Optional[int]:
             with open(health_file, "r", encoding="utf-8") as f:
                 h = json.load(f)
                 h_pid = h.get("pid")
-                if h_pid and _is_pid_running(h_pid):
+                if h_pid and _owned_process_identity(h_pid, "bot"):
                     _write_pid(PID_BOT, h_pid)
                     return h_pid
         except Exception:
@@ -295,7 +377,7 @@ def get_live_bot_pid() -> Optional[int]:
 
 def get_live_dash_pid() -> Optional[int]:
     pid = _read_pid(PID_DASH)
-    if pid and _is_pid_running(pid):
+    if pid and _owned_process_identity(pid, "dashboard"):
         return pid
     if os.name != "nt":
         pid = _pgrep_pid("main.py.*--dashboard")
@@ -380,19 +462,24 @@ def start_all():
     bot_log = os.path.join(PID_DIR, "bot.stdout.log")
     os.makedirs(PID_DIR, exist_ok=True)
     
+    entry = os.path.join(BASE_DIR, "main.py")
     if os.name == "nt":
-        p_bot = subprocess.Popen([sys.executable, "main.py", "--bot"], creationflags=subprocess.CREATE_NEW_CONSOLE)
+        p_bot = subprocess.Popen([sys.executable, entry, "--bot"], cwd=BASE_DIR, creationflags=subprocess.CREATE_NEW_CONSOLE)
         _write_pid(PID_BOT, p_bot.pid)
     else:
         watchdog_script = os.path.join(BASE_DIR, "scripts", "watchdog.sh")
         if os.path.exists(watchdog_script):
-            p_bot = subprocess.Popen(f"nohup bash {watchdog_script} > {bot_log} 2>&1 &", shell=True)
+            with open(bot_log, "a") as output:
+                p_bot = subprocess.Popen(["bash", watchdog_script], cwd=BASE_DIR,
+                                         stdout=output, stderr=subprocess.STDOUT, start_new_session=True)
             time.sleep(1)
             wd_pid = _pgrep_pid("watchdog.sh")
             if wd_pid:
                 _write_pid(PID_WATCHDOG, wd_pid)
         else:
-            p_bot = subprocess.Popen(f"nohup {shlex.quote(sys.executable)} main.py --bot > {bot_log} 2>&1 &", shell=True)
+            with open(bot_log, "a") as output:
+                p_bot = subprocess.Popen([sys.executable, entry, "--bot"], cwd=BASE_DIR,
+                                         stdout=output, stderr=subprocess.STDOUT, start_new_session=True)
         time.sleep(1)
         bot_pid = _pgrep_pid("main.py --bot")
         if bot_pid:
@@ -404,10 +491,12 @@ def start_all():
     # còn stdout/stderr của tiến trình đi vào data/dashboard.stdout.log.
     dash_log = os.path.join(PID_DIR, "dashboard.stdout.log")
     if os.name == "nt":
-        p_dash = subprocess.Popen([sys.executable, "main.py", "--dashboard"], creationflags=subprocess.CREATE_NEW_CONSOLE)
+        p_dash = subprocess.Popen([sys.executable, entry, "--dashboard"], cwd=BASE_DIR, creationflags=subprocess.CREATE_NEW_CONSOLE)
         _write_pid(PID_DASH, p_dash.pid)
     else:
-        p_dash = subprocess.Popen(f"nohup {shlex.quote(sys.executable)} main.py --dashboard > {dash_log} 2>&1 &", shell=True)
+        with open(dash_log, "a") as output:
+            p_dash = subprocess.Popen([sys.executable, entry, "--dashboard"], cwd=BASE_DIR,
+                                      stdout=output, stderr=subprocess.STDOUT, start_new_session=True)
         time.sleep(1)
         dash_pid = _pgrep_pid("main.py --dashboard")
         if dash_pid:

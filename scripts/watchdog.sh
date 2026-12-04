@@ -28,16 +28,27 @@ termux-wake-lock 2>/dev/null
 # Sau một lần reboot, số trong data/*.pid rất có thể đã do tiến trình khác kế -> SIGTERM
 # vào đó là giết nhầm tiến trình của người dùng khác trên máy (và watchdog còn tưởng
 # dashboard/bot 'vẫn đang chạy' mà không khởi động lại chúng).
-pid_is() {   # pid_is <pid> <chuoi-phai-co-trong-cmdline>
-    _pid="$1"; _needle="$2"
-    [ -n "$_pid" ] || return 1
-    [ -r "/proc/$_pid/cmdline" ] || return 1
-    _cmdline=$(tr '\0' ' ' < "/proc/$_pid/cmdline" 2>/dev/null)
-    case "$_needle" in
-        # Khớp basename của script, không khớp chuỗi con trong cmdline của editor.
-        *watchdog.sh) printf '%s' "$_cmdline" | grep -Eq '(^|/)watchdog\.sh( |$)' ;;
-        *) printf '%s' "$_cmdline" | grep -Fq -- "$_needle" ;;
+pid_role() {
+    case "$1" in
+        *watchdog.sh) printf '%s' watchdog ;;
+        'main.py --bot') printf '%s' bot ;;
+        'main.py --dashboard') printf '%s' dashboard ;;
+        cloudflared) printf '%s' tunnel ;;
+        *) return 1 ;;
     esac
+}
+
+pid_is() {
+    local role
+    role=$(pid_role "$2") || return 1
+    python -c 'import sys, main; sys.exit(0 if main._owned_process_identity(int(sys.argv[1]), sys.argv[2]) else 1)' "$1" "$role" 2>/dev/null
+}
+
+stop_owned() {
+    local role
+    role=$(pid_role "$2") || return 1
+    # One Python invocation retains the birth identity across TERM/wait/KILL.
+    python -c 'import sys, main; names={"bot":"Bot","dashboard":"Dashboard","watchdog":"Watchdog","tunnel":"Tunnel"}; sys.exit(0 if main._kill_gracefully(int(sys.argv[1]), names[sys.argv[2]], timeout=float(sys.argv[3])) else 1)' "$1" "$role" "${3:-3}"
 }
 
 # ─── Cloudflared: watchdog giám sát luôn cả đường ra Internet ────────────────────
@@ -58,12 +69,7 @@ stop_tunnel() {
     if [ -f "$TUNNEL_PID_FILE" ]; then
         t_pid=$(cat "$TUNNEL_PID_FILE" 2>/dev/null)
         if [ -n "$t_pid" ] && pid_is "$t_pid" "cloudflared"; then
-            kill -15 "$t_pid" 2>/dev/null
-            for i in 1 2 3; do
-                kill -0 "$t_pid" 2>/dev/null || break
-                sleep 1
-            done
-            kill -9 "$t_pid" 2>/dev/null
+            stop_owned "$t_pid" cloudflared
         fi
         rm -f "$TUNNEL_PID_FILE" 2>/dev/null
     fi
@@ -85,10 +91,12 @@ ensure_tunnel() {
         echo "[Watchdog] Thiếu CLOUDFLARED_TOKEN trong .env — không dựng được tunnel."
         return 1
     fi
+    tunnel_bin=$(command -v "$CLOUDFLARED_BIN") || return 1
     echo "[Watchdog] Khởi động cloudflared..."
     # Token truyền qua ENV chứ KHÔNG qua argv: `ps` đọc được toàn bộ command line của
     # mọi tiến trình, còn /proc/<pid>/environ thì chỉ cùng user mới đọc được.
-    nohup env TUNNEL_TOKEN="$_tok" "$CLOUDFLARED_BIN" tunnel run >> "$TUNNEL_LOG" 2>&1 &
+    # Resolve PATH names so the launched argv matches strict executable ownership.
+    nohup env TUNNEL_TOKEN="$_tok" "$tunnel_bin" tunnel run >> "$TUNNEL_LOG" 2>&1 &
     echo "$!" > "$TUNNEL_PID_FILE"
     sleep 3
     if ! pid_is "$(cat "$TUNNEL_PID_FILE" 2>/dev/null)" "cloudflared"; then
@@ -103,15 +111,8 @@ if [ -f "$PID_FILE" ]; then
     old_pid=$(cat "$PID_FILE" 2>/dev/null)
     if [ -n "$old_pid" ] && [ "$old_pid" != "$$" ] && pid_is "$old_pid" "watchdog.sh"; then
         echo "[Watchdog] Đã phát hiện watchdog cũ (PID $old_pid). Đang dừng..."
-        # Dọn sạch các tiến trình con của watchdog cũ để tránh mồ côi
-        for c in $(pgrep -P "$old_pid" 2>/dev/null); do
-            kill -15 "$c" 2>/dev/null
-            sleep 1
-            kill -9 "$c" 2>/dev/null
-        done
-        kill -15 "$old_pid" 2>/dev/null
-        sleep 2
-        kill -9 "$old_pid" 2>/dev/null
+        # Its own trap cleans up its owned children; never sweep arbitrary PIDs.
+        stop_owned "$old_pid" watchdog.sh
     fi
 fi
 echo $$ > "$PID_FILE"
@@ -166,9 +167,7 @@ restart_dashboard() {
         d_pid=$(cat "$DASH_PID_FILE" 2>/dev/null)
         if [ -n "$d_pid" ] && pid_is "$d_pid" "main.py --dashboard"; then
             echo "[Watchdog] Dashboard PID $d_pid còn sống nhưng không trả /health -> SIGTERM..."
-            kill -15 "$d_pid" 2>/dev/null
-            sleep 3
-            kill -9 "$d_pid" 2>/dev/null
+            stop_owned "$d_pid" "main.py --dashboard"
         fi
         rm -f "$DASH_PID_FILE" 2>/dev/null
     fi
@@ -250,18 +249,7 @@ health_loop() {
                 if [ -f "$BOT_PID_FILE" ]; then
                     b_pid=$(cat "$BOT_PID_FILE" 2>/dev/null)
                     if [ -n "$b_pid" ] && pid_is "$b_pid" "main.py --bot"; then
-                        kill -15 "$b_pid" 2>/dev/null
-                        # Chờ tối đa 15 giây cho aiosqlite đóng WAL và Discord ngắt kết nối an toàn
-                        for i in $(seq 1 15); do
-                            if ! kill -0 "$b_pid" 2>/dev/null; then
-                                break
-                            fi
-                            sleep 1
-                        done
-                        # Chỉ SIGKILL nếu PID vẫn còn là bot của mình (chống PID reuse)
-                        if pid_is "$b_pid" "main.py --bot"; then
-                            kill -9 "$b_pid" 2>/dev/null
-                        fi
+                        stop_owned "$b_pid" "main.py --bot" 15
                     fi
                     rm -f "$BOT_PID_FILE" 2>/dev/null
                 fi
@@ -287,10 +275,10 @@ HEALTH_PID=$!
 ensure_tunnel
 
 cleanup_and_exit() {
-    [ -n "$HEALTH_PID" ] && kill -15 "$HEALTH_PID" 2>/dev/null
+    [ -n "$HEALTH_PID" ] && stop_owned "$HEALTH_PID" watchdog.sh
     if [ -f "$BOT_PID_FILE" ]; then
         b_pid=$(cat "$BOT_PID_FILE" 2>/dev/null)
-        [ -n "$b_pid" ] && pid_is "$b_pid" "main.py --bot" && kill -15 "$b_pid" 2>/dev/null
+        [ -n "$b_pid" ] && stop_owned "$b_pid" "main.py --bot"
     fi
     # Tunnel là con của watchdog: để nó sống sót sau khi watchdog chết sẽ thành orphan,
     # và lần khởi động sau sẽ có HAI cloudflared cùng tunnel -> tunnel flap liên tục.
@@ -328,9 +316,7 @@ while true; do
         if [ -n "$old_b" ]; then
             if pid_is "$old_b" "main.py --bot"; then
                 echo "[Watchdog] Dọn dẹp tiến trình bot cũ (PID $old_b)..."
-                kill -15 "$old_b" 2>/dev/null
-                sleep 2
-                kill -9 "$old_b" 2>/dev/null
+                stop_owned "$old_b" "main.py --bot"
             fi
             rm -f "$BOT_PID_FILE" 2>/dev/null
         fi
@@ -413,5 +399,5 @@ while true; do
 done
 
 # Dọn health-check khi thoát
-kill $HEALTH_PID 2>/dev/null
+stop_owned "$HEALTH_PID" watchdog.sh
 

@@ -779,6 +779,39 @@ def send_test_card(guild_id: str):
         return jsonify({"error": "internal_error"}), 500
 
 
+@api.route("/guild/<guild_id>/embed-image-preview")
+@limiter.limit("120/minute")
+def embed_image_preview(guild_id: str):
+    """Authenticated same-origin raster preview, never relay active SVG/HTML."""
+    err = _require_guild_access(guild_id)
+    if err:
+        return err
+    from io import BytesIO
+    from PIL import Image
+    body = _auth.safe_download_image(request.args.get("url", ""), max_bytes=2 * 1024 * 1024, timeout=8.0)
+    if body is None:
+        return jsonify({"error": "embeds.image_preview_failed"}), 400
+    try:
+        class BoundedOutput(BytesIO):
+            def write(self, data):
+                if self.tell() + len(data) > 2 * 1024 * 1024:
+                    raise ValueError("Preview too large")
+                return super().write(data)
+        with Image.open(BytesIO(body)) as image:
+            if image.format not in {"PNG", "JPEG", "WEBP", "GIF"} or image.width * image.height > 4_000_000:
+                raise ValueError("Unsupported raster")
+            image.verify()
+        with Image.open(BytesIO(body)) as image:
+            output = BoundedOutput()
+            image.convert("RGBA").save(output, format="PNG")
+        return Response(output.getvalue(), mimetype="image/png", headers={
+            "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy": "default-src 'none'; sandbox",
+        })
+    except Exception:
+        return jsonify({"error": "embeds.image_preview_failed"}), 400
+
+
 # ─── Welcome/Goodbye: xem trước PNG thẻ (đồng bộ 100% với lúc bot gửi) ──────────────
 
 @api.route("/guild/<guild_id>/welcome-card-preview")

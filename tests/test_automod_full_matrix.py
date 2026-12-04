@@ -1295,7 +1295,6 @@ def test_disgd_invite_shortener_blocked():
     _assert_blocked(_msg("dis.gd/abc"), S_INVITE)
 
 
-@pytest.mark.xfail(reason="markdown ** chen giữa từ cấm ('free**nitro**') chưa được lọc", strict=False)
 def test_gap_markdown_broken_badword():
     _assert_blocked(_msg("nhận free**nitro** ngay"), S_WORDS)
 
@@ -1417,7 +1416,6 @@ def test_emoji_zwj_family_counts_as_one_unit():
     assert count_emoji_units(family * 8) == 8
 
 
-@pytest.mark.xfail(reason="zalgo spam (combining marks) chưa có heuristic riêng", strict=False)
 def test_gap_zalgo_spam(monkeypatch):
     recorded = []
     cog = _flow_cog(monkeypatch, recorded, SPAM_SETTINGS)
@@ -1445,9 +1443,116 @@ def test_embed_url_telegram_is_blocked():
     _assert_blocked(_msg("xem nè", embeds=[emb]), S_LINKS, needle="t.me")
 
 
-@pytest.mark.xfail(reason="nhiều dòng lặp trong MỘT tin chưa được đếm (chỉ đếm theo số tin)", strict=False)
 def test_gap_repeated_lines_single_message(monkeypatch):
     recorded = []
     cog = _flow_cog(monkeypatch, recorded, SPAM_SETTINGS)
     asyncio.run(cog.on_message(_live_msg(content="mua ngay\n" * 10)))
     assert recorded, "lặp 10 dòng trong 1 tin đang lọt qua"
+
+
+FLOOD_TEXTS = ["mua ngay\n" * 10, "S\u0338\u0351\u035dP\u0337\u0351A\u0336\u0355M\u0334\u035a", "a" + "\u0301" * 16]
+
+
+def _surface_message(text, surface):
+    msg = _live_msg(content="xin chào")
+    if surface == "content":
+        msg.content = text
+    elif surface == "embed":
+        msg.embeds = [_embed(description=text)]
+    elif surface == "field":
+        msg.embeds = [_embed(fields=[("label", text)])]
+    elif surface == "footer":
+        msg.embeds = [_embed(footer=types.SimpleNamespace(text=text))]
+    elif surface == "author":
+        msg.embeds = [_embed(author=types.SimpleNamespace(name=text))]
+    elif surface == "sticker":
+        msg.stickers = [types.SimpleNamespace(name=text)]
+    elif surface == "poll":
+        msg.poll = types.SimpleNamespace(question=text, answers=[])
+    elif surface == "answer":
+        msg.poll = types.SimpleNamespace(question="question", answers=[types.SimpleNamespace(text=text)])
+    elif surface == "snapshot":
+        msg.message_snapshots = [types.SimpleNamespace(content=text)]
+    elif surface == "snapshot_embed":
+        msg.message_snapshots = [types.SimpleNamespace(embeds=[_embed(description=text)])]
+    elif surface == "attachment":
+        msg.attachments = [_attachment(text)]
+    return msg
+
+
+SURFACES = ["content", "embed", "field", "footer", "author", "sticker", "poll", "answer", "snapshot", "snapshot_embed", "attachment"]
+
+
+@pytest.mark.parametrize("surface", SURFACES)
+@pytest.mark.parametrize("text", FLOOD_TEXTS)
+@pytest.mark.parametrize("edited", [False, True])
+def test_text_flood_all_surfaces(monkeypatch, surface, text, edited):
+    recorded = []
+    cog = _flow_cog(monkeypatch, recorded, SPAM_SETTINGS)
+    msg = _surface_message(text, surface)
+    if edited:
+        asyncio.run(cog.on_message_edit(_live_msg(), msg))
+    else:
+        asyncio.run(cog.on_message(msg))
+    assert len(recorded) == 1
+
+
+@pytest.mark.parametrize("text", FLOOD_TEXTS)
+@pytest.mark.parametrize("edited", [False, True])
+@pytest.mark.parametrize("settings", [dict(SPAM_SETTINGS, spam_enabled=0), dict(SPAM_SETTINGS, spam_allowed_channels=["5150"])])
+def test_text_flood_respects_toggle_and_channel(monkeypatch, text, edited, settings):
+    recorded = []
+    cog = _flow_cog(monkeypatch, recorded, settings)
+    msg = _live_msg(text)
+    if edited:
+        asyncio.run(cog.on_message_edit(_live_msg(), msg))
+    else:
+        asyncio.run(cog.on_message(msg))
+    assert not recorded
+
+
+@pytest.mark.parametrize("text", [
+    "Tiếng Việt: a\u0306\u0301 e\u0302\u0303 o\u031b\u0323 " * 15,
+    "नमस्ते दुनिया यह एक संदेश है", "العَرَبِيَّة", "שָׁלוֹם",
+    "العَرَبِيَّةُ لُغَةٌ جَمِيلَةٌ " * 12, "שָׁלוֹם עוֹלָם " * 12,
+    "x\u0338 + y\u0338 + z\u0338", "hello\n" * 5,
+    "ok\n" * 10, "----\n" * 10,
+    "verse one\nchorus\nverse two\nchorus\nverse three\nchorus",
+    "\U0001F468\u200d\U0001F469\u200d\U0001F467\u200d\U0001F466", "hello\ufe0f",
+])
+def test_text_flood_false_positives(monkeypatch, text):
+    recorded = []
+    cog = _flow_cog(monkeypatch, recorded, SPAM_SETTINGS)
+    asyncio.run(cog.on_message(_live_msg(text)))
+    assert not recorded
+
+
+def test_repeated_embed_metadata_is_not_repeated_lines(monkeypatch):
+    recorded = []
+    cog = _flow_cog(monkeypatch, recorded, SPAM_SETTINGS)
+    msg = _live_msg("hello")
+    msg.embeds = [_embed(title="hello", description="hello", fields=[("hello", "hello")], footer=types.SimpleNamespace(text="hello"))]
+    asyncio.run(cog.on_message(msg))
+    assert not recorded
+
+
+@pytest.mark.parametrize("surface", SURFACES)
+@pytest.mark.parametrize("word", ["free**nitro**", "free_nitro_", "free~~nitro~~", "free||nitro||", "free`nitro`"])
+def test_markdown_badword_all_surfaces(surface, word):
+    _assert_blocked(_surface_message(word, surface), S_WORDS)
+
+
+@pytest.mark.parametrize("text", ["free nitro", "free\nnitro", "free-nitro", "free.nitro", "free/nitro", "free ** nice ** nitro", "free*nitro", "free_nitro", "free|nitro", "free~nitro"])
+def test_markdown_does_not_join_prose_or_other_punctuation(text):
+    _assert_passed(_msg(text), S_WORDS)
+
+
+def test_text_flood_work_is_bounded(monkeypatch):
+    calls = []
+    original = am.unicodedata.combining
+    def counted(ch):
+        calls.append(ch)
+        return original(ch)
+    monkeypatch.setattr(am.unicodedata, "combining", counted)
+    assert not am.message_has_text_flood(_msg("x" * 1000000))
+    assert len(calls) <= am._SPAM_SURFACE_LIMIT

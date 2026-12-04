@@ -2175,5 +2175,7 @@
   "theme.to_light": "Light",
   "theme.to_dark": "Dark",
   "theme.auto": "Auto",
-  "theme.tooltip": "Switch theme (Light / Dark / Auto)"
+  "theme.tooltip": "Switch theme (Light / Dark / Auto)",
+  "embeds.image_preview_failed": "Unable to preview this image. Check the URL, image format and size.",
+  "automod.spam_text_flood": "Text spam (excessive stacked marks or repeated lines in one message)"
 }

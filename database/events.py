@@ -82,6 +82,62 @@ async def async_toggle_giveaway_participant(message_id: str, user_id: str):
     return {"participants": participants, "joined": user_id in participants}
 
 
+async def async_claim_giveaway_delivery(message_id: str, *, now=None, lease_seconds=300):
+    """Freeze entries + winners and lease delivery in one SQLite transaction.
+
+    No Discord IO inside the transaction. Expired claims recover the SAME draw.
+    A lease prevents concurrent workers normally; a paused worker past expiry can
+    still send, so Discord delivery is at-least-once, never exactly-once.
+    """
+    import random
+    now = time.time() if now is None else float(now)
+    async with _connect_async() as db:
+        await db.execute("BEGIN IMMEDIATE")
+        db.row_factory = aiosqlite.Row
+        async with db.execute("SELECT * FROM giveaways WHERE message_id = ? ORDER BY id LIMIT 1", (message_id,)) as cur:
+            row = await cur.fetchone()
+        if not row:
+            await db.rollback()
+            return None
+        gw = dict(row)
+        if gw['announced_at'] or gw['delivery_lease_until'] > now or (gw['ended'] and gw['winners_json'] is None):
+            await db.rollback()
+            return None
+        if not gw['ended']:
+            participants = json.loads(gw['participants_json'] or '[]')
+            if not isinstance(participants, list):
+                raise ValueError('Giveaway participants must be a list')
+            participants = list(dict.fromkeys(str(p) for p in participants))
+            winners = random.sample(participants, min(len(participants), max(0, int(gw['winners_count']))))
+            gw['winners_json'] = json.dumps(winners)
+        token = uuid.uuid4().hex
+        await db.execute("""UPDATE giveaways SET ended = 1, winners_json = ?,
+            delivery_token = ?, delivery_lease_until = ? WHERE id = ?""",
+            (gw['winners_json'], token, now + lease_seconds, gw['id']))
+        await db.commit()
+        gw.update(ended=1, delivery_token=token, delivery_lease_until=now + lease_seconds)
+        return gw
+
+
+async def async_finish_giveaway_delivery(message_id: str, token: str, *, success=True):
+    """Token-fenced completion/release; a stale worker cannot erase a new lease."""
+    async with _connect_async() as db:
+        cur = await db.execute("""UPDATE giveaways SET delivery_token = NULL,
+            delivery_lease_until = 0, announced_at = ?
+            WHERE message_id = ? AND delivery_token = ?""",
+            (time.time() if success else 0, message_id, token))
+        await db.commit()
+        return cur.rowcount > 0
+
+
+async def async_get_pending_giveaway_deliveries() -> list:
+    async with _connect_async() as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute("""SELECT * FROM giveaways WHERE ended = 1
+            AND winners_json IS NOT NULL AND announced_at = 0""") as cur:
+            return [dict(row) for row in await cur.fetchall()]
+
+
 async def async_get_active_giveaways() -> list:
     async with _connect_async() as db:
         db.row_factory = aiosqlite.Row

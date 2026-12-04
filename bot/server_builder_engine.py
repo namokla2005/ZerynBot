@@ -1655,6 +1655,37 @@ def normalize_role_color(value: Any) -> str:
     return _DEFAULT_ROLE_COLOR_HEX
 
 
+def operation_channel_scopes(operation: Dict[str, Any]) -> List[Tuple[Any, str]]:
+    """Actor permission scopes; None means guild, refs may be temporary IDs."""
+    op = operation.get("op")
+    scopes: List[Tuple[Any, str]] = []
+    parent = operation.get("category_temp_id") or operation.get("category_id")
+    if op in {"create_category", "create_channel"}:
+        scopes.append((parent if op == "create_channel" else None, "manage_channels"))
+        if operation.get("overwrites"):
+            scopes.append((parent, "manage_roles"))
+    elif op in {"update_channel", "delete_channel", "delete_category"}:
+        scopes.append((operation.get("channel_id"), "manage_channels"))
+        changes = operation.get("changes") or {}
+        if op == "update_channel" and ("category_id" in changes or "category_temp_id" in changes):
+            destination = changes.get("category_temp_id")
+            if destination is None:
+                destination = changes.get("category_id")
+            if isinstance(destination, dict) and "new" in destination:
+                destination = destination["new"]
+            scopes.append((destination, "manage_channels"))
+    elif op in {"update_overwrites", "sync_permissions"}:
+        scopes.append((operation.get("channel_id"), "manage_roles"))
+        if op == "sync_permissions":
+            scopes.append((parent, "manage_roles"))
+    elif op == "bulk_reorder":
+        for item in operation.get("items") or []:
+            scopes.append((item.get("temp_id") or item.get("id"), "manage_channels"))
+            if "parent_id" in item or "parent_temp_id" in item:
+                scopes.append((item.get("parent_temp_id") or item.get("parent_id"), "manage_channels"))
+    return scopes
+
+
 def compute_channel_permissions(
     guild_roles: Optional[List[Dict[str, Any]]],
     member_role_ids: Optional[Any],
@@ -2932,27 +2963,42 @@ def compute_diff(
 
     _plan_channel_list(tgt.get("uncategorized") or [], None, None, None, [])
 
-    if safe_mode or not confirm_deletions:
-        projected_total = len(cats_by_id) + len(channels_by_id) + len(cat_create_ops) + len(ch_create_ops)
-        if projected_total > MAX_GUILD_CHANNELS:
-            errors.append(
-                f"Post-apply channel total ({projected_total}) with preserved existing channels exceeds Discord limit of {MAX_GUILD_CHANNELS}."
-            )
-        for cat_idx, cat in enumerate(target_cats):
-            curr_cat = cat_matches.get(cat_idx)
-            if curr_cat is None:
-                continue
-            curr_cat_id = str(curr_cat["id"])
-            retained_unmatched = sum(
-                1 for cid, ch_obj in channels_by_id.items()
-                if cid not in matched_ch_ids and str(ch_obj.get("parent_id") or "") == curr_cat_id
-            )
-            target_ch_count = len([c for c in (cat.get("channels") or []) if isinstance(c, dict)])
-            if target_ch_count + retained_unmatched > MAX_CATEGORY_CHILDREN:
-                cat_label = str(cat.get("name") or curr_cat_id)
+    # Creates and parent migrations precede deletes, even in destructive mode.
+    # Validate the peak, not only the final target or post-delete population.
+    peak_channels = len(cats_by_id) + len(channels_by_id) + len(cat_create_ops) + len(ch_create_ops)
+    if peak_channels > MAX_GUILD_CHANNELS:
+        errors.append(
+            f"Peak channel total ({peak_channels}) before deletions exceeds Discord limit of {MAX_GUILD_CHANNELS}."
+        )
+    parents = {cid: str(ch.get("parent_id") or "") for cid, ch in channels_by_id.items()}
+    child_counts: Dict[str, int] = {}
+    for parent in parents.values():
+        if parent:
+            child_counts[parent] = child_counts.get(parent, 0) + 1
+
+    def _track_parent(channel_ref: Any, parent_ref: Any) -> None:
+        ref, parent = str(channel_ref), str(parent_ref or "")
+        previous = parents.get(ref, "")
+        if previous == parent:
+            return
+        if previous:
+            child_counts[previous] = child_counts.get(previous, 0) - 1
+        parents[ref] = parent
+        if parent:
+            child_counts[parent] = child_counts.get(parent, 0) + 1
+            if child_counts[parent] > MAX_CATEGORY_CHILDREN:
                 errors.append(
-                    f"Category '{cat_label}' would reach {target_ch_count + retained_unmatched} channels in Safe Mode, exceeding Discord limit of {MAX_CATEGORY_CHILDREN}."
+                    f"Peak category '{parent}' child count ({child_counts[parent]}) before deletions exceeds Discord limit of {MAX_CATEGORY_CHILDREN}."
                 )
+
+    for create in ch_create_ops:
+        _track_parent(create.get("temp_id"), create.get("category_temp_id") or create.get("category_id"))
+    for perm in perm_ops:
+        if perm.get("op") == "sync_permissions":
+            _track_parent(perm.get("channel_id"), perm.get("category_temp_id") or perm.get("category_id"))
+    for item in reorder_items:
+        if item.get("type") != CHANNEL_TYPE_CATEGORY:
+            _track_parent(item.get("id") or item.get("temp_id"), item.get("parent_temp_id") or item.get("parent_id"))
 
     if renames_count > 0:
         warnings.append(
@@ -3085,8 +3131,8 @@ def compute_diff(
         errors.append(
             f"Post-apply role total ({projected_roles}) exceeds Discord limit of {MAX_GUILD_ROLES}."
         )
-    elif (not safe_mode and confirm_deletions) and (len(roles_by_id) + len(role_create_ops) > MAX_GUILD_ROLES):
-        warnings.append(
+    if len(roles_by_id) + len(role_create_ops) > MAX_GUILD_ROLES:
+        errors.append(
             f"Peak role count during creation ({len(roles_by_id) + len(role_create_ops)}) exceeds Discord's {MAX_GUILD_ROLES} limit before deletions run."
         )
 

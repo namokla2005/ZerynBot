@@ -746,6 +746,39 @@ def _enforce_actor_privilege_bounds(
     user_top_role_pos = actor.get("user_top_role_pos")
     actor_bits = _int(actor.get("bitfield"), 0)
 
+    # Per-operation channel rights, including every bulk-reorder row and its
+    # destination category. Guild Manage Channels does not bypass overwrites.
+    planned_nodes = {
+        str(op.get("temp_id")): op for op in operations
+        if isinstance(op, dict) and op.get("op") in {"create_channel", "create_category"}
+        and op.get("temp_id")
+    }
+    if not (is_owner or is_actor_admin):
+        for operation in operations:
+            if not isinstance(operation, dict):
+                continue
+            for ref, permission in engine.operation_channel_scopes(operation):
+                node = (nodes_by_id.get(str(ref)) or planned_nodes.get(str(ref))) if ref is not None else None
+                if ref is not None and node is None:
+                    if is_apply:
+                        return _deny("channel_access_denied", extra={"channel": str(ref)})
+                    warnings.append(f"channel_access_denied: {ref}")
+                    continue
+                bits = actor_bits
+                if node is not None:
+                    bits = engine.compute_channel_permissions(
+                        current_tree.get("roles") or [], actor.get("member_role_ids") or [],
+                        node.get("overwrites") or [], member_id=user_id,
+                    )
+                    if not bits & (1 << engine.PERMISSION_BIT_BY_NAME["view_channel"]):
+                        if is_apply:
+                            return _deny("channel_access_denied", missing=["view_channel"])
+                        warnings.append("channel_access_denied: view_channel")
+                if not bits & (1 << engine.PERMISSION_BIT_BY_NAME[permission]):
+                    if is_apply:
+                        return _deny("user_missing_permissions", missing=[permission])
+                    warnings.append(f"user_missing_permissions: {permission}")
+
     bot_perms = snapshot.get("bot_permissions") or {}
     is_bot_admin = bool(bot_perms.get("administrator"))
     bot_bits = _int(bot_perms.get("bitfield"), 0)
