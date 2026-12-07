@@ -98,6 +98,7 @@ from .tickets import (
     async_get_all_ticket_panels,
     async_get_ticket_button,
     async_get_reaction_role_item,
+    async_get_reaction_role_button,
 )
 
 from .music import (
@@ -375,6 +376,7 @@ __all__ = [
     "async_get_all_ticket_panels",
     "async_get_ticket_button",
     "async_get_reaction_role_item",
+    "async_get_reaction_role_button",
     "get_playlists",
     "get_playlist",
     "get_playlist_by_name",

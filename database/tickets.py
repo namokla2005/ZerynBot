@@ -162,6 +162,13 @@ def get_reaction_roles_panel(panel_id: int, guild_id: Optional[str] = None) -> O
         return p_dict
 
 def save_reaction_roles_panel(guild_id: str, panel_data: dict, items_data: List[dict]) -> int:
+    """Save live configuration while retaining the currently bound message.
+
+    Identical and label/style-only saves keep working binding IDs. Role/emoji
+    edits or removals invalidate the affected old controls immediately; channel
+    or mode changes may invalidate the whole old panel. Re-send to publish the
+    changed appearance/configuration. There is no separate draft/published copy.
+    """
     with _connect_sync() as conn:
         conn.row_factory = sqlite3.Row
         panel_id = panel_data.get("id")
@@ -169,14 +176,14 @@ def save_reaction_roles_panel(guild_id: str, panel_data: dict, items_data: List[
         if panel_id:
             cur = conn.execute(
                 """UPDATE reaction_roles_panels 
-                   SET name = ?, channel_id = ?, title = ?, description = ?, color = ?, 
-                       image_url = ?, thumbnail_url = ?, footer_text = ?
+                   SET name = ?, channel_id = ?, title = ?, description = ?, color = ?,
+                       image_url = ?, thumbnail_url = ?, footer_text = ?, mode = ?
                    WHERE id = ? AND guild_id = ?""",
                 (
                     panel_data["name"], panel_data["channel_id"], panel_data.get("title"),
                     panel_data.get("description"), panel_data.get("color", "#5865F2"),
                     panel_data.get("image_url"), panel_data.get("thumbnail_url"),
-                    panel_data.get("footer_text"),
+                    panel_data.get("footer_text"), panel_data.get("mode", "reaction"),
                     panel_id, guild_id
                 )
             )
@@ -185,24 +192,46 @@ def save_reaction_roles_panel(guild_id: str, panel_data: dict, items_data: List[
         else:
             cursor = conn.execute(
                 """INSERT INTO reaction_roles_panels 
-                   (guild_id, name, channel_id, title, description, color, image_url, thumbnail_url, footer_text)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                   (guild_id, name, channel_id, title, description, color, image_url, thumbnail_url, footer_text, mode)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
                     guild_id, panel_data["name"], panel_data["channel_id"], panel_data.get("title"),
                     panel_data.get("description"), panel_data.get("color", "#5865F2"),
                     panel_data.get("image_url"), panel_data.get("thumbnail_url"),
-                    panel_data.get("footer_text")
+                    panel_data.get("footer_text"), panel_data.get("mode", "reaction")
                 )
             )
             panel_id = cursor.lastrowid
             
-        conn.execute("DELETE FROM reaction_roles_items WHERE panel_id = ?", (panel_id,))
+        # A save updates the live configuration, not a separate draft. Keep IDs
+        # for unchanged bindings so identical/presentation-only saves leave live
+        # controls usable. Changed/deleted bindings intentionally become stale
+        # until re-sent; never trust caller-supplied item IDs to rebind a role.
+        existing = {}
+        for row in conn.execute(
+            "SELECT id, role_id, emoji FROM reaction_roles_items WHERE panel_id = ? ORDER BY id",
+            (panel_id,),
+        ):
+            existing.setdefault((row["role_id"], row["emoji"]), []).append(row["id"])
         for item in items_data:
-            conn.execute(
-                """INSERT INTO reaction_roles_items (panel_id, emoji, role_id)
-                   VALUES (?, ?, ?)""",
-                (panel_id, item["emoji"], item["role_id"])
-            )
+            matches = existing.get((str(item["role_id"]), item["emoji"]), [])
+            if matches:
+                item_id = matches.pop(0)
+                conn.execute(
+                    "UPDATE reaction_roles_items SET label = ?, style = ? WHERE id = ? AND panel_id = ?",
+                    (item.get("label", ""), item.get("style", "secondary"), item_id, panel_id),
+                )
+            else:
+                conn.execute(
+                    """INSERT INTO reaction_roles_items (panel_id, emoji, role_id, label, style)
+                       VALUES (?, ?, ?, ?, ?)""",
+                    (panel_id, item["emoji"], item["role_id"],
+                     item.get("label", ""), item.get("style", "secondary")),
+                )
+        for matches in existing.values():
+            for item_id in matches:
+                conn.execute("DELETE FROM reaction_roles_items WHERE id = ? AND panel_id = ?",
+                             (item_id, panel_id))
         conn.commit()
         return panel_id
 
@@ -218,8 +247,32 @@ def delete_reaction_roles_panel(panel_id: int, guild_id: str) -> bool:
         conn.commit()
         return True
 
-def update_reaction_roles_message_id(panel_id: int, guild_id: str, message_id: str) -> bool:
+def update_reaction_roles_message_id(
+    panel_id: int, guild_id: str, message_id: str, expected_panel: Optional[dict] = None,
+) -> bool:
+    """Bind a sent message only if its pre-send snapshot is still current.
+
+    The optional snapshot includes content, channel/mode, item IDs/bindings and
+    the previous message. Comparison and update share a short writer transaction;
+    callers must perform all Discord/network operations outside this function.
+    Three-argument callers retain the existing unconditional scoped update.
+    """
     with _connect_sync() as conn:
+        if expected_panel is not None:
+            conn.row_factory = sqlite3.Row
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute(
+                "SELECT * FROM reaction_roles_panels WHERE id = ? AND guild_id = ?",
+                (panel_id, str(guild_id)),
+            ).fetchone()
+            if row is None:
+                return False
+            current = dict(row)
+            current["items"] = [dict(item) for item in conn.execute(
+                "SELECT * FROM reaction_roles_items WHERE panel_id = ? ORDER BY id", (panel_id,),
+            )]
+            if current != expected_panel:
+                return False
         cur = conn.execute(
             "UPDATE reaction_roles_panels SET message_id = ? WHERE id = ? AND guild_id = ?",
             (message_id, panel_id, str(guild_id)),
@@ -256,6 +309,25 @@ async def async_get_ticket_button(button_id: int) -> Optional[Dict]:
             row = await cur.fetchone()
         return dict(row) if row else None
 
+async def async_get_reaction_role_button(
+    panel_id: int, item_id: int, guild_id: str, channel_id: str, message_id: str,
+) -> Optional[Dict]:
+    """Resolve a button only against its exact, currently published panel scope."""
+    async with _connect_async() as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute(
+            """SELECT i.*, p.guild_id, p.channel_id, p.message_id, p.mode,
+                      p.name AS panel_name
+               FROM reaction_roles_items i
+               JOIN reaction_roles_panels p ON i.panel_id = p.id
+               WHERE p.id = ? AND i.id = ? AND p.guild_id = ?
+                 AND p.channel_id = ? AND p.message_id = ? AND p.mode = 'buttons'""",
+            (panel_id, item_id, guild_id, channel_id, message_id),
+        ) as cur:
+            row = await cur.fetchone()
+        return dict(row) if row else None
+
+
 async def async_get_reaction_role_item(message_id: str, emoji: str) -> Optional[str]:
     """Returns the role_id if the reaction matches a configured reaction role item."""
     async with _connect_async() as db:
@@ -263,7 +335,7 @@ async def async_get_reaction_role_item(message_id: str, emoji: str) -> Optional[
             """SELECT i.role_id 
                FROM reaction_roles_items i
                JOIN reaction_roles_panels p ON i.panel_id = p.id
-               WHERE p.message_id = ? AND i.emoji = ?""",
+               WHERE p.message_id = ? AND i.emoji = ? AND p.mode = 'reaction'""",
             (message_id, emoji)
         ) as cur:
             row = await cur.fetchone()

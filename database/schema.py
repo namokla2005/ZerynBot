@@ -629,6 +629,19 @@ def init_db():
 
             CREATE INDEX IF NOT EXISTS idx_sb_templates_guild ON server_builder_templates(guild_id);
         """)
+        # Additive, repeatable migration preserves existing reaction panels/items.
+        for table, additions in (
+            ("reaction_roles_panels", (("mode", "TEXT NOT NULL DEFAULT 'reaction'"),)),
+            ("reaction_roles_items", (
+                ("label", "TEXT NOT NULL DEFAULT ''"),
+                ("style", "TEXT NOT NULL DEFAULT 'secondary'"),
+            )),
+        ):
+            columns = {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
+            for name, declaration in additions:
+                if name not in columns:
+                    conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {declaration}")
+
         # Schema migration checks
         cursor = conn.cursor()
         cursor.execute("PRAGMA table_info(guilds)")

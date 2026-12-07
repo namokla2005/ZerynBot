@@ -494,10 +494,30 @@ def save_reaction_role(guild_id: str):
     err = _require_guild_access(guild_id)
     if err:
         return err
-    data = request.json or {}
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or not isinstance(data.get("panel", {}), dict):
+        return jsonify({"error": i18n_manager.translate(session.get("ui_lang", "vi"), "common.error")}), 400
     panel_data = data.get("panel", {})
     items_data = data.get("items", [])
-    
+    # Scope must be checked before content validation to avoid cross-guild probes.
+    if panel_data.get("id") and not db.get_reaction_roles_panel(panel_data["id"], guild_id):
+        return jsonify({"error": "Không tìm thấy panel"}), 404
+    from reaction_role_components import validate_reaction_role_panel
+    if not isinstance(panel_data.get("name"), str) or not panel_data["name"].strip():
+        return jsonify({"error": i18n_manager.translate(session.get("ui_lang", "vi"), "reactionroles.alert_name_required")}), 400
+    try:
+        validate_reaction_role_panel(dict(panel_data, items=items_data))
+    except (ValueError, TypeError) as exc:
+        key = str(exc) if isinstance(exc, ValueError) else "common.error"
+        return jsonify({"error": i18n_manager.translate(session.get("ui_lang", "vi"), key)}), 400
+    ch_err = _require_channel_in_guild(guild_id, panel_data.get("channel_id"))
+    if ch_err:
+        return ch_err
+    from dashboard.web_helpers import _assignment_roles
+    _assignment_roles(guild_id, [item["role_id"] for item in items_data])
+    panel_data = dict(panel_data, mode=panel_data.get("mode", "reaction"))
+    items_data = [dict(item, emoji=item.get("emoji", ""), label=item.get("label", ""),
+                       style=item.get("style", "secondary")) for item in items_data]
     panel_id = db.save_reaction_roles_panel(guild_id, panel_data, items_data)
     if not panel_id:
         return jsonify({"error": "Không tìm thấy panel"}), 404
@@ -540,26 +560,24 @@ def send_reaction_role_panel(guild_id: str, panel_id: int):
     }
     discord_embed = _build_discord_embed(embed_data)
     
+    from reaction_role_components import build_reaction_role_components
     payload = {
-        "embeds": [discord_embed] if discord_embed else []
+        "embeds": [discord_embed] if discord_embed else [],
+        "allowed_mentions": {"parse": []},
     }
-        
-    if not payload["embeds"]:
+    try:
+        components = build_reaction_role_components(panel)
+    except ValueError as exc:
+        return jsonify({"error": i18n_manager.translate(session.get("ui_lang", "vi"), str(exc))}), 400
+    from dashboard.web_helpers import _assignment_roles
+    _assignment_roles(guild_id, [item["role_id"] for item in panel.get("items", [])])
+    if components:
+        payload["components"] = components
+    if not payload["embeds"] and not components:
         return jsonify({"error": "Nội dung panel trống!"}), 400
-        
+
     import urllib.parse
-    
     old_msg_id = panel.get("message_id")
-    if old_msg_id:
-        try:
-            requests.delete(
-                f"https://discord.com/api/v10/channels/{panel['channel_id']}/messages/{old_msg_id}",
-                headers={"Authorization": f"Bot {config.TOKEN}"},
-                timeout=5
-            )
-        except Exception:
-            pass
-            
     try:
         resp = requests.post(
             f"https://discord.com/api/v10/channels/{panel['channel_id']}/messages",
@@ -569,11 +587,39 @@ def send_reaction_role_panel(guild_id: str, panel_id: int):
             timeout=10,
         )
         if resp.status_code in (200, 201):
-            new_msg_id = resp.json().get("id")
-            db.update_reaction_roles_message_id(panel_id, guild_id, new_msg_id)
-            
-            # Add reactions
-            items = panel.get("items", [])
+            from reaction_role_components import numeric_id
+            new_msg_id = numeric_id(resp.json().get("id"))
+            binding_conflict = False
+            try:
+                bound = db.update_reaction_roles_message_id(
+                    panel_id, guild_id, new_msg_id, expected_panel=panel)
+                binding_conflict = not bound
+                confirmed = db.get_reaction_roles_panel(panel_id, guild_id) if bound else None
+                if not confirmed or str(confirmed.get("message_id")) != new_msg_id:
+                    raise RuntimeError("Scoped message binding was not confirmed")
+            except Exception:
+                # Never remove the working old panel if persistence failed.
+                try:
+                    requests.delete(
+                        f"https://discord.com/api/v10/channels/{panel['channel_id']}/messages/{new_msg_id}",
+                        headers={"Authorization": f"Bot {config.TOKEN}"}, timeout=5,
+                    )
+                except Exception:
+                    logger.warning("[API] reaction-role new-message compensation failed")
+                if binding_conflict:
+                    return jsonify({"error": i18n_manager.translate(session.get("ui_lang", "vi"), "reactionroles.panel_conflict"),
+                                    "code": "reaction_role_panel_conflict"}), 409
+                raise
+            if old_msg_id and str(old_msg_id) != new_msg_id:
+                try:
+                    requests.delete(
+                        f"https://discord.com/api/v10/channels/{panel['channel_id']}/messages/{old_msg_id}",
+                        headers={"Authorization": f"Bot {config.TOKEN}"}, timeout=5,
+                    )
+                except Exception:
+                    pass
+            # Legacy reaction panels retain their reaction transport.
+            items = panel.get("items", []) if panel.get("mode", "reaction") == "reaction" else []
             for item in items:
                 emoji = item["emoji"]
                 # For custom emojis like <:name:id>, the API expects name:id
