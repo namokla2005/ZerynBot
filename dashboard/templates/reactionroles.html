@@ -66,12 +66,12 @@
     padding: 10px 12px;
     margin-bottom: 10px;
     display: grid;
-    grid-template-columns: auto minmax(140px, 1.2fr) minmax(140px, 1fr) auto;
+    grid-template-columns: 42px minmax(0, 1fr) minmax(0, 1fr);
     gap: 10px;
     align-items: center;
   }
   
-  /* Emoji picker button nằm đầu mỗi dòng */
+  /* Emoji control */
   .emoji-pick-btn {
     width: 42px;
     height: 42px;
@@ -417,6 +417,24 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  #editor-section > *, .btn-item > *, .panel-info { min-width: 0; }
+  #editor-section .form-control { width: 100%; min-width: 0; box-sizing: border-box; }
+  .dc-btn { gap: 6px; max-width: 100%; overflow-wrap: anywhere; border: 0; }
+  .dc-btn img { flex-shrink: 0; }
+  .panel-name, .panel-meta { overflow-wrap: anywhere; }
+  .panel-meta, .panel-actions { flex-wrap: wrap; }
+  .emoji-pop { max-width: calc(100vw - 16px); }
+  @media (max-width: 1024px) {
+    #editor-section { grid-template-columns: 1fr !important; }
+  }
+  @media (max-width: 600px) {
+    .panel-card { flex-direction: column; align-items: stretch; gap: 12px; }
+    #editor-section .form-row { display: grid; grid-template-columns: minmax(0, 1fr); }
+    .btn-item { grid-template-columns: 42px minmax(0, 1fr); }
+    .btn-item .item-label-input, .btn-item .item-style-select, .btn-item .item-role-select { grid-column: 1 / -1; }
+    .discord-embed-box, .discord-buttons-row { margin-left: 0; }
+    .discord-preview-wrap { position: static; padding: 12px; }
+  }
 </style>
 {% endblock %}
 
@@ -505,6 +523,16 @@
     
 
 
+    <div class="form-group">
+      <label for="panel-mode" class="form-label">{{ t('reactionroles.mode_label') }}</label>
+      <select id="panel-mode" class="form-control" aria-describedby="panel-mode-help panel-resend-help" onchange="updatePreview()">
+        <option value="buttons">{{ t('reactionroles.mode_buttons') }}</option>
+        <option value="reaction">{{ t('reactionroles.mode_reaction') }}</option>
+      </select>
+      <p id="panel-mode-help" class="form-hint">{{ t('reactionroles.mode_help') }}</p>
+      <p id="panel-resend-help" class="form-hint">{{ t('reactionroles.resend_help') }}</p>
+    </div>
+
     <!-- Thiết kế Embed -->
     <h3 style="font-size: 0.9rem; font-weight: 700; text-transform: uppercase; color: var(--accent); margin-bottom: 12px;">
       {{ t('reactionroles.step2_title') }}
@@ -524,7 +552,7 @@
 
     <div class="form-group">
       <label class="form-label">{{ t('reactionroles.embed_title_label') }}</label>
-      <input type="text" id="panel-title" class="form-control" placeholder="REACTION ROLES PANEL" oninput="updatePreview()">
+      <input type="text" id="panel-title" class="form-control" placeholder="{{ t('reactionroles.page_title') }}" oninput="updatePreview()">
     </div>
 
     <div class="form-group">
@@ -584,18 +612,18 @@
       <div class="discord-msg-author">
         <div class="discord-avatar">🤖</div>
         <div>
-          <span class="discord-author-name">{{ guild.get('name', 'Bot') }}</span>
-          <span class="discord-bot-tag">Bot</span>
+          <span class="discord-author-name">{{ guild.get('name') or t('reactionroles.bot_tag') }}</span>
+          <span class="discord-bot-tag">{{ t('reactionroles.bot_tag') }}</span>
           <span class="discord-time">{{ t('tickets.today_at') }} 23:00</span>
         </div>
       </div>
       
       <div class="discord-embed-box" id="prev-embed-box">
         <img id="prev-thumb" class="discord-embed-thumb" src="" style="display:none;" alt="">
-        <div class="discord-embed-title" id="prev-title">Embed Title</div>
-        <div class="discord-embed-desc" id="prev-desc">Embed Description...</div>
+        <div class="discord-embed-title" id="prev-title">{{ t('reactionroles.page_title') }}</div>
+        <div class="discord-embed-desc" id="prev-desc"></div>
         <img id="prev-image" class="discord-embed-image" src="" style="display:none;" alt="">
-        <div class="discord-embed-footer" id="prev-footer">Footer text</div>
+        <div class="discord-embed-footer" id="prev-footer"></div>
       </div>
       
       <div class="discord-buttons-row" id="prev-buttons-row">
@@ -606,8 +634,8 @@
 
 </div>
 
-<!-- Emoji picker popover -->
-<div class="emoji-pop" id="emoji-pop" role="dialog" aria-label="Emoji picker">
+<!-- Emoji popover -->
+<div class="emoji-pop" id="emoji-pop" role="dialog" aria-label="{{ t('reactionroles.pick_emoji') }}">
   <div class="emoji-pop-head">
     <button type="button" class="emoji-pop-tab active" id="emoji-tab-common" onclick="switchEmojiTab('common')"></button>
     <button type="button" class="emoji-pop-tab" id="emoji-tab-custom" onclick="switchEmojiTab('custom')"></button>
@@ -628,6 +656,20 @@
 
 <script>
   window.I18N = {
+    delete_label: {{ t('common.delete')|tojson }},
+    default_title: {{ t('reactionroles.page_title')|tojson }},
+    network_error: {{ t('reactionroles.network_error')|tojson }},
+    error: {{ t('common.error')|tojson }},
+    delete_success: {{ t('reactionroles.alert_delete_success')|tojson }},
+    alert_button_required: {{ t('reactionroles.alert_button_required')|tojson }},
+    alert_label_length: {{ t('reactionroles.alert_label_length')|tojson }},
+    alert_max_items: {{ t('reactionroles.alert_max_items')|tojson }},
+    item_label: {{ t('reactionroles.item_label')|tojson }},
+    item_style: {{ t('reactionroles.item_style')|tojson }},
+    style_primary: {{ t('reactionroles.style_primary')|tojson }},
+    style_secondary: {{ t('reactionroles.style_secondary')|tojson }},
+    style_success: {{ t('reactionroles.style_success')|tojson }},
+    style_danger: {{ t('reactionroles.style_danger')|tojson }},
     editor_title_new: {{ t('reactionroles.editor_title_new')|tojson }},
     editor_title_edit: {{ t('reactionroles.editor_title_edit')|tojson }},
     select_role_placeholder: {{ t('reactionroles.select_role_placeholder')|tojson }},
@@ -811,14 +853,15 @@
     document.getElementById("editor-section").style.display = "grid";
     
     if (!isEdit) {
-      document.getElementById("editor-title-text").innerHTML = '<i class="bi bi-pencil-fill" style="color:var(--accent)"></i> ' + window.I18N.editor_title_new;
+      document.getElementById("editor-title-text").innerHTML = '<i class="bi bi-pencil-fill" style="color:var(--accent)"></i> ' + escAttr(window.I18N.editor_title_new);
       document.getElementById("panel-id").value = "";
+      document.getElementById("panel-mode").value = "buttons";
       document.getElementById("panel-name").value = "";
       document.getElementById("panel-channel-id").selectedIndex = 0;
       document.getElementById("panel-color").value = "#5865F2";
       document.getElementById("panel-color-display").value = "#5865F2";
       document.getElementById("panel-color-swatch").style.background = "#5865F2";
-      document.getElementById("panel-title").value = "REACTION ROLES";
+      document.getElementById("panel-title").value = window.I18N.default_title;
       document.getElementById("panel-description").value = "";
       document.getElementById("panel-thumbnail-url").value = "";
       document.getElementById("panel-image-url").value = "";
@@ -828,7 +871,7 @@
       // Add default 1 item
       addEmojiRow("🍎", "");
     } else {
-      document.getElementById("editor-title-text").innerHTML = '<i class="bi bi-pencil-fill" style="color:var(--accent)"></i> ' + window.I18N.editor_title_edit;
+      document.getElementById("editor-title-text").innerHTML = '<i class="bi bi-pencil-fill" style="color:var(--accent)"></i> ' + escAttr(window.I18N.editor_title_edit);
     }
     updatePreview();
   }
@@ -848,8 +891,10 @@
   }
 
   function updatePreview() {
-    const title = document.getElementById("panel-title").value || "Panel Title";
-    const desc = document.getElementById("panel-description").value || "Panel Description...";
+    // The mode help includes the buttons-only 25-choice limit.
+    document.getElementById("panel-mode-help").style.display = document.getElementById("panel-mode").value === "buttons" ? "" : "none";
+    const title = document.getElementById("panel-title").value || window.I18N.default_title;
+    const desc = document.getElementById("panel-description").value || "";
     const thumb = document.getElementById("panel-thumbnail-url").value;
     const image = document.getElementById("panel-image-url").value;
     const footer = document.getElementById("panel-footer-text").value;
@@ -897,11 +942,15 @@
     // Read current input values from rows
     const rows = document.querySelectorAll(".btn-item");
     rows.forEach(row => {
-      let emoji = row.querySelector(".item-emoji-input").value.trim() || "🍎";
+      const emoji = row.querySelector(".item-emoji-input").value.trim();
+      const label = row.querySelector(".item-label-input").value.trim();
+      const mode = document.getElementById("panel-mode").value;
+      const selectedStyle = row.querySelector(".item-style-select").value;
+      const style = ['primary', 'secondary', 'success', 'danger'].includes(selectedStyle) ? selectedStyle : 'secondary';
       const custom = emoji.match(/^<(a?):([A-Za-z0-9_]+):(\d+)>$/);
 
       const el = document.createElement("div");
-      el.className = `dc-btn dc-btn-secondary`;
+      el.className = `dc-btn dc-btn-${mode === 'buttons' ? style : 'secondary'}`;
       if (custom) {
         // Hiển thị đúng emoji tùy chỉnh của server (thay vì ký tự thay thế ✨).
         const img = document.createElement("img");
@@ -910,33 +959,49 @@
         img.style.width = "18px";
         img.style.height = "18px";
         el.appendChild(img);
-        el.appendChild(document.createTextNode(" 1"));
       } else {
-        el.innerText = emoji + " 1";
+        const text = document.createElement("span");
+        text.textContent = emoji;
+        el.appendChild(text);
+      }
+      if (mode === 'buttons' && label) {
+        const text = document.createElement("span");
+        text.textContent = label;
+        el.appendChild(text);
+      } else if (mode === 'reaction') {
+        el.appendChild(document.createTextNode(" 1"));
       }
       container.appendChild(el);
     });
   }
 
-  function addEmojiRow(emoji = "", roleId = "") {
+  function addEmojiRow(emoji = "", roleId = "", label = "", style = "secondary") {
+    if (document.getElementById('panel-mode').value === 'buttons' && document.querySelectorAll('.btn-item').length >= 25) {
+      alert(window.I18N.alert_max_items);
+      return;
+    }
     const container = document.getElementById("items-container");
 
     const row = document.createElement("div");
     row.className = "btn-item";
     
     // Options categories
-    let roleOptions = `<option value="">${window.I18N.select_role_placeholder}</option>`;
+    let roleOptions = `<option value="">${escAttr(window.I18N.select_role_placeholder)}</option>`;
     allRoles.forEach(r => {
       roleOptions += `<option value="${escAttr(r.id)}" ${r.id === roleId ? 'selected' : ''}>${escAttr(r.name)}</option>`;
     });
 
     row.innerHTML = `
       <button type="button" class="emoji-pick-btn" title="${escAttr(window.I18N.pick_emoji)}" onclick="openEmojiPicker(this)">😀</button>
-      <input type="text" class="form-control item-emoji-input" placeholder="${escAttr(window.I18N.emoji_placeholder)}" value="${escAttr(emoji)}" oninput="updatePreview()">
-      <select class="form-control item-role-select">
+      <input type="text" class="form-control item-emoji-input" aria-label="${escAttr(window.I18N.emoji_placeholder)}" placeholder="${escAttr(window.I18N.emoji_placeholder)}" value="${escAttr(emoji)}" oninput="updatePreview()">
+      <input type="text" class="form-control item-label-input" aria-label="${escAttr(window.I18N.item_label)}" placeholder="${escAttr(window.I18N.item_label)}" maxlength="80" value="${escAttr(label)}" oninput="updatePreview()">
+      <select class="form-control item-style-select" aria-label="${escAttr(window.I18N.item_style)}" onchange="updatePreview()">
+        ${['primary', 'secondary', 'success', 'danger'].map(s => `<option value="${s}" ${s === style ? 'selected' : ''}>${escAttr(window.I18N['style_' + s])}</option>`).join('')}
+      </select>
+      <select class="form-control item-role-select" aria-label="${escAttr(window.I18N.select_role_placeholder)}">
         ${roleOptions}
       </select>
-      <button type="button" class="btn btn-danger btn-sm" onclick="this.parentElement.remove(); updatePreview();">
+      <button type="button" class="btn btn-danger btn-sm" aria-label="${escAttr(window.I18N.delete_label)}" onclick="this.parentElement.remove(); updatePreview();">
         <i class="bi bi-trash"></i>
       </button>
     `;
@@ -946,6 +1011,7 @@
 
   function savePanel() {
     const id = document.getElementById("panel-id").value;
+    const mode = document.getElementById("panel-mode").value;
     const name = document.getElementById("panel-name").value.trim();
     const channelId = document.getElementById("panel-channel-id").value;
     const color = document.getElementById("panel-color").value;
@@ -966,14 +1032,31 @@
 
     // Collect items
     const itemRows = document.querySelectorAll(".btn-item");
+    if (mode === 'buttons' && itemRows.length > 25) {
+      alert(window.I18N.alert_max_items);
+      return;
+    }
     const items = [];
     let valid = true;
 
     itemRows.forEach(row => {
       const emoji = row.querySelector(".item-emoji-input").value.trim();
       const roleId = row.querySelector(".item-role-select").value;
+      const label = row.querySelector(".item-label-input").value.trim();
+      const style = row.querySelector(".item-style-select").value;
 
-      if (!emoji) {
+      if (mode === "buttons" && !emoji && !label) {
+        alert(window.I18N.alert_button_required);
+        valid = false;
+        return;
+      }
+      if (Array.from(label).length > 80) {
+        alert(window.I18N.alert_label_length);
+        valid = false;
+        return;
+      }
+
+      if (mode === "reaction" && !emoji) {
         alert(window.I18N.alert_emoji_required);
         valid = false;
         return;
@@ -983,7 +1066,7 @@
         valid = false;
         return;
       }
-      items.push({ emoji: emoji, role_id: roleId });
+      items.push({ emoji: emoji, role_id: roleId, label: label, style: style });
     });
 
     if (!valid) return;
@@ -996,6 +1079,7 @@
       panel: {
         id: id ? parseInt(id) : null,
         name: name,
+        mode: mode,
         channel_id: channelId,
         color: color,
         title: title || null,
@@ -1018,12 +1102,12 @@
         alert(window.I18N.alert_save_success);
         window.location.reload();
       } else {
-        alert("Error: " + (data.error || "Unknown error"));
+        alert(data.error || window.I18N.error);
       }
     })
     .catch(e => {
       console.error(e);
-      alert("Network error.");
+      alert(window.I18N.network_error);
     });
   }
 
@@ -1032,6 +1116,7 @@
     if (!p) return;
     showEditor(true);
     document.getElementById("panel-id").value = p.id;
+    document.getElementById("panel-mode").value = p.mode || "reaction";
     document.getElementById("panel-name").value = p.name || "";
     document.getElementById("panel-channel-id").value = p.channel_id || "";
     
@@ -1049,7 +1134,7 @@
     container.innerHTML = "";
     if (p.items) {
       p.items.forEach(b => {
-        addEmojiRow(b.emoji, b.role_id);
+        addEmojiRow(b.emoji, b.role_id, b.label || "", b.style || "secondary");
       });
     }
     updatePreview();
@@ -1069,12 +1154,12 @@
       if (data.ok) {
         alert(window.I18N.alert_send_success);
       } else {
-        alert("Error: " + (data.error || "Unknown error"));
+        alert(data.error || window.I18N.error);
       }
     })
     .catch(e => {
       console.error(e);
-      alert("Connection error.");
+      alert(window.I18N.network_error);
     });
   }
 
@@ -1090,15 +1175,15 @@
     .then(r => r.json())
     .then(data => {
       if (data.ok) {
-        alert("Delete success!");
+        alert(window.I18N.delete_success);
         window.location.reload();
       } else {
-        alert("Error: " + (data.error || "Unknown error"));
+        alert(data.error || window.I18N.error);
       }
     })
     .catch(e => {
       console.error(e);
-      alert("Connection error.");
+      alert(window.I18N.network_error);
     });
   }
 </script>
@@ -1110,8 +1195,8 @@
   const allRoles = [
     {% for r in roles %}
       { 
-        id: "{{ r.id }}", 
-        name: {{ r.name|tojson|safe }}, 
+        id: {{ r.id|string|tojson }},
+        name: {{ r.name|tojson }},
         color: "{% if r.color != 0 %}#{{ '%06x' | format(r.color) }}{% else %}#99aab5{% endif %}" 
       }{% if not loop.last %},{% endif %}
     {% endfor %}
