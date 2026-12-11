@@ -3496,3 +3496,35 @@ body.cr-menu-open .cr-backdrop { display: block; }
   .cr-btn em { display: none; }
   .cr-btn i { font-size: 17px; }
 }
+
+/* Shared role/channel pickers: same-DOM popovers escape card paint clipping.
+   JS supplies viewport coordinates and width; keep positioning instantaneous. */
+.custom-select-dropdown[popover] {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  max-height: 250px;
+  overflow: auto;
+  background: var(--bg-body);
+  color: var(--text-primary);
+  opacity: 1;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  animation: none;
+  transition: none;
+}
+.custom-select-dropdown[popover]:popover-open {
+  display: block;
+}
+
+/* Older browsers only: relax the active host, below the global modal (1000).
+   Popover-capable browsers retain paint containment even while a picker opens. */
+html.no-picker-popover .card:has(.custom-select-wrapper.open) {
+  contain: none;
+  overflow: visible;
+  z-index: 100;
+}
+html.no-picker-popover .custom-select-wrapper.open .custom-select-dropdown {
+  background: var(--bg-body);
+  opacity: 1;
+}
