@@ -154,3 +154,174 @@ document.querySelectorAll('.bento-card, .stat-card, .fast-card').forEach(card =>
   });
 });
 
+// Shared presentation only: page handlers still own selection and wrapper.open.
+(() => {
+  function startPickerPresentation() {
+    const pickers = new Map();
+    const native = typeof HTMLElement.prototype.showPopover === 'function' &&
+      typeof HTMLElement.prototype.hidePopover === 'function';
+    if (!native) document.documentElement.classList.add('no-picker-popover');
+    let active = null;
+    let frame = null;
+    let preferred = null;
+    const anchorObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(schedule) : null;
+
+    function schedule() {
+      if (frame !== null) return;
+      frame = requestAnimationFrame(() => {
+        frame = null;
+        sync();
+      });
+    }
+
+    function close(item) {
+      if (item.wrapper.classList.contains('open')) item.wrapper.classList.remove('open');
+      item.display.setAttribute('aria-expanded', 'false');
+      if (native && item.dropdown.matches(':popover-open')) item.dropdown.hidePopover();
+      if (active === item) {
+        active = null;
+        anchorObserver?.disconnect();
+      }
+    }
+
+    function position(item) {
+      const { wrapper, display, dropdown } = item;
+      const rect = display.getBoundingClientRect();
+      const viewport = window.visualViewport;
+      const x = viewport?.offsetLeft || 0;
+      const y = viewport?.offsetTop || 0;
+      const width = viewport?.width || window.innerWidth;
+      const height = viewport?.height || window.innerHeight;
+      const style = getComputedStyle(display);
+      if (!wrapper.isConnected || !display.isConnected || !dropdown.isConnected ||
+          !display.getClientRects().length || style.display === 'none' ||
+          style.visibility === 'hidden' || style.visibility === 'collapse' ||
+          rect.width <= 0 || rect.height <= 0 || rect.bottom <= y ||
+          rect.top >= y + height || rect.right <= x || rect.left >= x + width) {
+        close(item);
+        return false;
+      }
+      if (!native) return true;
+      const below = Math.max(0, y + height - rect.bottom - 8);
+      const above = Math.max(0, rect.top - y - 8);
+      const up = below < 250 && above > below;
+      const maxHeight = Math.min(250, up ? above : below);
+      const menuWidth = Math.min(rect.width, Math.max(0, width - 16));
+      Object.assign(dropdown.style, {
+        position: 'fixed', margin: '0', boxSizing: 'border-box',
+        width: `${menuWidth}px`, minWidth: '0', maxWidth: `${Math.max(0, width - 16)}px`,
+        left: `${Math.max(x + 8, Math.min(rect.left, x + width - menuWidth - 8))}px`,
+        right: 'auto', bottom: 'auto', maxHeight: `${maxHeight}px`,
+      });
+      const menuHeight = Math.min(dropdown.getBoundingClientRect().height || maxHeight, maxHeight);
+      dropdown.style.top = `${Math.max(y + 8, up ? rect.top - menuHeight : rect.bottom)}px`;
+      return true;
+    }
+
+    function unregister(item) {
+      close(item);
+      item.display.removeEventListener('keydown', item.keydown);
+      item.dropdown.removeEventListener('toggle', item.toggle);
+      pickers.delete(item.wrapper);
+    }
+
+    function sync() {
+      pickers.forEach(item => {
+        if (!item.wrapper.isConnected ||
+            item.wrapper.querySelector('.custom-select-display') !== item.display ||
+            item.wrapper.querySelector('.custom-select-dropdown') !== item.dropdown) unregister(item);
+      });
+      document.querySelectorAll('.custom-select-wrapper').forEach(wrapper => {
+        if (!wrapper.isConnected || pickers.has(wrapper)) return;
+        const display = wrapper.querySelector('.custom-select-display');
+        const dropdown = wrapper.querySelector('.custom-select-dropdown');
+        if (!display || !dropdown) return;
+        if (native) dropdown.setAttribute('popover', 'manual');
+        if (!display.hasAttribute('tabindex')) display.setAttribute('tabindex', '0');
+        const item = { wrapper, display, dropdown };
+        item.keydown = event => {
+          if (event.target !== display || (event.key !== 'Enter' && event.key !== ' ')) return;
+          event.preventDefault();
+          if (!event.repeat) display.click();
+        };
+        item.toggle = () => {
+          // toggle is queued by browsers: inspect actual state, not a stale event.
+          if (!dropdown.matches(':popover-open') && wrapper.classList.contains('open')) close(item);
+        };
+        display.addEventListener('keydown', item.keydown);
+        if (native) dropdown.addEventListener('toggle', item.toggle);
+        pickers.set(wrapper, item);
+      });
+      let next = preferred && pickers.get(preferred);
+      preferred = null;
+      if (!next || !next.wrapper.classList.contains('open')) {
+        next = null;
+        pickers.forEach(item => { if (item.wrapper.classList.contains('open')) next = item; });
+      }
+      pickers.forEach(item => {
+        if (item !== next) close(item);
+      });
+      if (!next) return;
+      if (active !== next) {
+        active = next;
+        anchorObserver?.observe(next.display);
+      }
+      if (!position(next)) return;
+      next.display.setAttribute('aria-expanded', 'true');
+      if (native && !next.dropdown.matches(':popover-open')) {
+        next.dropdown.showPopover();
+        position(next); // Measure the now-visible panel for upward placement.
+      }
+    }
+
+    function escape(event) {
+      if (event.key !== 'Escape' || !active) return;
+      event.preventDefault();
+      const display = active.display;
+      close(active);
+      if (display.isConnected) display.focus();
+    }
+    const observer = new MutationObserver(records => {
+      let relevant = false;
+      records.forEach(record => {
+        // Ignore our own popup positioning writes; watching every style mutation
+        // would otherwise schedule a new frame forever while a menu is open.
+        if (record.type === 'attributes' && record.attributeName !== 'class') {
+          if (active && (record.target === active.display || record.target.contains(active.display))) relevant = true;
+          return;
+        }
+        relevant = true;
+        if (record.type === 'attributes' && pickers.has(record.target) &&
+            record.target.classList.contains('open')) preferred = record.target;
+      });
+      if (relevant) schedule();
+    });
+    observer.observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'style', 'hidden'] });
+    document.addEventListener('keydown', escape, true);
+    document.addEventListener('scroll', schedule, true);
+    window.addEventListener('resize', schedule);
+    window.visualViewport?.addEventListener('resize', schedule);
+    window.visualViewport?.addEventListener('scroll', schedule);
+    function stop() {
+      observer.disconnect();
+      if (frame !== null) cancelAnimationFrame(frame);
+      frame = null;
+      pickers.forEach(unregister);
+      anchorObserver?.disconnect();
+      document.removeEventListener('keydown', escape, true);
+      document.removeEventListener('scroll', schedule, true);
+      window.removeEventListener('resize', schedule);
+      window.visualViewport?.removeEventListener('resize', schedule);
+      window.visualViewport?.removeEventListener('scroll', schedule);
+      window.removeEventListener('pagehide', stop);
+    }
+    window.addEventListener('pagehide', stop);
+    sync();
+  }
+  window.addEventListener('pageshow', event => {
+    if (event.persisted) startPickerPresentation();
+  });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startPickerPresentation, { once: true });
+  else startPickerPresentation();
+})();
+
