@@ -187,18 +187,21 @@ class Moderation(commands.Cog):
     @app_commands.default_permissions(moderate_members=True)
     @app_commands.guild_only()
     async def warn(self, interaction: discord.Interaction, member: discord.Member, reason: str):
+        # ACK before DB/DM/escalation can exceed Discord's initial deadline.
+        # Keep the deferred original private so rejections/errors stay private.
+        await interaction.response.defer(thinking=True, ephemeral=True)
         s = await self._check_module(interaction)
         if not s:
             return
         if member.bot:
-            return await interaction.response.send_message(tr(s, "mod.cannot_warn_bot"), ephemeral=True)
+            return await interaction.followup.send(tr(s, "mod.cannot_warn_bot"), ephemeral=True)
         # Cùng chuẩn với /kick và /ban. Thiếu 2 check này thì mod chỉ có moderate_members
         # có thể warn người cấp cao hơn (hoặc owner), và khi đủ 5 warn cog sẽ kick/timeout
         # người đó BẰNG QUYỀN CỦA BOT — leo quyền thực sự, chứ không phải lỗi hiển thị.
         if member.top_role >= interaction.user.top_role and interaction.user != interaction.guild.owner:
-            return await interaction.response.send_message(tr(s, "mod.cannot_target_higher"), ephemeral=True)
+            return await interaction.followup.send(tr(s, "mod.cannot_target_higher"), ephemeral=True)
         if member.top_role >= interaction.guild.me.top_role:
-            return await interaction.response.send_message(tr(s, "mod.bot_role_too_low"), ephemeral=True)
+            return await interaction.followup.send(tr(s, "mod.bot_role_too_low"), ephemeral=True)
 
         warn_id = await async_add_mod_warning(
             str(interaction.guild.id), str(member.id), str(interaction.user.id), reason
@@ -235,7 +238,10 @@ class Moderation(commands.Cog):
         except Exception:
             pass
 
-        await interaction.response.send_message(embed=embed)
+        # Resolve the private original first; the next followup can be public
+        # rather than inheriting the defer's ephemeral flag from Discord.
+        await interaction.edit_original_response(content=tr(s, "common.success"))
+        await interaction.followup.send(embed=embed, ephemeral=False)
 
     # ─── /warnings ──────────────────────────────────────────────────────
     @app_commands.command(name="warnings", description="View warnings for a member")
