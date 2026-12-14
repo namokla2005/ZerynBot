@@ -742,6 +742,7 @@
       </div>
 
       <!-- Input Footer -->
+      <div id="send-error" role="alert" style="color:var(--danger);padding:0 24px;overflow:auto;max-height:6em;overflow-wrap:anywhere"></div>
       <form class="chat-footer" id="chat-form" onsubmit="sendMessage(event)">
         <textarea id="chat-input" class="chat-input" rows="1" placeholder="{{ t('support.input_placeholder') | default('Nhập câu hỏi hoặc mô tả vấn đề của bạn... (Enter để gửi)') }}" onkeydown="handleKeyDown(event)"></textarea>
         <button type="submit" class="btn-send" id="btn-send" title="{{ t('support.send_btn') | default('Gửi') }}">
@@ -824,6 +825,8 @@
     const BOT_LOGO = "{{ url_for('static', filename='img/logo_v3.png') }}";
     let lastMsgId = {{ (messages[-1].id if messages else 0) }};
     let isPolling = false;
+    let pendingSend = null;
+    const unpolled = new Map();
 
     // Discord Markdown parser (100% Anti-XSS sanitized)
     function formatDiscordMarkdown(text) {
@@ -907,15 +910,24 @@
     async function sendMessage(e) {
       if (e) e.preventDefault();
       const input = document.getElementById('chat-input');
-      const text = input.value.trim();
-      if (!text) return;
+      if (pendingSend || !input.value.trim()) return;
+      pendingSend = postMessageToThread(input, input.value);
+      try {
+        await pendingSend;
+      } finally {
+        pendingSend = null;
+      }
+    }
 
+    async function postMessageToThread(input, draft) {
+      const text = draft.trim();
+      const error = document.getElementById('send-error');
+      error.textContent = '';
       input.value = '';
-      input.disabled = true;
       document.getElementById('btn-send').disabled = true;
 
       // 1. Render user message locally immediately
-      appendMessageDOM('user', 'Bạn', text, USER_AVATAR, new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}));
+      const row = appendMessageDOM('user', '', text, USER_AVATAR);
       scrollToBottom();
 
       // Show typing indicator
@@ -924,6 +936,7 @@
       try {
         const resp = await fetch('/api/support/send', {
           method: 'POST',
+          signal: AbortSignal.timeout(30000),
           headers: {
             'Content-Type': 'application/json',
             'X-CSRF-Token': CSRF_TOKEN
@@ -934,15 +947,16 @@
           })
         });
         const data = await resp.json();
-        if (data.ok && data.message_id) {
-          if (data.message_id > lastMsgId) {
-            lastMsgId = data.message_id;
-          }
-        }
-      } catch (err) {
-        console.error('Error sending support message:', err);
+        if (!resp.ok || !data.ok || !Number.isSafeInteger(data.message_id) || data.message_id <= 0) throw new Error();
+        row.setAttribute('data-msg-id', data.message_id);
+        unpolled.set(data.message_id, row);
+      } catch {
+        row.remove();
+        error.textContent = {{ t('support.send_failed') | tojson }};
+        if (!input.value) input.value = draft;
+        else error.textContent += ' — ' + draft;
+        document.getElementById('typing-indicator').style.display = 'none';
       } finally {
-        input.disabled = false;
         document.getElementById('btn-send').disabled = false;
         input.focus();
       }
@@ -995,7 +1009,7 @@
       } else if (senderType === 'admin') {
         const author = document.createElement('div');
         author.className = 'msg-author admin';
-        author.textContent = '👑 Nhân Viên Hỗ Trợ';
+        author.textContent = '👑 ' + {{ t('support.staff_badge') | tojson }};
         body.appendChild(author);
       }
 
@@ -1011,7 +1025,8 @@
 
       row.appendChild(avatar);
       row.appendChild(body);
-      messagesContainer.appendChild(row);
+      messagesContainer.insertBefore(row, msgId ? unpolled.values().next().value || null : null);
+      return row;
     }
 
     // Trigger escalation to Discord alert
@@ -1054,12 +1069,13 @@
         const resp = await fetch(`/api/support/messages?thread_id=${THREAD_ID}&after_id=${lastMsgId}`);
         if (resp.ok) {
           const data = await resp.json();
+          // A POST may have started while this page was in flight. Match its ID before rendering.
+          while (pendingSend) await pendingSend;
           if (data.ok && data.messages && data.messages.length > 0) {
             let hasNew = false;
             data.messages.forEach(msg => {
               if (msg.id > lastMsgId) {
-                // If it's a message not yet in the DOM
-                if (!document.querySelector(`[data-msg-id="${msg.id}"]`)) {
+                if (!unpolled.delete(msg.id)) {
                   appendMessageDOM(msg.sender_type, msg.sender_name, msg.content, USER_AVATAR, (msg.created_at || '').substring(11, 16), msg.id);
                   hasNew = true;
                 }

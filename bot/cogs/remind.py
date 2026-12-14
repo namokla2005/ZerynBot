@@ -87,6 +87,9 @@ class Remind(commands.Cog):
         self.reminder_task.cancel()
 
     async def cog_before_invoke(self, ctx: commands.Context):
+        if ctx.interaction and (ctx.command.name == 'reminders' or ctx.kwargs.get('dm')):
+            if not ctx.interaction.response.is_done():
+                await ctx.defer(ephemeral=True)
         if not ctx.guild:
             return
         if not await async_is_module_enabled(str(ctx.guild.id), "remind"):
@@ -212,6 +215,15 @@ class Remind(commands.Cog):
 
     # ─── Commands ─────────────────────────────────────────────────────────────
 
+    async def _private_reply(self, ctx, settings, **payload):
+        interaction = getattr(ctx, 'interaction', None)
+        if not ctx.guild or (interaction and not interaction.is_expired()):
+            return await ctx.send(ephemeral=True, **payload)
+        try:
+            await ctx.author.send(**payload)
+        except (discord.HTTPException, OSError, AttributeError):
+            await ctx.send(tr(settings, 'remind.dm_failed'))
+
     @commands.hybrid_command(name="remindme", aliases=["remind", "timer"], description="Đặt lịch nhắc nhở bạn sau một khoảng thời gian")
     @app_commands.describe(
         time="Thời gian nhắc (VD: 10m, 1h30m, 2d, hoặc 20:30)",
@@ -262,6 +274,8 @@ class Remind(commands.Cog):
             timestamp=datetime.now(timezone.utc)
         )
         embed.set_footer(text=tr(s, "remind.footer_hint"), icon_url=ctx.author.display_avatar.url)
+        if is_dm:
+            return await self._private_reply(ctx, s, embed=embed)
         await ctx.send(embed=embed)
 
     @commands.hybrid_command(name="reminders", description="Xem danh sách các lời nhắc hẹn giờ đang hoạt động của bạn")
@@ -269,7 +283,7 @@ class Remind(commands.Cog):
         s = await async_get_guild_settings(str(ctx.guild.id)) if ctx.guild else {}
         reminders = await async_get_user_reminders(str(ctx.author.id))
         if not reminders:
-            return await ctx.send(tr(s, "remind.no_reminders"), ephemeral=True)
+            return await self._private_reply(ctx, s, content=tr(s, "remind.no_reminders"))
 
         embed = discord.Embed(
             title=embed_title("zb_reminder", tr(s, "remind.list_title", user=ctx.author.display_name)),
@@ -286,7 +300,7 @@ class Remind(commands.Cog):
 
         embed.description = "\n".join(desc_lines)
         embed.set_footer(text=tr(s, "remind.footer_hint"), icon_url=ctx.author.display_avatar.url)
-        await ctx.send(embed=embed, ephemeral=True)
+        await self._private_reply(ctx, s, embed=embed)
 
     @commands.hybrid_command(name="delreminder", aliases=["unremind"], description="Hủy một lời nhắc hẹn giờ")
     @app_commands.describe(reminder_id="ID của lời nhắc (xem qua /reminders)")
