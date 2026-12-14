@@ -75,7 +75,7 @@ def test_guild_roles_falls_back_to_db_normalized(temp_db, monkeypatch):
     auth.invalidate_guild_roles_cache("777")
 
     roles = auth.get_guild_roles("777")
-    assert roles == [{"id": "42", "name": "Moderator", "color": "#ff0000", "position": 3}]
+    assert roles == [{"id": "42", "name": "Moderator", "color": 0xff0000, "position": 3}]
 
 
 def test_roles_cache_invalidator(temp_db, monkeypatch):

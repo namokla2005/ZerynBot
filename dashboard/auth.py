@@ -463,10 +463,16 @@ _guild_roles_cache: dict = {}  # guild_id -> (timestamp, list_of_role_dicts)
 
 def _normalize_db_role(row: dict) -> dict:
     """Chuẩn hoá 1 dòng bảng guild_roles về đúng dạng payload role của Discord REST."""
+    color = row.get("color_hex")
+    if isinstance(color, str):
+        color = color.strip().removeprefix("#")
+        color = int(color, 16) if re.fullmatch(r"[0-9a-fA-F]{6}", color) else 0
+    if type(color) is not int or not 0 <= color <= 0xFFFFFF:
+        color = 0
     return {
         "id": str(row.get("role_id") or row.get("id") or ""),
         "name": row.get("role_name") or row.get("name") or "",
-        "color": row.get("color_hex"),
+        "color": color,
         "position": row.get("position") or 0,
         "permissions": row.get("permissions"),
         "hoist": bool(row.get("hoist", False)),

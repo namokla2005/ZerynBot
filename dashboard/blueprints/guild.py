@@ -11,8 +11,10 @@ sys.path.insert(0, _V2_DIR)
 sys.path.insert(0, os.path.join(_V2_DIR, "bot"))  # cho commands_data, card_generator, checks...
 
 import json
+import re
 import time
 from datetime import datetime, timezone
+from urllib.parse import urlsplit
 
 from flask import Blueprint, flash, jsonify, redirect, render_template, request, session, url_for
 
@@ -214,9 +216,10 @@ def server_leveling(guild_id: str):
                     roles[key.removeprefix("level_role_")] = safe_role
 
         # Save Leveling Settings
+        channel = form.get("announce_channel_id")
         settings = {
             **xp,
-            "announce_channel_id": _safe_channel(guild_id, form.get("announce_channel_id", "")),
+            "announce_channel_id": "current" if channel == "current" else _safe_channel(guild_id, channel),
             "announce_message": form.get("announce_message", "🎉 Chúc mừng {user} đã đạt cấp **{level}**!"),
             "stack_rewards": _to_int(form.get("stack_rewards"), 0)
         }
@@ -641,20 +644,36 @@ def server_customcommands_add(guild_id: str):
     match_type = request.form.get("match_type", "exact")
     response_text = request.form.get("response_text", "").strip()
     
-    embed_title = request.form.get("embed_title", "").strip()
+    title = request.form.get("embed_title", "").strip()
+    description = request.form.get("embed_description", "").strip()
+    image = request.form.get("embed_image", "").strip()
+    footer = request.form.get("embed_footer", "").strip()
+    lang = session.get("ui_lang", "vi")
     embed_json = None
-    if embed_title:
+    if title or description or image or footer:
+        try:
+            url = urlsplit(image)
+            valid_image = not image or (url.scheme in ("http", "https") and url.hostname and not re.search(r"\s", image))
+        except ValueError:
+            valid_image = False
+        if (not valid_image or len(title) > 256 or len(description) > 4096 or len(footer) > 2048
+                or len(title) + len(description) + len(footer) > 6000):
+            flash(tr(lang, "common.error"), "error")
+            return redirect(url_for("guild.server_customcommands", guild_id=guild_id))
+        color = request.form.get("embed_color", "")
         embed_dict = {
-            "title": embed_title,
-            "color": request.form.get("embed_color", "#5865F2"),
-            "description": request.form.get("embed_description", ""),
-            "image_url": request.form.get("embed_image", ""),
-            "footer_text": request.form.get("embed_footer", "")
+            "title": title,
+            "color": color if re.fullmatch(r"#?[0-9a-fA-F]{6}", color) else "#5865F2",
+            "description": description,
+            "image_url": image,
+            "footer_text": footer,
         }
         embed_json = json.dumps(embed_dict, ensure_ascii=False)
 
     if not trigger:
         flash("❌ Từ khóa kích hoạt không được để trống!", "error")
+    elif not response_text and not embed_json:
+        flash(tr(lang, "common.error"), "error")
     else:
         user = session.get("user", {})
         db.add_custom_command(guild_id, trigger, match_type, response_text, embed_json, creator_id=user.get("id", ""))

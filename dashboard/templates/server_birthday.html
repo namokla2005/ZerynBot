@@ -45,9 +45,9 @@
         <select name="role_id" class="form-control">
           <option value="">{{ t('common.none') | default('Không gán Role') }}</option>
           {% for r in roles %}
-            {% if r.get('name') != '@everyone' %}
-            <option value="{{ r.id }}" {% if birthday_settings.get('role_id') == r.id %}selected{% endif %}>
-              @{{ r.name }}
+            {% if r.role_name != '@everyone' and not r.is_everyone %}
+            <option value="{{ r.role_id }}" {% if birthday_settings.get('role_id')|string == r.role_id|string %}selected{% endif %}>
+              @{{ r.role_name }}
             </option>
             {% endif %}
           {% endfor %}
