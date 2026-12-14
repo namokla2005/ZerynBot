@@ -2,8 +2,8 @@
   "canonical_origin": "https://zerynbot.id.vn",
   "files": {
     "en/docs/index.html": {
-      "bytes": 178106,
-      "sha256": "a4de3aa0a8d9112a65c42cbfc79a0ee547e23ba3c40e222017d0a3eeef002d61"
+      "bytes": 178245,
+      "sha256": "57965c25598eb0ea1019e9c94b6a9352c2d75360f9a66e7e125ad05d03ef202e"
     },
     "en/index.html": {
       "bytes": 66386,
@@ -18,8 +18,8 @@
       "sha256": "376862fcddaf7b014a45789cd086324994914ef8f8196b171632de0489da7c38"
     },
     "es/docs/index.html": {
-      "bytes": 181990,
-      "sha256": "89fc146fc7579462aa46eca3aa42b670a4cf92a3ec74a497b768d7cdae084ddc"
+      "bytes": 182129,
+      "sha256": "6fc6f8cb73d05364fc6ed483a59af7434e2fa6878ae7d943f8de9c9bd1b59a9b"
     },
     "es/index.html": {
       "bytes": 66547,
@@ -34,8 +34,8 @@
       "sha256": "056530c079c8defc1c56117158a68a9c25cfb5d72b2d62b30b590726acc93948"
     },
     "fr/docs/index.html": {
-      "bytes": 184202,
-      "sha256": "bef95261d89ba47188a9d2bd5f49d5b9372c799b57bd60ae1c34e0a12386837b"
+      "bytes": 184338,
+      "sha256": "1e3fb026ffb1a2acf9ae2d078a37b279393785360ea0e2224ab2123d81b9f788"
     },
     "fr/index.html": {
       "bytes": 66936,
@@ -50,8 +50,8 @@
       "sha256": "92ff6a24c937f14e25a803ec692d948e22c62796b9f6d875febb7f3c31097d77"
     },
     "pt/docs/index.html": {
-      "bytes": 180738,
-      "sha256": "1b6cd308d9e25677e2d1c3d451248900b47e227087f35b0e76296c1a0020a5f2"
+      "bytes": 180873,
+      "sha256": "694fca561a0b054fe9127ba768066cb9d808cffbfedff852f61efe75eebe95e1"
     },
     "pt/index.html": {
       "bytes": 66510,
@@ -102,8 +102,8 @@
       "sha256": "be69e99b58d3952ccc83f93905165615618d670ebf8828f3cae83f731c0a43a8"
     },
     "vi/docs/index.html": {
-      "bytes": 188567,
-      "sha256": "f2bb57b61161ba6211a99088923ae311879457fb4bdfe0acb03cc7d6816aa90e"
+      "bytes": 188719,
+      "sha256": "7dc382aa2106f062c5d0e9399d53353224ed0839e78acd9cc3dcb50cc909b6bc"
     },
     "vi/index.html": {
       "bytes": 67887,
@@ -118,8 +118,8 @@
       "sha256": "273cd7f9b0224f0238a3820256c68298ce38bc3363ae35178d0e0f91ae3681e9"
     },
     "zh/docs/index.html": {
-      "bytes": 185240,
-      "sha256": "4bdb73cc130da5f7902aa6d70b61b2ef7a5a829da37521f3c1d1e63acefc40f6"
+      "bytes": 185389,
+      "sha256": "43a270916968b5634ee84bf3a7e9c496e3093aa04fc9fccc0fbdc8d447c4623e"
     },
     "zh/index.html": {
       "bytes": 66446,
@@ -135,7 +135,7 @@
     }
   },
   "inputs": {
-    "commands_data.py": "0da6add83c063b53c243e4f8d1d0fd51de936d58cb6fd47032b6a395eabefad8",
+    "commands_data.py": "9cb8f0b5e2fd23e6d3c4b82cf4a6b91606a9f8eedfae84d027f5222ae7f028d5",
     "dashboard/commands_catalog.py": "73e68dde5ff3e774f9592798f81a6cee810d7b37080bca62123ccf71dd57ab2a",
     "dashboard/static/bg.png": "f6ff2d0576922a51faecf46999ac8d08292bbd4db6b67e2ed70f1e679d9ddb26",
     "dashboard/static/css/style.css": "e004a4b2981e1966cb8d329260f2f9f33ba8cc5d294a036875d960ed6a229af6",
@@ -178,12 +178,12 @@
     "dashboard/templates/tos.html": "4d756fac7d819f1930ff312645b6083dc2ac1a266d2ef1613220995181652f4f",
     "dashboard/templates/welcome.html": "8899099e1b5d208a005c260568eb12aa94a883e1c527cf0d67b133ace18e7a63",
     "i18n.py": "05c6256d92397ea4963511f6309a479a8eca220d9a63f6bedfa681229bead9f7",
-    "locales/en.json": "f95279de89fdced34320c1439e50dfc0c7ef59a5b8bfb4b0ce0b5797fefcaba4",
-    "locales/es.json": "8ad094af8177646726e04aa001a8f2c439eae8e7050f66ffa9b8524aee9be5e4",
-    "locales/fr.json": "63d3cddf840fa37fc420db5a01340166a17ae2e43ba43a0829d93053300bd053",
-    "locales/pt.json": "4c0e56162b1018819884ea4b545a7a5dc2046365637bf7762f1b3c74d1b1a649",
-    "locales/vi.json": "86424744be1568988700bf6dc1695e5d8cecbc27228af890d29e0b0a83a5c79d",
-    "locales/zh.json": "5b0f6b614de2f978f6ab8c30a94f3708e45745c025f5e65a4a2309ff251679a2",
+    "locales/en.json": "a09380dc331ba6432eb7066cdf89e21ce8d84102571aa1b215c53183fb88dd08",
+    "locales/es.json": "66bbc6ba2054d914e79137b4f3b86da0e8d08793e6f2a176f3ac24f5b78bb9f6",
+    "locales/fr.json": "e50af6e36ab1e076c6c658c58a49eefff1410c0cc5e6f8a14b27d84b57c89e49",
+    "locales/pt.json": "35f4efd4fd3a3410ccdb1159af3ced9b7f9d820675a12a7ae48722bb9d955096",
+    "locales/vi.json": "a35915e879e4a878df6cb276ad452b702a8dfd3ad2ae1ac365898e0ddf465bf1",
+    "locales/zh.json": "97b24f83f28dea7741f829408391a1ed1ef0c4fb033d5e184361a65365f0f59d",
     "scripts/build_public_site.py": "41c05f2ed82cad6a39e9b44edd6382c844785c59f6c6ee80f0ba74e231f412a3"
   },
   "locales": [
