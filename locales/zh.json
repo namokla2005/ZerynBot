@@ -2207,5 +2207,8 @@
   "theme.auto": "自动",
   "theme.tooltip": "切换主题（浅色 / 深色 / 自动）",
   "embeds.image_preview_failed": "无法预览此图片。请检查网址、图片格式和大小。",
-  "automod.spam_text_flood": "文本刷屏（单条消息中叠加符号或重复行过多）"
+  "automod.spam_text_flood": "文本刷屏（单条消息中叠加符号或重复行过多）",
+  "remind.dm_failed": "无法向你发送私信。请检查你的私信设置。",
+  "support.send_failed": "消息发送失败，请重试。",
+  "automod.nuke_event_count": "10 秒内检测到 {count} 次{action}。执行者：{mention}（`{actor_id}`）。"
 }

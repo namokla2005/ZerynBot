@@ -41,7 +41,7 @@ def _ser_overwrite(overwrite):
     if overwrite is None:
         return None
     data = {}
-    for key, value in overwrite.items():
+    for key, value in overwrite:
         if value is not None:
             data[str(key)] = bool(value)
     return data or None
@@ -871,6 +871,8 @@ class Automod(commands.Cog):
             # snapshot mới sẽ ghi đè trạng thái ĐÃ KHOÁ và làm mất bản gốc.
             self.raid_locked_guilds.add(guild_id)
             return
+        if not await self._start_lockdown(guild, settings):
+            return
         action = settings.get("raid_action", "lockdown")
 
         if action == "verify":
@@ -881,15 +883,29 @@ class Automod(commands.Cog):
             except Exception as exc:
                 logger.warning(f"[AutoMod] raid verify action error: {exc}")
 
-        # Luôn thực hiện lockdown cơ bản: chặn @everyone gửi tin
-        snapshot = await self._lockdown_guild(guild)
-        self.raid_locked_guilds.add(guild_id)
-        await async_update_automod_settings(guild_id, raid_locked=1, raid_snapshot=snapshot)
-
         await self._log_automod(
             guild_id, settings, "Anti-Raid",
             tr(await self._reason_lang(guild), "automod.phat_hien_luot_join_trong", count=count),
         )
+
+    async def _start_lockdown(self, guild: discord.Guild, settings: dict) -> bool:
+        """Serialize manual, raid and nuke triggers without claiming success early."""
+        guild_id = str(guild.id)
+        pending = self.__dict__.setdefault('_locking_guilds', set())
+        if guild_id in pending or guild_id in self.raid_locked_guilds or settings.get('raid_locked'):
+            return False
+        if settings.get('raid_snapshot') not in (None, '', '[]', []):
+            return False
+        pending.add(guild_id)
+        try:
+            snapshot = await self._lockdown_guild(guild)
+            if not json.loads(snapshot):
+                return False
+            await async_update_automod_settings(guild_id, raid_locked=1, raid_snapshot=snapshot)
+            self.raid_locked_guilds.add(guild_id)
+            return True
+        finally:
+            pending.discard(guild_id)
 
     async def _lockdown_guild(self, guild: discord.Guild) -> str:
         """Snapshot overwrites của @everyone rồi chặn gửi tin trên mọi kênh text."""
@@ -898,11 +914,11 @@ class Automod(commands.Cog):
         for channel in guild.text_channels:
             try:
                 current = channel.overwrites_for(def_role)
-                snapshot.append({
-                    "channel_id": str(channel.id),
-                    "overwrite": _ser_overwrite(current),
-                })
-                await channel.set_permissions(def_role, send_messages=False, reason="Anti-Raid lockdown")
+                original = _ser_overwrite(current)
+                updated = discord.PermissionOverwrite(**(original or {}))
+                updated.send_messages = False
+                await channel.set_permissions(def_role, overwrite=updated, reason="Anti-Raid lockdown")
+                snapshot.append({"channel_id": str(channel.id), "overwrite": original})
             except discord.Forbidden:
                 logger.warning(f"[AutoMod] Missing perms to lockdown {channel.name}")
             except Exception as exc:
@@ -973,8 +989,15 @@ class Automod(commands.Cog):
     async def on_guild_role_delete(self, role: discord.Role):
         await self._on_delete_event(role.guild, "role_delete", target_id=str(role.id))
 
-    async def _on_delete_event(self, guild: discord.Guild, kind: str, target_id: str | None = None):
-        if not guild:
+    @commands.Cog.listener()
+    async def on_audit_log_entry_create(self, entry: discord.AuditLogEntry):
+        # Guild updates all share a target. Use the actual audit event, never
+        # associate a gateway guild change with the most recent editor.
+        if entry.action == discord.AuditLogAction.guild_update:
+            await self._on_delete_event(entry.guild, 'guild_update', str(entry.guild.id), entry=entry)
+
+    async def _on_delete_event(self, guild: discord.Guild, kind: str, target_id: str | None = None, *, entry=None):
+        if not guild or target_id is None:
             return
         guild_id = str(guild.id)
 
@@ -995,54 +1018,62 @@ class Automod(commands.Cog):
         if not settings.get("anti_nuke_enabled"):
             return
 
-        now = time.time()
-        cache = self.nuke_cache[guild_id]
-        cache.append((now, kind))
-        self.nuke_cache[guild_id] = [(t, k) for t, k in cache if now - t <= 10]
-
-        # Ngưỡng 5 object/10 giây: 3 là quá nhạy với server có automod/tempvoice
-        # tự dọn kênh (từng gây lockdown oan).
-        threshold = int(settings.get("nuke_threshold", 5) or 5)
-        if len(self.nuke_cache[guild_id]) >= threshold:
-            last = self.nuke_last_handled.get(guild_id, 0)
-            if now - last < 20:  # cooldown bảo vệ để không lặp hành động
-                return
-            self.nuke_last_handled[guild_id] = now
-            kinds = {k for _, k in self.nuke_cache[guild_id]}
-            await self._handle_nuke(guild, settings, len(self.nuke_cache[guild_id]), kinds)
-
-    async def _handle_nuke(self, guild: discord.Guild, settings: dict, count: int, kinds: set = None):
-        guild_id = str(guild.id)
-        nuke_actions = settings.get("nuke_actions") or ["channel_delete", "role_delete", "guild_update"]
-
-        actor = await self._find_nuke_actor(guild, kinds)
-
-        # Tránh false-positive: Nếu do bot xoá (tempvoice, verify clean) hoặc không tìm thấy thủ phạm
-        if not actor or actor.bot:
-            logger.info(f"[AutoMod] Bỏ qua anti-nuke cho guild {guild.name} ({guild_id}): actor={actor} (bot hoặc không xác định)")
+        actions = settings.get('nuke_actions', ['channel_delete', 'role_delete', 'guild_update'])
+        if not isinstance(actions, list) or kind not in actions:
             return
+        action = discord.AuditLogAction[kind]
+        if entry is None:
+            entry = await self._find_delete_entry(guild, action, target_id)
+        if not entry or not self._matches_audit(entry, action, target_id):
+            return
+        actor = entry.user
+        if not actor or actor.bot:
+            return
+
+        # Audit timestamps keep a delayed lookup from extending the 10s window.
+        now = discord.utils.utcnow()
+        cache = self.nuke_cache[guild_id]
+        cache[:] = [row for row in cache if (now - row[0]).total_seconds() < 10]
+        if any(row[1] == entry.id for row in cache):
+            return
+        cache.append((entry.created_at, entry.id, actor.id, kind))
+        count = sum(uid == actor.id and event == kind for _, _, uid, event in cache)
+        if count < int(settings.get('nuke_threshold', 5) or 5):
+            return
+        timestamp = time.monotonic()
+        self.nuke_last_handled = {key: t for key, t in self.nuke_last_handled.items()
+                                  if timestamp - t < 20}
+        key = (guild_id, actor.id)
+        if key in self.nuke_last_handled:
+            return
+        self.nuke_last_handled[key] = timestamp
+        await self._handle_nuke(guild, settings, count, kind, actor)
+
+    async def _handle_nuke(self, guild: discord.Guild, settings: dict, count: int, kind: str, actor):
+        guild_id = str(guild.id)
+        gs = await self._reason_lang(guild)
+        desc = tr(gs, "automod.nuke_event_count", count=count,
+                  action=tr(gs, f"automod.anti_nuke_{kind}"),
+                  mention=actor.mention, actor_id=actor.id)
 
         # Miễn trừ chủ server / Admin / role trong `bot_admin_roles`: những người này
         # dọn kênh hợp lệ — ban họ sẽ phá server (và không thể hoàn tác dễ dàng).
         if await self._is_nuke_actor_exempt(guild, actor, settings):
             logger.info(f"[AutoMod] Anti-nuke: {actor} ({actor.id}) thuộc nhóm được miễn trừ — chỉ ghi log.")
-            gs = await self._reason_lang(guild)
             await self._log_automod(
                 guild_id, settings, tr(gs, "automod.anti_nuke_mien_tru"),
-                tr(gs, "automod.object_bi_xoa_trong_giay", count=count, mention=actor.mention, p5=actor.id)
+                desc
             )
             return
 
-        desc = f"💥 Phát hiện **{count} object** bị xoá trong 10 giây (kênh/vai trò)."
-        desc += f"\n**Thủ phạm:** {actor.mention} (`{actor.id}`)"
         try:
-            await guild.ban(actor, reason=f"Anti-Nuke: mass {'/'.join(nuke_actions)}", delete_message_seconds=0)
+            await guild.ban(actor, reason=f"Anti-Nuke: mass {kind}", delete_message_seconds=0)
             desc += "\n**Hành động:** ⛔ Đã ban."
         except discord.Forbidden:
             try:
-                await actor.timeout(timedelta(hours=24), reason="Anti-Nuke: mass deletion")
+                await guild.get_member(actor.id).timeout(timedelta(hours=24), reason=f"Anti-Nuke: mass {kind}")
                 desc += "\n**Hành động:** ⏰ Đã timeout 24h (thiếu quyền ban)."
-            except discord.Forbidden:
+            except (discord.HTTPException, AttributeError):
                 desc += "\n**Hành động:** ⚠️ Thiếu quyền ban/timeout."
         except Exception as exc:
             logger.warning(f"[AutoMod] nuke ban error: {exc}")
@@ -1051,10 +1082,8 @@ class Automod(commands.Cog):
         # Bảo vệ: chuyển sang lockdown để chặn thiệt hại tiếp
         if guild_id not in self.raid_locked_guilds and not settings.get("raid_locked"):
             try:
-                snapshot = await self._lockdown_guild(guild)
-                self.raid_locked_guilds.add(guild_id)
-                await async_update_automod_settings(guild_id, raid_locked=1, raid_snapshot=snapshot)
-                desc += "\n**Bảo vệ:** 🔒 Đã chuyển sang lockdown. Dùng `/automods raidunlock` để mở lại."
+                if await self._start_lockdown(guild, settings):
+                    desc += "\n**Bảo vệ:** 🔒 Đã chuyển sang lockdown. Dùng `/automods raidunlock` để mở lại."
             except Exception as exc:
                 logger.warning(f"[AutoMod] nuke lockdown error: {exc}")
 
@@ -1067,7 +1096,7 @@ class Automod(commands.Cog):
 
         member = guild.get_member(actor.id) if hasattr(guild, "get_member") else None
         if member is None:
-            return False
+            return True  # Cannot establish administrator or role exemptions.
 
         if member.guild_permissions.administrator:
             return True
@@ -1075,47 +1104,46 @@ class Automod(commands.Cog):
         try:
             guild_settings = await async_get_guild_settings(str(guild.id))
         except Exception:
-            guild_settings = {}
+            return True
         raw_admin = guild_settings.get("bot_admin_roles") or "[]"
         try:
             admin_roles = set(raw_admin if isinstance(raw_admin, list) else json.loads(raw_admin))
         except Exception:
-            admin_roles = set()
+            return True
 
         raw_immune = settings.get("immune_roles") or []
         try:
             immune_roles = set(raw_immune if isinstance(raw_immune, list) else json.loads(raw_immune))
         except Exception:
-            immune_roles = set()
+            return True
 
         allowed = {str(r) for r in admin_roles} | {str(r) for r in immune_roles}
         if allowed & {str(r.id) for r in member.roles}:
             return True
         return False
 
-    async def _find_nuke_actor(self, guild: discord.Guild, kinds: set = None) -> discord.User | None:
-        """Tìm người xoá gần nhất từ audit log, CHỈ với loại object vừa bị xoá.
+    @staticmethod
+    def _matches_audit(entry, action, target_id):
+        created = getattr(entry, 'created_at', None)
+        return (getattr(entry, 'action', None) == action and getattr(entry, 'id', None)
+                and str(getattr(getattr(entry, 'target', None), 'id', None)) == str(target_id)
+                and getattr(entry, 'user', None) and created and created.tzinfo
+                and 0 <= (discord.utils.utcnow() - created).total_seconds() < 10)
 
-        Trước đây hàm này luôn thử cả `channel_delete` lẫn `role_delete` với cửa sổ
-        30 giây, nên một lần xoá kênh hợp lệ của admin có thể bị gán cho bất kỳ
-        ai vừa xoá role trong 30 giây trước đó.
-        """
-        now = discord.utils.utcnow()
-        mapping = {
-            "channel_delete": discord.AuditLogAction.channel_delete,
-            "role_delete": discord.AuditLogAction.role_delete,
-        }
-        actions = [mapping[k] for k in (kinds or mapping.keys()) if k in mapping]
-        for action in actions:
+    async def _find_delete_entry(self, guild, action, target_id):
+        # Audit records may appear after gateway deletes. Retry once, then skip.
+        for attempt in range(2):
+            if attempt:
+                await asyncio.sleep(0.75)
             try:
-                async for entry in guild.audit_logs(limit=10, action=action):
-                    if entry.user and entry.created_at and \
-                       (now - entry.created_at).total_seconds() < 10:
-                        return entry.user
+                async for entry in guild.audit_logs(limit=50, action=action):
+                    if self._matches_audit(entry, action, target_id):
+                        return entry
             except discord.Forbidden:
-                continue
+                break
             except Exception as exc:
                 logger.warning(f"[AutoMod] audit_log fetch error: {exc}")
+                break
         return None
 
     async def _log_automod(self, guild_id: str, settings: dict, title: str, desc: str):
@@ -1233,9 +1261,9 @@ class Automod(commands.Cog):
             await ctx.send(tr(gs, "automod.server_dang_o_trang_thai"), ephemeral=True)
             return
 
-        snapshot = await self._lockdown_guild(ctx.guild)
-        self.raid_locked_guilds.add(guild_id)
-        await async_update_automod_settings(guild_id, raid_locked=1, raid_snapshot=snapshot)
+        if not await self._start_lockdown(ctx.guild, settings):
+            await ctx.send(tr(gs, "common.error_occurred"), ephemeral=True)
+            return
         await ctx.send(tr(gs, "automod.da_chuyen_server_sang_lockdown"), ephemeral=True)
 
     @automods.command(name="raidunlock", description="Mở khóa server sau lockdown, khôi phục overwrites")

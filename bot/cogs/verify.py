@@ -55,7 +55,7 @@ def _serialize_overwrite(overwrite: discord.PermissionOverwrite | None) -> dict 
     if overwrite is None:
         return None
     data = {}
-    for key, value in overwrite.items():
+    for key, value in overwrite:
         if value is not None:
             # bool(False) = False (deny); bool(True) = True (allow)
             data[str(key)] = bool(value)
@@ -69,6 +69,8 @@ def _deserialize_overwrite(data: dict | None) -> discord.PermissionOverwrite | N
 
 
 def _load_saved_overrides(raw: str) -> list:
+    if isinstance(raw, list):
+        return raw
     try:
         data = json.loads(raw or "[]")
         return data if isinstance(data, list) else []
@@ -204,7 +206,7 @@ async def _log_verify(interaction: discord.Interaction, s: dict, added: list, re
     embed = discord.Embed(
         title=embed_title("zb_verified", "✅ Xác thực thành viên"),
         description=desc,
-        color=discord.Color.success(),
+        color=discord.Color.green(),
         timestamp=discord.utils.utcnow(),
     )
     embed.set_footer(text=f"Guild: {interaction.guild.name}")
@@ -271,7 +273,7 @@ class Verify(commands.Cog, name="Verify"):
         status_emoji = e("zb_seen", "🟢") if enabled else e("zb_off", "🔴")
         embed = discord.Embed(
             title=embed_title("zb_verified", "🔐 Verify Gate"),
-            color=discord.Color.success() if enabled else discord.Color.dark_grey(),
+            color=discord.Color.green() if enabled else discord.Color.dark_grey(),
             timestamp=discord.utils.utcnow(),
         )
         state_label = tr(gs, "verify.state_bat") if enabled else tr(gs, "verify.state_tat")
@@ -324,6 +326,7 @@ class Verify(commands.Cog, name="Verify"):
 
     # ─── /verify enable ──────────────────────────────────────────────────────
     @verify_group.command(name="enable", description="BẬT Verify Gate (hard gate — chỉ thấy kênh xác thực)")
+    @commands.max_concurrency(1, per=commands.BucketType.guild)
     @app_commands.default_permissions(manage_roles=True)
     @checks.manage_roles_only()
     async def verify_enable(self, ctx: commands.Context):
@@ -333,6 +336,11 @@ class Verify(commands.Cog, name="Verify"):
 
         if not s.get("channel_id"):
             await ctx.send(tr(gs, "verify.hay_dat_kenh_xac_thuc"), ephemeral=True)
+            return
+
+        # A previous enable or incomplete disable still owns these originals.
+        if _load_saved_overrides(s.get("saved_overrides")):
+            await self._show_status(ctx)
             return
 
         # Tạo vai trò pending nếu chưa có
@@ -353,6 +361,9 @@ class Verify(commands.Cog, name="Verify"):
             return
 
         count, errors = await self._apply_hard_gate(ctx, pending_role, ch)
+        if not count:
+            await ctx.send(tr(gs, "common.error_occurred"), ephemeral=True)
+            return
 
         await async_upsert_verify_settings(
             guild_id,
@@ -644,24 +655,19 @@ class Verify(commands.Cog, name="Verify"):
         for channel in guild.channels:
             try:
                 current = channel.overwrites_for(pending_role)
-                snapshots.append({
+                snapshot = {
                     "channel_id": str(channel.id),
                     "target_id": str(pending_role.id),
                     "overwrite": _serialize_overwrite(current),
-                })
-
-                if channel.id == verify_channel.id:
-                    await channel.set_permissions(
-                        pending_role,
-                        overwrite=discord.PermissionOverwrite(view_channel=True),
-                        reason="Verify gate: allow verify channel",
-                    )
-                else:
-                    await channel.set_permissions(
-                        pending_role,
-                        overwrite=discord.PermissionOverwrite(view_channel=False),
-                        reason="Verify gate: hide non-verify channels",
-                    )
+                }
+                updated = discord.PermissionOverwrite(**(snapshot["overwrite"] or {}))
+                updated.view_channel = channel.id == verify_channel.id
+                await channel.set_permissions(
+                    pending_role, overwrite=updated,
+                    reason="Verify gate: allow verify channel" if updated.view_channel
+                    else "Verify gate: hide non-verify channels",
+                )
+                snapshots.append(snapshot)
             except discord.Forbidden:
                 errors += 1
                 log.warning(f"[Verify] Missing perms on channel {channel.name}")
@@ -706,7 +712,7 @@ class Verify(commands.Cog, name="Verify"):
                     target = None
             # Snapshot cũ (trước bản vá) không có target_id: chỉ dùng pending role
             # nếu nó vẫn tồn tại. Không có pending role thì bỏ qua.
-            if target is None and s.get("pending_role_id"):
+            if not target_id and s.get("pending_role_id"):
                 target = ctx.guild.get_role(int(s["pending_role_id"]))
             if target is None:
                 log.warning(

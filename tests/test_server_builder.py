@@ -1805,10 +1805,13 @@ def test_cog_roles_update_batch_reorder_delete_toctou_and_bindings(temp_db):
     am_guild._members[777] = rogue_actor
     am_guild._audit_entries = [
         types.SimpleNamespace(
+            id=8000 + idx,
+            target=types.SimpleNamespace(id=7000 + idx),
             action=discord.AuditLogAction.role_delete,
             user=rogue_actor,
             created_at=discord.utils.utcnow(),
         )
+        for idx in range(5)
     ]
     gid_am = str(am_guild.id)
     db.upsert_guild(gid_am, language="en")

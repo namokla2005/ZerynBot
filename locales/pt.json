@@ -2207,5 +2207,8 @@
   "theme.auto": "Auto",
   "theme.tooltip": "Alternar tema (Claro / Escuro / Auto)",
   "embeds.image_preview_failed": "Não foi possível visualizar esta imagem. Verifique a URL, o formato e o tamanho.",
-  "automod.spam_text_flood": "Spam de texto (excesso de marcas sobrepostas ou linhas repetidas em uma mensagem)"
+  "automod.spam_text_flood": "Spam de texto (excesso de marcas sobrepostas ou linhas repetidas em uma mensagem)",
+  "remind.dm_failed": "Não foi possível enviar uma mensagem privada. Verifique suas configurações de mensagens diretas.",
+  "support.send_failed": "Não foi possível enviar a mensagem. Tente novamente.",
+  "automod.nuke_event_count": "Foram detectadas {count} ações de {action} em 10 segundos. Autor: {mention} (`{actor_id}`)."
 }

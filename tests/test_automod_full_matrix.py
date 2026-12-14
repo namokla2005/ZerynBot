@@ -1042,7 +1042,7 @@ class _PermChannel:
         self.name = f"ch-{cid}"
 
     def overwrites_for(self, role):
-        return None
+        return discord.PermissionOverwrite()
 
     async def set_permissions(self, target, *a, **kw):
         LOG_PERMS.append((self.id, dict(kw)))
@@ -1103,7 +1103,7 @@ def test_raid_threshold_triggers_lockdown(monkeypatch):
         asyncio.run(cog.on_member_join(_join(guild)))
     assert any(u.get("raid_locked") == 1 for u in rec["updates"]), rec
     assert len(LOG_PERMS) == 2, "mọi kênh text phải bị khoá @everyone"
-    assert all(p[1].get("send_messages") is False for p in LOG_PERMS), LOG_PERMS
+    assert all(p[1]['overwrite'].send_messages is False for p in LOG_PERMS), LOG_PERMS
 
 
 def test_raid_already_locked_does_not_relockdown(monkeypatch):
@@ -1171,7 +1171,9 @@ class _NukeGuild:
     def audit_logs(self, limit=10, action=None):
         entries = []
         if self._actor is not None:
-            entries.append(types.SimpleNamespace(user=self._actor, created_at=discord.utils.utcnow()))
+            entries.extend(types.SimpleNamespace(id=100 + i, target=types.SimpleNamespace(id=i),
+                                                 action=action, user=self._actor, created_at=discord.utils.utcnow())
+                           for i in range(10))
         return _AsyncIter(entries)
 
     async def ban(self, user, reason=None, delete_message_seconds=0):
@@ -1220,16 +1222,16 @@ def _nuke_env(monkeypatch, *, threshold=5, actor=None, admin_member=False, owner
 def test_nuke_below_threshold_no_action(monkeypatch):
     actor = types.SimpleNamespace(id=2, bot=False, mention="<@2>")
     cog, guild, rec = _nuke_env(monkeypatch, threshold=5, actor=actor)
-    for _ in range(4):
-        asyncio.run(cog._on_delete_event(guild, "channel_delete"))
+    for i in range(4):
+        asyncio.run(cog._on_delete_event(guild, "channel_delete", str(i)))
     assert rec["bans"] == [] and rec["updates"] == []
 
 
 def test_nuke_threshold_bans_and_locks_down(monkeypatch):
     actor = types.SimpleNamespace(id=2, bot=False, mention="<@2>")
     cog, guild, rec = _nuke_env(monkeypatch, threshold=5, actor=actor)
-    for _ in range(5):
-        asyncio.run(cog._on_delete_event(guild, "channel_delete"))
+    for i in range(5):
+        asyncio.run(cog._on_delete_event(guild, "channel_delete", str(i)))
     assert ("ban", 2) in rec["bans"], "đủ ngưỡng phải ban thủ phạm"
     assert any(u.get("raid_locked") == 1 for u in rec["updates"]), "phải lockdown bảo vệ"
     assert LOG_PERMS, "kênh phải bị khoá @everyone"
@@ -1238,35 +1240,36 @@ def test_nuke_threshold_bans_and_locks_down(monkeypatch):
 def test_nuke_cooldown_blocks_second_action(monkeypatch):
     actor = types.SimpleNamespace(id=2, bot=False, mention="<@2>")
     cog, guild, rec = _nuke_env(monkeypatch, threshold=5, actor=actor)
-    for _ in range(5):
-        asyncio.run(cog._on_delete_event(guild, "channel_delete"))
+    for i in range(5):
+        asyncio.run(cog._on_delete_event(guild, "channel_delete", str(i)))
     first_bans = len(rec["bans"])
-    for _ in range(5):
-        asyncio.run(cog._on_delete_event(guild, "channel_delete"))
+    assert first_bans == 1
+    for i in range(5, 10):
+        asyncio.run(cog._on_delete_event(guild, "channel_delete", str(i)))
     assert len(rec["bans"]) == first_bans, "cooldown 20s phải chặn xử lý lặp"
 
 
 def test_nuke_owner_is_exempt(monkeypatch):
     actor = types.SimpleNamespace(id=1, bot=False, mention="<@1>")
     cog, guild, rec = _nuke_env(monkeypatch, threshold=5, actor=actor, owner_id=1)
-    for _ in range(5):
-        asyncio.run(cog._on_delete_event(guild, "channel_delete"))
+    for i in range(5):
+        asyncio.run(cog._on_delete_event(guild, "channel_delete", str(i)))
     assert rec["bans"] == [], "chủ server không bao giờ bị ban vì anti-nuke"
 
 
 def test_nuke_admin_member_is_exempt(monkeypatch):
     actor = types.SimpleNamespace(id=2, bot=False, mention="<@2>")
     cog, guild, rec = _nuke_env(monkeypatch, threshold=5, actor=actor, admin_member=True)
-    for _ in range(5):
-        asyncio.run(cog._on_delete_event(guild, "channel_delete"))
+    for i in range(5):
+        asyncio.run(cog._on_delete_event(guild, "channel_delete", str(i)))
     assert rec["bans"] == [], "admin được miễn trừ anti-nuke"
 
 
 def test_nuke_bot_actor_is_skipped(monkeypatch):
     actor = types.SimpleNamespace(id=3, bot=True, mention="<@3>")
     cog, guild, rec = _nuke_env(monkeypatch, threshold=5, actor=actor)
-    for _ in range(5):
-        asyncio.run(cog._on_delete_event(guild, "channel_delete"))
+    for i in range(5):
+        asyncio.run(cog._on_delete_event(guild, "channel_delete", str(i)))
     assert rec["bans"] == [], "bot dọn kênh không được bị ban"
 
 

@@ -2207,5 +2207,8 @@
   "theme.auto": "Tự động",
   "theme.tooltip": "Đổi giao diện (Sáng / Tối / Tự động)",
   "embeds.image_preview_failed": "Không thể xem trước ảnh. Hãy kiểm tra URL, định dạng và kích thước ảnh.",
-  "automod.spam_text_flood": "Spam văn bản (quá nhiều dấu chồng hoặc dòng lặp trong một tin nhắn)"
+  "automod.spam_text_flood": "Spam văn bản (quá nhiều dấu chồng hoặc dòng lặp trong một tin nhắn)",
+  "remind.dm_failed": "Không gửi được tin nhắn riêng. Hãy kiểm tra cài đặt nhận DM của bạn.",
+  "support.send_failed": "Không gửi được tin nhắn. Vui lòng thử lại.",
+  "automod.nuke_event_count": "Phát hiện {count} lượt {action} trong 10 giây. Người thực hiện: {mention} (`{actor_id}`)."
 }

@@ -2207,5 +2207,8 @@
   "theme.auto": "Auto",
   "theme.tooltip": "Switch theme (Light / Dark / Auto)",
   "embeds.image_preview_failed": "Unable to preview this image. Check the URL, image format and size.",
-  "automod.spam_text_flood": "Text spam (excessive stacked marks or repeated lines in one message)"
+  "automod.spam_text_flood": "Text spam (excessive stacked marks or repeated lines in one message)",
+  "remind.dm_failed": "I couldn't send you a direct message. Please check your DM settings.",
+  "support.send_failed": "Message could not be sent. Please try again.",
+  "automod.nuke_event_count": "Detected {count} × {action} within 10 seconds. Actor: {mention} (`{actor_id}`)."
 }
