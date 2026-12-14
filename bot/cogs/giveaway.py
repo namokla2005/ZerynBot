@@ -199,11 +199,14 @@ class Giveaway(commands.Cog):
         duration="Thời gian (ví dụ: 10m, 1h, 1d)",
         winners="Số người trúng thưởng (mặc định: 1)",
         prize="Tên phần thưởng",
-        role="Vai trò yêu cầu để tham gia (tùy chọn)"
+        role="Vai trò yêu cầu để tham gia (tùy chọn)",
+        channel="Kênh đăng Giveaway (bỏ trống để dùng kênh hiện tại)"
     )
     @app_commands.default_permissions(manage_guild=True)
     @checks.manage_guild_only()
-    async def g_start(self, ctx: commands.Context, duration: str, winners: int, prize: str, role: discord.Role = None):
+    async def g_start(self, ctx: commands.Context, duration: str, winners: int, prize: str, role: discord.Role = None, channel: discord.TextChannel = None):
+        if ctx.interaction is not None:
+            await ctx.defer(ephemeral=True)
         guild_id = str(ctx.guild.id)
         s = await async_get_guild_settings(guild_id)
         if not await async_is_module_enabled(guild_id, "giveaways"):
@@ -215,6 +218,23 @@ class Giveaway(commands.Cog):
 
         if winners < 1:
             return await ctx.send(tr(s, "giveaway.min_winners"), ephemeral=True)
+
+        target = channel if channel is not None else ctx.channel
+        if (target.guild.id != ctx.guild.id
+                or (channel is not None and not isinstance(channel, discord.TextChannel))):
+            return await ctx.send(tr(s, "giveaway.channel_invalid"), ephemeral=True)
+
+        send_permission = "send_messages_in_threads" if isinstance(target, discord.Thread) else "send_messages"
+        author_permissions = target.permissions_for(ctx.author)
+        if not author_permissions.view_channel or not getattr(author_permissions, send_permission):
+            return await ctx.send(tr(s, "giveaway.channel_forbidden"), ephemeral=True)
+
+        has_banner = os.path.isfile(BANNER_PATH)
+        bot_permissions = target.permissions_for(ctx.guild.me) if ctx.guild.me is not None else None
+        if (bot_permissions is None or not bot_permissions.view_channel
+                or not getattr(bot_permissions, send_permission) or not bot_permissions.embed_links
+                or (has_banner and not bot_permissions.attach_files)):
+            return await ctx.send(tr(s, "giveaway.channel_bot_permissions"), ephemeral=True)
 
         end_time = int(time.time() + seconds)
         req_role_id = str(role.id) if role else None
@@ -233,18 +253,24 @@ class Giveaway(commands.Cog):
         view = DynamicJoinView(label=btn_label)
 
         file = None
-        if os.path.isfile(BANNER_PATH):
+        if has_banner:
             file = discord.File(BANNER_PATH, filename="giveaway_banner.png")
 
-        if file:
-            msg = await ctx.send(embed=embed, view=view, file=file)
-        else:
-            msg = await ctx.send(embed=embed, view=view)
+        try:
+            if file:
+                msg = await target.send(embed=embed, view=view, file=file)
+            else:
+                msg = await target.send(embed=embed, view=view)
+        except discord.DiscordException:
+            return await ctx.send(tr(s, "giveaway.channel_send_failed"), ephemeral=True)
+        finally:
+            if file:
+                file.close()
 
         # Lưu thông tin vào Database
         await async_create_giveaway(
             guild_id=guild_id,
-            channel_id=str(ctx.channel.id),
+            channel_id=str(target.id),
             message_id=str(msg.id),
             host_id=str(ctx.author.id),
             prize=prize,
@@ -252,6 +278,7 @@ class Giveaway(commands.Cog):
             end_at=end_time,
             req_role_id=req_role_id
         )
+        await ctx.send(tr(s, "giveaway.created", channel=target.mention, url=msg.jump_url), ephemeral=True)
 
     @giveaway.command(name="end", description="Kết thúc sớm một Giveaway")
     @app_commands.describe(message_id="ID của tin nhắn Giveaway")

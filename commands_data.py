@@ -381,11 +381,12 @@ _COMMANDS_DATA = [
             {
                 "name": "giveaway start", "emoji": "🎉",
                 "desc": "Tạo một Giveaway mới",
-                "usage": "/giveaway start [thời_gian] [người_thắng] [giải_thưởng]", "example": "/giveaway start 1h 2 Nitro Classic",
+                "usage": "/giveaway start [thời_gian] [người_thắng] [giải_thưởng] [channel]", "example": "/giveaway start duration:1h winners:2 prize:Nitro channel:#giveaways",
                 "args": [
                     {"name": "duration", "type": "String", "required": True, "desc": "Thời gian (vd: 1m, 1h, 1d)"},
                     {"name": "winners", "type": "Number", "required": True, "desc": "Số người thắng"},
-                    {"name": "prize", "type": "String", "required": True, "desc": "Phần thưởng"}
+                    {"name": "prize", "type": "String", "required": True, "desc": "Phần thưởng"},
+                    {"name": "channel", "type": "Channel", "required": False, "desc": "Kênh áp dụng"}
                 ],
                 "preview": {
                     "type": "embed", "color": "#5865f2", "title": "🎉 GIVEAWAY: Nitro Classic",
