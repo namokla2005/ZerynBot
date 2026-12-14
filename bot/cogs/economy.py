@@ -24,7 +24,7 @@ from database import (
     async_get_economy_cooldown, async_set_economy_cooldown,
     async_claim_economy_cooldown,
     async_place_bet, async_log_transaction,
-    async_create_blackjack_game, async_update_blackjack_game,
+    async_start_blackjack_game, async_update_blackjack_game,
     async_settle_blackjack_game, async_refund_stale_blackjack_games,
 )
 from i18n import t, tr
@@ -697,24 +697,14 @@ class Economy(commands.Cog):
             await ctx.send(tr(s, "economy.invalid_bet"), ephemeral=True)
             return
 
-        if not await async_place_bet(str(ctx.guild.id), str(ctx.author.id), bet):
+        view = BlackjackView(self, ctx, bet, s, eco_s=eco_s)
+        view.game_id = await async_start_blackjack_game(
+            str(ctx.guild.id), str(ctx.author.id), bet,
+            view.player_hand, view.dealer_hand, view.deck,
+        )
+        if view.game_id is None:
             await ctx.send(tr(s, "economy.not_enough_money", sym=sym), ephemeral=True)
             return
-
-        view = BlackjackView(self, ctx, bet, s, eco_s=eco_s)
-        try:
-            view.game_id = await async_create_blackjack_game(
-                str(ctx.guild.id), str(ctx.author.id), bet,
-                view.player_hand, view.dealer_hand, view.deck,
-            )
-        except Exception:
-            # Không tạo được ván -> trả lại cược vừa trừ.
-            await async_modify_wallet(str(ctx.guild.id), str(ctx.author.id), bet)
-            await async_log_transaction(
-                str(ctx.guild.id), str(ctx.author.id), "refund", bet,
-                "blackjack create failed",
-            )
-            raise
 
         # Check instant Blackjack 21 on deal
         pval = calc_hand(view.player_hand)

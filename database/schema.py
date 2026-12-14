@@ -354,6 +354,16 @@ def init_db():
             -- full-scan bảng lớn nhất, tệ hơn cả một câu DELETE đơn lẻ.
             CREATE INDEX IF NOT EXISTS idx_econ_tx_created_at ON economy_transactions (created_at);
 
+            CREATE TABLE IF NOT EXISTS birthday_rewards (
+                guild_id TEXT NOT NULL,
+                user_id TEXT NOT NULL,
+                utc_date TEXT NOT NULL,
+                coins INTEGER NOT NULL,
+                xp INTEGER NOT NULL,
+                delivered INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY (guild_id, user_id, utc_date)
+            );
+
             CREATE TABLE IF NOT EXISTS blackjack_games (
                 id          INTEGER PRIMARY KEY AUTOINCREMENT,
                 guild_id    TEXT NOT NULL,

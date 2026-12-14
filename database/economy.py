@@ -230,27 +230,88 @@ async def async_modify_wallet(guild_id: str, user_id: str, delta: int) -> dict:
         await db.commit()
     return await async_get_economy_user(guild_id, user_id)
 
+async def async_claim_birthday_reward(guild_id: str, user_id: str, utc_date: str,
+                                      coins: int, xp: int, *, level_from_xp) -> tuple[int, int] | None:
+    """Credit once and return the original gift for pending notices only."""
+    key = (guild_id, user_id, utc_date)
+    coins, xp = max(0, coins), max(0, xp)
+    async with _connect_async() as db:
+        await db.execute("BEGIN IMMEDIATE")
+        claim = await db.execute("""
+            INSERT INTO birthday_rewards (guild_id, user_id, utc_date, coins, xp)
+            VALUES (?, ?, ?, ?, ?) ON CONFLICT(guild_id, user_id, utc_date) DO NOTHING
+        """, (*key, coins, xp))
+        if not claim.rowcount:
+            async with db.execute("""
+                SELECT coins, xp FROM birthday_rewards
+                WHERE guild_id = ? AND user_id = ? AND utc_date = ? AND delivered = 0
+            """, key) as cur:
+                return await cur.fetchone()
+        if coins:
+            await db.execute("""
+                INSERT INTO economy_users (guild_id, user_id, wallet) VALUES (?, ?, ?)
+                ON CONFLICT(guild_id, user_id) DO UPDATE SET wallet = wallet + ?
+            """, (guild_id, user_id, await _starting_balance(db, guild_id) + coins, coins))
+        if xp:
+            async with db.execute("SELECT xp FROM user_levels WHERE guild_id = ? AND user_id = ?",
+                                  (guild_id, user_id)) as cur:
+                row = await cur.fetchone()
+            total = (row[0] if row else 0) + xp
+            await db.execute("""
+                INSERT INTO user_levels (guild_id, user_id, xp, level) VALUES (?, ?, ?, ?)
+                ON CONFLICT(guild_id, user_id) DO UPDATE SET xp = excluded.xp, level = excluded.level
+            """, (guild_id, user_id, total, level_from_xp(total)))
+        await db.commit()
+    if xp:
+        await cache.adelete(f"level:{guild_id}:{user_id}")
+    return coins, xp
+
+
+async def async_mark_birthday_delivered(guild_id: str, user_id: str, utc_date: str) -> None:
+    async with _connect_async() as db:
+        await db.execute("""
+            UPDATE birthday_rewards SET delivered = 1 WHERE guild_id = ? AND user_id = ? AND utc_date = ?
+        """, (guild_id, user_id, utc_date))
+        await db.commit()
+
+
+async def async_complete_birthday_day(guild_id: str, utc_date: str) -> None:
+    """A cache miss must not hide an undelivered notice from later retries."""
+    async with _connect_async() as db:
+        await db.execute("""
+            INSERT OR IGNORE INTO maintenance_jobs (job_key, last_run_at)
+            SELECT ?, ? WHERE NOT EXISTS (
+                SELECT 1 FROM birthday_rewards WHERE guild_id = ? AND utc_date = ? AND delivered = 0
+            )
+        """, (f"birthday:{guild_id}:{utc_date}", time.time(), guild_id, utc_date))
+        await db.commit()
+
+
+async def _debit_bet(db, guild_id: str, user_id: str, amount: int) -> bool:
+    await db.execute("""
+        INSERT OR IGNORE INTO economy_users (guild_id, user_id, wallet, bank, daily_streak, last_daily_at)
+        VALUES (?, ?, ?, 0, 0, 0)
+    """, (guild_id, user_id, await _starting_balance(db, guild_id)))
+    cursor = await db.execute("""
+        UPDATE economy_users SET wallet = wallet - ?
+        WHERE guild_id = ? AND user_id = ? AND wallet >= ?
+    """, (amount, guild_id, user_id, amount))
+    if not cursor.rowcount:
+        return False
+    await db.execute("""
+        INSERT INTO economy_transactions (guild_id, user_id, kind, amount, created_at)
+        VALUES (?, ?, 'bet', ?, ?)
+    """, (guild_id, user_id, -amount, time.time()))
+    return True
+
+
 async def async_place_bet(guild_id: str, user_id: str, amount: int) -> bool:
     """Trừ tiền cược NGUYÊN TỬ: chỉ thành công nếu wallet >= amount.
     Chặn 2 lệnh cược đồng thời vượt số dư ví."""
     if amount <= 0:
         return False
     async with _connect_async() as db:
-        await db.execute("""
-            INSERT OR IGNORE INTO economy_users (guild_id, user_id, wallet, bank, daily_streak, last_daily_at)
-            VALUES (?, ?, ?, 0, 0, 0)
-        """, (guild_id, user_id, await _starting_balance(db, guild_id)))
-        cursor = await db.execute("""
-            UPDATE economy_users
-            SET wallet = wallet - ?
-            WHERE guild_id = ? AND user_id = ? AND wallet >= ?
-        """, (amount, guild_id, user_id, amount))
-        if cursor.rowcount > 0:
-            now = time.time()
-            await db.execute("""
-                INSERT INTO economy_transactions (guild_id, user_id, kind, amount, created_at)
-                VALUES (?, ?, 'bet', ?, ?)
-            """, (guild_id, user_id, -amount, now))
+        if await _debit_bet(db, guild_id, user_id, amount):
             await db.commit()
             return True
         return False
@@ -484,17 +545,38 @@ async def async_buy_shop_item(guild_id: str, user_id: str, item_id: int) -> tupl
         await db.commit()
         return True, item["role_id"], item["name"], price
 
+async def _insert_blackjack_game(db, guild_id, user_id, bet, player_hand, dealer_hand, deck):
+    cur = await db.execute("""
+        INSERT INTO blackjack_games
+            (guild_id, user_id, bet, player_hand, dealer_hand, deck, status, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, 'active', ?)
+    """, (guild_id, user_id, int(bet), json.dumps(player_hand), json.dumps(dealer_hand),
+          json.dumps(deck), time.time()))
+    return cur.lastrowid
+
+
+async def async_start_blackjack_game(guild_id: str, user_id: str, bet: int,
+                                     player_hand: list, dealer_hand: list, deck: list) -> int | None:
+    """Commit the stake and recoverable game together, or decline the bet."""
+    if bet <= 0:
+        return None
+    async with _connect_async() as db:
+        await db.execute("BEGIN IMMEDIATE")
+        if not await _debit_bet(db, guild_id, user_id, bet):
+            await db.rollback()
+            return None
+        game_id = await _insert_blackjack_game(db, guild_id, user_id, bet, player_hand, dealer_hand, deck)
+        await db.commit()
+        return game_id
+
+
 async def async_create_blackjack_game(guild_id: str, user_id: str, bet: int,
                                        player_hand: list, dealer_hand: list, deck: list) -> int:
+    """Legacy persistence only. New bets must use async_start_blackjack_game."""
     async with _connect_async() as db:
-        cur = await db.execute("""
-            INSERT INTO blackjack_games
-                (guild_id, user_id, bet, player_hand, dealer_hand, deck, status, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, 'active', ?)
-        """, (guild_id, user_id, int(bet), json.dumps(player_hand), json.dumps(dealer_hand),
-              json.dumps(deck), time.time()))
+        game_id = await _insert_blackjack_game(db, guild_id, user_id, bet, player_hand, dealer_hand, deck)
         await db.commit()
-        return cur.lastrowid
+        return game_id
 
 
 async def async_update_blackjack_game(game_id: int, player_hand: list = None,
@@ -562,6 +644,7 @@ async def async_settle_blackjack_game(game_id: int, guild_id: str, user_id: str,
 async def async_refund_stale_blackjack_games() -> int:
     """Hoàn cược mọi ván đang active khi bot khởi động lại (view RAM đã mất)."""
     async with _connect_async() as db:
+        await db.execute("BEGIN IMMEDIATE")
         db.row_factory = aiosqlite.Row
         async with db.execute(
             "SELECT id, guild_id, user_id, bet FROM blackjack_games WHERE status = 'active'"

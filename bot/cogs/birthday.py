@@ -18,6 +18,7 @@ from database import (
     async_set_birthday, async_get_birthday, async_remove_birthday,
     async_get_birthdays_today, async_get_upcoming_birthdays,
     async_get_birthday_settings,
+    async_claim_birthday_reward, async_mark_birthday_delivered, async_complete_birthday_day,
     async_add_temp_role,
 )
 from i18n import tr
@@ -201,12 +202,7 @@ class Birthday(commands.Cog):
     # ─── Midnight Birthday Loop ─────────────────────────────────────────
     @tasks.loop(hours=1)
     async def birthday_loop(self):
-        """Check for birthdays every hour. Send congratulations at midnight (UTC).
-
-        Lưu ý: loop chạy mỗi giờ nên trong khung 0h UTC nó có thể chạy nhiều lần.
-        Vì vậy mỗi guild/ngày chỉ được xử lý MỘT lần — chống tặng coin/XP/VIP trùng
-        (trước đây có thể gửi lặp vài chục lần trong cùng một buổi tối).
-        """
+        """Retry pending birthday notices hourly throughout the UTC day."""
         now = datetime.now(timezone.utc)
         # Chạy mọi giờ: marker theo ngày đảm bảo mỗi guild chỉ tặng một lần, và
         # downtime quanh 00:00 UTC không còn làm mất trọn ngày sinh nhật.
@@ -215,7 +211,7 @@ class Birthday(commands.Cog):
         if not today_birthdays:
             return
 
-        from database import async_get_maintenance_job, async_set_maintenance_job
+        from database import async_get_maintenance_job
 
         for guild in self.bot.guilds:
             try:
@@ -247,6 +243,14 @@ class Birthday(commands.Cog):
                     if not member:
                         continue
 
+                    key = (str(guild.id), str(member.id), today_key)
+                    reward = await async_claim_birthday_reward(
+                        *key, gift_coins, gift_xp, level_from_xp=_level_from_xp,
+                    )
+                    if reward is None:
+                        continue
+                    coins, xp = reward
+
                     # Send congratulation embed
                     if msg_template:
                         desc = msg_template.replace("{user}", member.mention).replace("{server}", guild.name)
@@ -261,36 +265,25 @@ class Birthday(commands.Cog):
                     embed.set_thumbnail(url=member.display_avatar.url)
 
                     gifts = []
-                    # Gift coins
-                    if gift_coins > 0:
-                        try:
-                            from database import async_modify_wallet
-                            await async_modify_wallet(str(guild.id), str(member.id), gift_coins)
-                            gifts.append(f"{e('zb_coin')} +{gift_coins} Coins")
-                        except Exception as e:
-                            logger.warning(f"[Birthday] Error gifting coins: {e}")
-
-                    # Gift XP
-                    if gift_xp > 0:
-                        try:
-                            from database import async_add_user_xp
-                            await async_add_user_xp(
-                                str(guild.id), str(member.id), gift_xp,
-                                level_from_xp=_level_from_xp,
-                            )
-                            gifts.append(f"⭐ +{gift_xp} XP")
-                        except Exception as e:
-                            logger.warning(f"[Birthday] Error gifting XP: {e}")
+                    if coins:
+                        gifts.append(f"{e('zb_coin')} +{coins} Coins")
+                    if xp:
+                        gifts.append(f"⭐ +{xp} XP")
 
                     if gifts:
                         embed.add_field(name="🎁 " + tr(s, "birthday.gifts"), value="\n".join(gifts), inline=False)
 
-                    await channel.send(embed=embed)
+                    try:
+                        await channel.send(embed=embed)
+                    except Exception as exc:
+                        logger.warning("[Birthday] Notice failed for %s: %s", key, exc)
+                        continue
+                    await async_mark_birthday_delivered(*key)
 
                     # Add temporary Birthday VIP role
                     if role_id:
                         role = guild.get_role(int(role_id))
-                        if role and role < guild.me.top_role:
+                        if role and role not in member.roles and role < guild.me.top_role:
                             added = False
                             try:
                                 await member.add_roles(role, reason="Birthday VIP")
@@ -299,19 +292,18 @@ class Birthday(commands.Cog):
                                     str(guild.id), str(member.id), str(role.id),
                                     time.time() + 86400,
                                 )
-                            except Exception as e:
-                                logger.warning(f"[Birthday] Failed to add/store VIP role: {e}")
+                            except Exception as exc:
+                                logger.warning(f"[Birthday] Failed to add/store VIP role: {exc}")
                                 if added:
                                     try:
                                         await member.remove_roles(role, reason="Birthday VIP rollback")
                                     except Exception:
                                         pass
 
-                # Đánh dấu đã xử lý xong cho guild trong ngày → không tặng lại.
-                await async_set_maintenance_job(f"birthday:{guild.id}:{today_key}")
+                await async_complete_birthday_day(str(guild.id), today_key)
 
-            except Exception as e:
-                logger.error(f"[Birthday] Error processing guild {guild.id}: {e}")
+            except Exception as exc:
+                logger.error(f"[Birthday] Error processing guild {guild.id}: {exc}")
 
     @birthday_loop.before_loop
     async def before_birthday_loop(self):
