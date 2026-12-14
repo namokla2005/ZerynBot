@@ -66,7 +66,7 @@ async def async_toggle_giveaway_participant(message_id: str, user_id: str):
                 )
                 ELSE json_insert(COALESCE(participants_json, '[]'), '$[#]', ?)
             END
-            WHERE message_id = ? AND ended = 0
+            WHERE message_id = ? AND ended = 0 AND end_at > unixepoch()
             RETURNING participants_json
         """, (user_id, user_id, user_id, message_id)) as cur:
             row = await cur.fetchone()

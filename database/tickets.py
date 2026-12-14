@@ -57,6 +57,40 @@ def get_ticket_panel(panel_id: int, guild_id: Optional[str] = None) -> Optional[
         p_dict["buttons"] = [_row_to_dict(b) for b in buttons]
         return p_dict
 
+def _save_ticket_buttons(conn, panel_id, buttons):
+    # Discord custom IDs must never move between panels or categories.
+    old = {str(row['id']): row for row in conn.execute(
+        'SELECT * FROM ticket_buttons WHERE panel_id = ? ORDER BY id', (panel_id,)
+    )}
+    matched = {}
+    for i, btn in enumerate(buttons):
+        key = str(btn.get('id'))
+        if key in old and old[key]['category_id'] == str(btn['category_id']):
+            matched[i] = old.pop(key)['id']
+
+    # The editor omits IDs. Reserve exact matches before inferring renames.
+    for fields in [('label', 'style'), ('label',), ('style',), ()]:
+        for i, btn in enumerate(buttons):
+            if i in matched or btn.get('id') is not None:
+                continue
+            key = next((k for k, row in old.items()
+                        if row['category_id'] == str(btn['category_id'])
+                        and all(row[f] == btn.get(f, 'primary') for f in fields)), None)
+            if key is not None:
+                matched[i] = old.pop(key)['id']
+
+    conn.executemany('DELETE FROM ticket_buttons WHERE panel_id = ? AND id = ?',
+                     ((panel_id, key) for key in old))
+    for i, btn in enumerate(buttons):
+        values = (btn['label'], btn.get('style', 'primary'), panel_id)
+        if i in matched:
+            conn.execute('UPDATE ticket_buttons SET label = ?, style = ? WHERE panel_id = ? AND id = ?',
+                         (*values, matched[i]))
+        else:
+            conn.execute('INSERT INTO ticket_buttons (label, style, panel_id, category_id) VALUES (?, ?, ?, ?)',
+                         (*values, btn['category_id']))
+
+
 def save_ticket_panel(guild_id: str, panel_data: dict, buttons_data: List[dict]) -> int:
     with _connect_sync() as conn:
         conn.row_factory = sqlite3.Row
@@ -92,13 +126,7 @@ def save_ticket_panel(guild_id: str, panel_data: dict, buttons_data: List[dict])
             )
             panel_id = cursor.lastrowid
             
-        conn.execute("DELETE FROM ticket_buttons WHERE panel_id = ?", (panel_id,))
-        for btn in buttons_data:
-            conn.execute(
-                """INSERT INTO ticket_buttons (panel_id, label, style, category_id)
-                   VALUES (?, ?, ?, ?)""",
-                (panel_id, btn["label"], btn.get("style", "primary"), btn["category_id"])
-            )
+        _save_ticket_buttons(conn, panel_id, buttons_data)
         conn.commit()
         return panel_id
 

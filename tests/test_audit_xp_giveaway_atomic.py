@@ -1,6 +1,8 @@
 """Offline regression coverage for atomic XP and durable giveaway completion."""
 import asyncio
 import json
+import sqlite3
+import time
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -98,9 +100,13 @@ def test_loop_and_manual_roll_concurrent_use_fresh_entries(temp_db, monkeypatch)
     obj = object.__new__(cog.Giveaway)
     obj.bot = SimpleNamespace(get_channel=lambda _: channel)
     async def run():
-        await database.async_create_giveaway('1', '2', '3', '4', 'prize', 10, 1)
+        await database.async_create_giveaway('1', '2', '3', '4', 'prize', 10, int(time.time()) + 3600)
         stale = await database.async_get_giveaway('3')
-        await database.async_toggle_giveaway_participant('3', '10')
+        assert (await database.async_toggle_giveaway_participant('3', '10'))['joined']
+        # Make the scheduled draw due after the valid entry.
+        with sqlite3.connect(temp_db) as conn:
+            conn.execute("UPDATE giveaways SET end_at = 1 WHERE message_id = '3'")
+        stale['end_at'] = 1
         await asyncio.gather(obj.roll_giveaway(stale), obj.giveaway_loop.coro(obj))
         final = await database.async_get_giveaway('3')
         assert json.loads(final['winners_json']) == ['10']

@@ -122,19 +122,20 @@ class DynamicJoinView(discord.ui.View):
 
     @discord.ui.button(label="🎉 Tham gia Giveaway", style=discord.ButtonStyle.primary, custom_id="gw_join_btn")
     async def join_btn(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await interaction.response.defer(ephemeral=True, thinking=True)
         msg_id = str(interaction.message.id)
         gw = await async_get_giveaway(msg_id)
         g_settings = await async_get_guild_settings(str(interaction.guild.id)) if interaction.guild else {}
 
-        if not gw or gw["ended"] == 1:
-            return await interaction.response.send_message(tr(g_settings, "giveaway.already_ended"), ephemeral=True)
+        if not gw or gw["ended"] or gw["end_at"] <= time.time():
+            return await interaction.followup.send(tr(g_settings, "giveaway.already_ended"), ephemeral=True)
 
         # Check required role if set
         req_role_id = gw.get("req_role_id")
         if req_role_id and interaction.guild:
             role = interaction.guild.get_role(int(req_role_id))
             if role and role not in interaction.user.roles:
-                return await interaction.response.send_message(
+                return await interaction.followup.send(
                     tr(g_settings, "giveaway.role_missing", role=role.mention),
                     ephemeral=True
                 )
@@ -144,7 +145,7 @@ class DynamicJoinView(discord.ui.View):
         user_id_str = str(interaction.user.id)
         outcome = await async_toggle_giveaway_participant(msg_id, user_id_str)
         if outcome is None:
-            return await interaction.response.send_message(
+            return await interaction.followup.send(
                 tr(g_settings, "giveaway.already_ended"), ephemeral=True
             )
         participants = outcome["participants"]
@@ -166,7 +167,7 @@ class DynamicJoinView(discord.ui.View):
         except Exception:
             pass
 
-        await interaction.response.send_message(resp_text, ephemeral=True)
+        await interaction.followup.send(resp_text, ephemeral=True)
 
 
 class DisabledJoinView(discord.ui.View):
