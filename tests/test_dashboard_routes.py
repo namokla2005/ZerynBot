@@ -71,6 +71,7 @@ BASELINE_ROUTES = [
     "GET,POST /dashboard/<guild_id>/automod",
     "GET,POST /dashboard/<guild_id>/autoroles",
     "GET,POST /dashboard/<guild_id>/birthday",
+    "GET,POST /dashboard/<guild_id>/server-status",
     "GET,POST /dashboard/<guild_id>/economy",
     "GET,POST /dashboard/<guild_id>/leveling",
     "GET,POST /dashboard/<guild_id>/logger",
