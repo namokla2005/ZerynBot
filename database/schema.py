@@ -670,6 +670,10 @@ def init_db():
             conn.execute("ALTER TABLE guilds ADD COLUMN goodbye_bg_url TEXT")
         if "language" not in cols:
             conn.execute("ALTER TABLE guilds ADD COLUMN language TEXT DEFAULT 'vi'")
+        if "server_status_enabled" not in cols:
+            conn.execute("ALTER TABLE guilds ADD COLUMN server_status_enabled INTEGER NOT NULL DEFAULT 0")
+        if "server_status_config" not in cols:
+            conn.execute("ALTER TABLE guilds ADD COLUMN server_status_config TEXT NOT NULL DEFAULT '{}'")
             
         # Additive migration only; legacy ended rows have no recorded winners and
         # must NOT be replayed (their prior Discord delivery is unknowable).

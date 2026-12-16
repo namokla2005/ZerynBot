@@ -1,0 +1,31 @@
+{% extends "base_server.html" %}
+{% block title %}{{ t('server_status.page_title', default='Server Status') }}{% endblock %}
+{% block page_title %}{{ t('server_status.page_title', default='Server Status') }}{% endblock %}
+{% block content %}
+<p class="page-subtitle">{{ t('server_status.description', default='Display server counts in voice channels. The bot refreshes them every five minutes.') }}</p>
+<form method="post" action="{{ url_for('server_status.server_status', guild_id=guild_id) }}" class="card">
+  <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+  <div class="toggle-row">
+    <label for="status-enabled" class="form-label">{{ t('server_status.enable', default='Enable Server Status') }}</label>
+    <label class="switch"><input id="status-enabled" type="checkbox" name="enabled" value="1" {% if enabled %}checked{% endif %}><span class="switch-track"></span></label>
+  </div>
+  <div class="form-group">
+    <label for="status-position" class="form-label">{{ t('server_status.position', default='Category position') }}</label>
+    <select id="status-position" name="position" class="form-control">
+      <option value="top" {% if status_config.position == 'top' %}selected{% endif %}>{{ t('server_status.top', default='Top') }}</option>
+      <option value="bottom" {% if status_config.position == 'bottom' %}selected{% endif %}>{{ t('server_status.bottom', default='Bottom') }}</option>
+    </select>
+  </div>
+  {% set metric_labels = {'members': t('server_status.members'), 'bots': t('server_status.bots'), 'channels': t('server_status.channels'), 'categories': t('server_status.categories'), 'voice': t('server_status.voice')} %}
+  {% for key in metric_keys %}
+  <fieldset class="form-group">
+    <legend class="form-label">{{ metric_labels[key] }}</legend>
+    <label for="{{ key }}-enabled"><input id="{{ key }}-enabled" type="checkbox" name="{{ key }}_enabled" value="1" {% if status_config.metrics[key].enabled %}checked{% endif %}> {{ t('server_status.show_metric', default='Show this count') }}</label>
+    <label for="{{ key }}-label" class="form-label">{{ t('server_status.label', default='Channel label') }}</label>
+    <input id="{{ key }}-label" name="{{ key }}_label" type="text" class="form-control" maxlength="80" required value="{{ status_config.metrics[key].label }}">
+  </fieldset>
+  {% endfor %}
+  <p class="form-hint">{{ t('server_status.notice', default='The bot needs Manage Channels. Status channels cannot be joined. Disabling a count or this feature keeps existing channels.') }}</p>
+  <button type="submit" class="btn btn-primary">{{ t('common.save', default='Save changes') }}</button>
+</form>
+{% endblock %}
