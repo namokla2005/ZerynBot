@@ -139,7 +139,7 @@ FFMPEG_OPTS_COPY   = "-vn -sn -c:a copy -threads 1"
 #   -vn -sn -threads 1         : Nhánh encode lại sang Opus 48k (không resample làm biến dạng tốc độ/cao độ).
 FFMPEG_OPTS_ENCODE = "-vn -sn -threads 1"
 
-MAX_PLAYERS = 6  # Giới hạn player đồng thời (tối ưu cho tablet/phone 4-6GB, 10+ server)
+MAX_PLAYERS = 10  # Giới hạn player đồng thời (tablet 8 core/3.7GB trống: đo 1 stream ≈ 40MB + ~1-2% core → 10 ổn)
 MAX_BG_LOAD = 50  # Giới hạn số bài nạp ngầm từ playlist (bảo vệ RAM/CPU)
 MAX_QUEUE_SIZE = 100  # Giới hạn hàng đợi tối đa mỗi server (chống DoS / tràn RAM)
 INACTIVITY_TIMEOUT = int(os.getenv("MUSIC_INACTIVITY_TIMEOUT", "180"))  # Mặc định 180s (3 phút) theo yêu cầu người dùng
