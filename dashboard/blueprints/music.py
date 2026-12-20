@@ -15,6 +15,7 @@ import sqlite3
 from flask import Blueprint, flash, jsonify, redirect, render_template, request, session, url_for
 
 import database as db
+from i18n import tr
 from dashboard.web_helpers import _server_ctx, fetch_track_info_simple, guild_access_required
 
 bp = Blueprint("music", __name__)
@@ -31,6 +32,14 @@ def server_music(guild_id: str):
         has_davey = False
 
     has_ffmpeg = shutil.which("ffmpeg") is not None
+    settings = db.get_guild_settings(guild_id) or {}
+    music_mode_247 = bool(settings.get("music_mode_247"))
+    try:
+        music_inactivity_timeout = int(settings.get("music_inactivity_timeout") or 180)
+    except (TypeError, ValueError):
+        music_inactivity_timeout = 180
+    if music_inactivity_timeout <= 0:
+        music_inactivity_timeout = 180
     playlists = db.get_playlists(guild_id)
     # Top bài hát được nghe nhiều nhất (nguồn: guild_stats event_type='music_play')
     top_songs = db.get_top_played_songs(guild_id, limit=10)
@@ -47,9 +56,35 @@ def server_music(guild_id: str):
         guild_id, "music",
         has_davey=has_davey,
         has_ffmpeg=has_ffmpeg,
+        music_mode_247=music_mode_247,
+        music_inactivity_timeout=music_inactivity_timeout,
         grouped_playlists=grouped_playlists,
         top_songs=top_songs,
     ))
+
+
+@bp.route("/dashboard/<guild_id>/music/settings", methods=["POST"])
+@guild_access_required
+def save_music_settings(guild_id: str):
+    mode_247 = request.form.get("music_mode_247", "").strip().lower() in ("1", "true", "on", "yes")
+    raw_minutes = (request.form.get("music_inactivity_minutes") or "").strip()
+    try:
+        minutes = int(raw_minutes) if raw_minutes else 3
+    except (TypeError, ValueError):
+        minutes = 3
+    minutes = max(1, min(60, minutes))
+    lang = session.get("ui_lang", "vi")
+    try:
+        db.upsert_guild(
+            guild_id,
+            music_mode_247=int(mode_247),
+            music_inactivity_timeout=minutes * 60,
+        )
+    except Exception:
+        flash(tr(lang, "music.settings_error", default="Could not save music settings."), "error")
+        return redirect(url_for("music.server_music", guild_id=guild_id))
+    flash(tr(lang, "music.settings_saved", default="Music settings saved."), "success")
+    return redirect(url_for("music.server_music", guild_id=guild_id))
 
 @bp.route("/dashboard/<guild_id>/music/playlist/create", methods=["POST"])
 @guild_access_required

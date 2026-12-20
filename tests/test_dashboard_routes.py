@@ -116,6 +116,7 @@ BASELINE_ROUTES = [
     "POST /dashboard/<guild_id>/music/playlist/<int:playlist_id>/delete",
     "POST /dashboard/<guild_id>/music/playlist/create",
     "POST /dashboard/<guild_id>/music/playlist/track/<int:track_id>/delete",
+    "POST /dashboard/<guild_id>/music/settings",
     "POST /dashboard/<guild_id>/tempvoice/delete_channel/<channel_id>",
 ]
 

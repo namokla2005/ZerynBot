@@ -46,6 +46,11 @@ def init_db():
                 goodbye_embed_title   TEXT DEFAULT '👋 Tạm biệt!',
                 goodbye_bg_url        TEXT,
                 language              TEXT DEFAULT 'vi',
+                music_mode_247        INTEGER NOT NULL DEFAULT 0,
+                music_inactivity_timeout INTEGER NOT NULL DEFAULT 180,
+                music_loop_mode       INTEGER NOT NULL DEFAULT 0,
+                music_autoplay        INTEGER NOT NULL DEFAULT 0,
+                music_shuffle         INTEGER NOT NULL DEFAULT 0,
                 updated_at            TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             );
 
@@ -686,7 +691,17 @@ def init_db():
             conn.execute("ALTER TABLE guilds ADD COLUMN server_status_enabled INTEGER NOT NULL DEFAULT 0")
         if "server_status_config" not in cols:
             conn.execute("ALTER TABLE guilds ADD COLUMN server_status_config TEXT NOT NULL DEFAULT '{}'")
-            
+        if "music_mode_247" not in cols:
+            conn.execute("ALTER TABLE guilds ADD COLUMN music_mode_247 INTEGER NOT NULL DEFAULT 0")
+        if "music_inactivity_timeout" not in cols:
+            conn.execute("ALTER TABLE guilds ADD COLUMN music_inactivity_timeout INTEGER NOT NULL DEFAULT 180")
+        if "music_loop_mode" not in cols:
+            conn.execute("ALTER TABLE guilds ADD COLUMN music_loop_mode INTEGER NOT NULL DEFAULT 0")
+        if "music_autoplay" not in cols:
+            conn.execute("ALTER TABLE guilds ADD COLUMN music_autoplay INTEGER NOT NULL DEFAULT 0")
+        if "music_shuffle" not in cols:
+            conn.execute("ALTER TABLE guilds ADD COLUMN music_shuffle INTEGER NOT NULL DEFAULT 0")
+
         # Additive migration only; legacy ended rows have no recorded winners and
         # must NOT be replayed (their prior Discord delivery is unknowable).
         gw_cols = {row[1] for row in conn.execute("PRAGMA table_info(giveaways)")}
@@ -800,3 +815,8 @@ def init_db():
             logger.warning(f"[Schema] Không tạo được idx_support_threads_one_open: {exc}")
 
         conn.commit()
+
+    # Cache danh sách cột guilds trong guilds.py có thể đã nạp trước migration
+    # (DB cũ). Xoá để upsert_guild nhận ra các cột vừa được ALTER thêm.
+    from .guilds import _GUILD_COLUMNS
+    _GUILD_COLUMNS.clear()

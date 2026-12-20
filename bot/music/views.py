@@ -20,7 +20,12 @@ import discord
 from discord.ext import commands
 
 from cache import cache
-from database import async_get_guild_settings, async_is_module_enabled
+from database import (
+    async_add_track_to_playlist,
+    async_get_guild_settings,
+    async_get_playlists,
+    async_is_module_enabled,
+)
 from i18n import t, tr
 
 try:
@@ -61,6 +66,172 @@ def _player_voice_error(player, interaction, cog=None) -> str | None:
     if not voice or voice.channel != vc.channel:
         return "music.same_voice_err"
     return None
+
+
+def _build_queue_embed(player, settings: dict) -> discord.Embed:
+    """Dựng embed hàng chờ hiện tại (dùng chung cho nút 📋 và Select chọn bài)."""
+    track = getattr(player, "current", None)
+    queue_items = list(getattr(player, "queue", []) or [])
+    desc = ""
+    if track is not None:
+        desc += f"{tr(settings, 'music.np_header')} [{track.title}]({track.url}) `[{track.duration_str}]`\n\n"
+    if queue_items:
+        desc += f"{tr(settings, 'music.queue_header')}\n"
+        for i, item in enumerate(queue_items[:10], 1):
+            desc += f"`{i:2}.` [{item.title}]({item.url}) `[{item.duration_str}]`\n"
+        if len(queue_items) > 10:
+            desc += tr(settings, "music.queue_more", cnt=len(queue_items) - 10)
+    else:
+        desc += tr(settings, "music.queue_empty_msg")
+    return discord.Embed(
+        title=embed_title("zb_queue", tr(settings, "music.queue_title")),
+        description=desc,
+        color=0x5865F2,
+    )
+
+
+def _persist_player_state(player):
+    """Lưu loop/autoplay/shuffle vào DB ở nền; lỗi DB không ảnh hưởng nút bấm."""
+    try:
+        from .player import persist_music_state
+        persist_music_state(
+            getattr(getattr(player, "guild", None), "id", None),
+            loop_mode=getattr(player, "loop_mode", 0),
+            autoplay=bool(getattr(player, "autoplay", False)),
+            shuffle=bool(getattr(player, "shuffle_mode", False)),
+        )
+    except Exception as exc:
+        log.debug(f"[Music] persist player state error: {exc}")
+
+
+class QueueSelect(discord.ui.Select):
+    def __init__(self, queue_items: list, settings: dict | None = None):
+        options = []
+        for i, item in enumerate(queue_items[:25]):
+            title = str(getattr(item, "title", "Unknown") or "Unknown")
+            if len(title) > 90:
+                title = title[:87] + "..."
+            options.append(discord.SelectOption(
+                label=f"{i+1}. {title}"[:100],
+                value=str(i),
+                description=_fmt_duration(getattr(item, "duration", 0)),
+            ))
+        super().__init__(
+            placeholder=tr(settings, "music.queue_select_placeholder") if settings else t("music.queue_select_placeholder"),
+            min_values=1, max_values=1, options=options, row=0,
+        )
+        self.settings = settings or {}
+        self._claimed = False
+
+    async def callback(self, interaction: discord.Interaction):
+        if self._claimed or self.view.is_finished():
+            return await interaction.response.defer()
+        try:
+            index = int(self.values[0])
+        except (ValueError, IndexError):
+            return await interaction.response.defer()
+        view = self.view
+        player = view.player
+        settings = view.settings
+        if index < 0 or index >= len(view.queue_items):
+            return await interaction.response.defer()
+        self._claimed = True
+        try:
+            track = player.remove_track_at(index + 1)
+            if track is None:
+                return await interaction.response.defer()
+            player.queue.insert(0, track)
+            updated = QueueSelectView(player, settings, list(player.queue[:25]), cog=getattr(view, "cog", None))
+            embed = _build_queue_embed(player, settings)
+            try:
+                await interaction.response.edit_message(embed=embed, view=updated)
+            except Exception:
+                await interaction.response.send_message(embed=embed, view=updated, ephemeral=True)
+            await interaction.followup.send(
+                tr(settings, "music.queue_play_next", title=track.title), ephemeral=True
+            )
+        finally:
+            if not self.view.is_finished():
+                self._claimed = False
+
+
+class QueueSelectView(discord.ui.View):
+    def __init__(self, player, settings: dict | None = None, queue_items: list | None = None, cog=None):
+        super().__init__(timeout=60)
+        self.player = player
+        self.settings = settings or {}
+        self.cog = cog or getattr(player, "cog", None)
+        self.queue_items = list(queue_items if queue_items is not None else getattr(player, "queue", []) or [])[:25]
+        if self.queue_items:
+            self.add_item(QueueSelect(self.queue_items, self.settings))
+
+
+class FavoritePlaylistSelect(discord.ui.Select):
+    def __init__(self, playlists: list, track, guild_id, settings: dict | None = None):
+        options = []
+        for i, pl in enumerate(playlists[:25]):
+            name = str(pl.get("name", "Playlist") or "Playlist")[:100]
+            options.append(discord.SelectOption(label=name, value=str(i)))
+        super().__init__(
+            placeholder=tr(settings, "music.select_playlist_placeholder") if settings else t("music.select_playlist_placeholder"),
+            min_values=1, max_values=1, options=options, row=0,
+        )
+        self.playlists = [dict(pl) for pl in playlists[:25]]
+        self.track = track
+        self.guild_id = guild_id
+        self.settings = settings or {}
+        self._claimed = False
+
+    async def callback(self, interaction: discord.Interaction):
+        if self._claimed or self.view.is_finished():
+            return await interaction.response.defer()
+        try:
+            index = int(self.values[0])
+        except (ValueError, IndexError):
+            return await interaction.response.defer()
+        if index < 0 or index >= len(self.playlists):
+            return await interaction.response.defer()
+        self._claimed = True
+        pl = self.playlists[index]
+        track = self.track
+        track_dict = {
+            "title": getattr(track, "title", "Unknown"),
+            "url": getattr(track, "url", ""),
+            "duration": getattr(track, "duration", 0),
+            "webpage_url": getattr(track, "url", ""),
+            "thumbnail": getattr(track, "thumbnail", "") or "",
+            "uploader": getattr(track, "uploader", None) or "—",
+        }
+        try:
+            try:
+                added = await async_add_track_to_playlist(int(pl.get("id")), track_dict, str(self.guild_id))
+            except Exception as exc:
+                log.debug(f"[Music] favorite add error: {exc}")
+                added = 0
+            if not added:
+                return await interaction.response.send_message(
+                    tr(self.settings, "music.favorite_error"), ephemeral=True
+                )
+            text = tr(self.settings, "music.favorite_saved", playlist=pl.get("name", ""))
+            for child in self.view.children:
+                child.disabled = True
+            self.view.stop()
+            try:
+                await interaction.response.edit_message(content=text, view=self.view)
+            except Exception:
+                await interaction.response.send_message(text, ephemeral=True)
+        finally:
+            if not self.view.is_finished():
+                self._claimed = False
+
+
+class FavoritePlaylistView(discord.ui.View):
+    def __init__(self, playlists: list, track, guild_id, settings: dict | None = None, cog=None):
+        super().__init__(timeout=60)
+        self.settings = settings or {}
+        self.cog = cog
+        if playlists:
+            self.add_item(FavoritePlaylistSelect(playlists[:25], track, guild_id, self.settings))
 
 
 class MusicControlView(discord.ui.View):
@@ -146,6 +317,23 @@ class MusicControlView(discord.ui.View):
         self.btn_queue.emoji = "📋"
         self.btn_queue.style = discord.ButtonStyle.secondary
 
+        # Hàng 2: trước, tua lùi/tiến, yêu thích
+        self.btn_prev.label = tr(self.settings, "music.btn_prev")
+        self.btn_prev.emoji = "⏮️"
+        self.btn_prev.style = discord.ButtonStyle.secondary
+
+        self.btn_seek_back.label = tr(self.settings, "music.btn_seek_back")
+        self.btn_seek_back.emoji = "⏪"
+        self.btn_seek_back.style = discord.ButtonStyle.secondary
+
+        self.btn_seek_forward.label = tr(self.settings, "music.btn_seek_forward")
+        self.btn_seek_forward.emoji = "⏩"
+        self.btn_seek_forward.style = discord.ButtonStyle.secondary
+
+        self.btn_favorite.label = tr(self.settings, "music.btn_favorite")
+        self.btn_favorite.emoji = "❤️"
+        self.btn_favorite.style = discord.ButtonStyle.secondary
+
     async def _resolve(self, interaction: discord.Interaction):
         # The registered shell is shared by every guild. Never hydrate it with
         # guild state: even response.defer() lets another callback run.
@@ -202,6 +390,7 @@ class MusicControlView(discord.ui.View):
             return
         player, settings = state
         player.autoplay = not player.autoplay
+        _persist_player_state(player)
         await self._edit_control(interaction, player, settings)
 
     @discord.ui.button(label=t("music.btn_stop"), custom_id="music_stop", style=discord.ButtonStyle.secondary, emoji="⏹️", row=0)
@@ -251,6 +440,7 @@ class MusicControlView(discord.ui.View):
             return
         player, settings = state
         player.loop_mode = (player.loop_mode + 1) % 3
+        _persist_player_state(player)
         await self._edit_control(interaction, player, settings)
 
     async def _change_volume(self, interaction: discord.Interaction, delta: int):
@@ -262,10 +452,11 @@ class MusicControlView(discord.ui.View):
         target = max(1, min(150, current + delta))
         if target != current:
             try:
-                player.set_volume(target / 100.0, refresh=False)
+                player.set_volume(target / 100.0, refresh=True)
             except TypeError:
                 player.set_volume(target / 100.0)
-        await self._edit_control(interaction, player, settings)
+            # set_volume(refresh=True) tự gộp và cập nhật embed Now Playing một lần;
+            # không gọi _edit_control ở đây để tránh 2 lần edit cho cùng một cú bấm.
 
     @discord.ui.button(label=t("music.btn_vol_down"), custom_id="music_vol_down", style=discord.ButtonStyle.secondary, emoji="🔉", row=1)
     async def btn_vol_down(self, interaction: discord.Interaction, button: discord.ui.Button):
@@ -287,6 +478,7 @@ class MusicControlView(discord.ui.View):
         else:
             player.shuffle_mode = not getattr(player, "shuffle_mode", False)
             enabled = player.shuffle_mode
+        _persist_player_state(player)
         await self._edit_control(interaction, player, settings)
         await interaction.followup.send(
             tr(settings, "music.shuffle_mode_on" if enabled else "music.shuffle_mode_off"),
@@ -344,25 +536,103 @@ class MusicControlView(discord.ui.View):
         if state is None:
             return
         player, settings = state
-        track = getattr(player, "current", None)
-        queue_items = list(getattr(player, "queue", []) or [])
-        desc = ""
-        if track is not None:
-            desc += f"{tr(settings, 'music.np_header')} [{track.title}]({track.url}) `[{track.duration_str}]`\n\n"
+        embed = _build_queue_embed(player, settings)
+        queue_items = list(getattr(player, "queue", []) or [])[:25]
         if queue_items:
-            desc += f"{tr(settings, 'music.queue_header')}\n"
-            for i, item in enumerate(queue_items[:10], 1):
-                desc += f"`{i:2}.` [{item.title}]({item.url}) `[{item.duration_str}]`\n"
-            if len(queue_items) > 10:
-                desc += tr(settings, "music.queue_more", cnt=len(queue_items) - 10)
+            view = QueueSelectView(player, settings, queue_items, cog=self.cog)
+            await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
         else:
-            desc += tr(settings, "music.queue_empty_msg")
-        embed = discord.Embed(
-            title=embed_title("zb_queue", tr(settings, "music.queue_title")),
-            description=desc,
-            color=0x5865F2,
+            await interaction.response.send_message(embed=embed, ephemeral=True)
+
+    async def _seek_relative(self, interaction: discord.Interaction, delta: int):
+        state = await self._defer_control(interaction)
+        if state is None:
+            return
+        player, settings = state
+        track = getattr(player, "current", None)
+        if track is None:
+            await interaction.followup.send(tr(settings, "music.no_song_playing"), ephemeral=True)
+            return
+        duration = getattr(track, "duration", None)
+        if (
+            getattr(track, "is_live", False)
+            or not isinstance(duration, (int, float))
+            or duration <= 0
+        ):
+            await interaction.followup.send(tr(settings, "music.seek_live_err"), ephemeral=True)
+            return
+        elapsed = player.get_elapsed() if hasattr(player, "get_elapsed") else 0
+        target = max(0, min(int(duration) - 1, int(elapsed) + delta))
+        was_paused = bool(player.vc and player.vc.is_paused())
+        played = await player._play(track, seek_offset=target)
+        if played is False:
+            await interaction.followup.send(tr(settings, "music.not_playing"), ephemeral=True)
+            return
+        if was_paused and getattr(player, "current", None) is track and player.vc and player.vc.is_playing():
+            try:
+                player.vc.pause()
+                player.pause_start = time.time()
+            except Exception as exc:
+                log.debug(f"[Music] seek pause restore error: {exc}")
+        try:
+            if getattr(player, "now_playing_msg", None):
+                await player.update_now_playing()
+        except Exception as exc:
+            log.debug(f"[Music] seek update NP error: {exc}")
+        await interaction.followup.send(
+            tr(settings, "music.seek_ok", time=_fmt_duration(target)), ephemeral=True
         )
-        await interaction.response.send_message(embed=embed, ephemeral=True)
+
+    @discord.ui.button(label=t("music.btn_prev"), custom_id="music_prev", style=discord.ButtonStyle.secondary, emoji="⏮️", row=2)
+    async def btn_prev(self, interaction: discord.Interaction, button: discord.ui.Button):
+        state = await self._defer_control(interaction)
+        if state is None:
+            return
+        player, settings = state
+        popper = getattr(player, "pop_history", None)
+        track = popper() if popper is not None else None
+        if track is None:
+            await interaction.followup.send(tr(settings, "music.no_history"), ephemeral=True)
+            return
+        player.queue.insert(0, track)
+        player.skip()
+        await interaction.followup.send(
+            tr(settings, "music.queue_play_next", title=track.title), ephemeral=True
+        )
+
+    @discord.ui.button(label=t("music.btn_seek_back"), custom_id="music_seek_back", style=discord.ButtonStyle.secondary, emoji="⏪", row=2)
+    async def btn_seek_back(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await self._seek_relative(interaction, -10)
+
+    @discord.ui.button(label=t("music.btn_seek_forward"), custom_id="music_seek_forward", style=discord.ButtonStyle.secondary, emoji="⏩", row=2)
+    async def btn_seek_forward(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await self._seek_relative(interaction, 10)
+
+    @discord.ui.button(label=t("music.btn_favorite"), custom_id="music_favorite", style=discord.ButtonStyle.secondary, emoji="❤️", row=2)
+    async def btn_favorite(self, interaction: discord.Interaction, button: discord.ui.Button):
+        state = await self._defer_control(interaction)
+        if state is None:
+            return
+        player, settings = state
+        track = getattr(player, "current", None)
+        if track is None:
+            await interaction.followup.send(tr(settings, "music.no_song_playing"), ephemeral=True)
+            return
+        try:
+            playlists = await async_get_playlists(str(interaction.guild.id))
+        except Exception as exc:
+            log.debug(f"[Music] favorite list playlists error: {exc}")
+            playlists = None
+        if playlists is None:
+            await interaction.followup.send(tr(settings, "music.favorite_error"), ephemeral=True)
+            return
+        if not playlists:
+            await interaction.followup.send(tr(settings, "music.no_playlists"), ephemeral=True)
+            return
+        view = FavoritePlaylistView(playlists[:25], track, interaction.guild.id, settings, cog=self.cog)
+        await interaction.followup.send(
+            tr(settings, "music.favorite_title"), view=view, ephemeral=True
+        )
 
 class RemoveSongSelect(discord.ui.Select):
     def __init__(self, tracks: list, settings: dict | None = None):

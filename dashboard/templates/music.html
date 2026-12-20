@@ -276,6 +276,37 @@
     </div>
 
     <div class="section-header" style="margin-top:24px;">
+      <div class="section-title">🎛️ {{ t('music.settings_title') }}</div>
+    </div>
+
+    <div class="card" style="margin-bottom: 20px;">
+      <form action="{{ url_for('music.save_music_settings', guild_id=guild_id) }}" method="POST">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:14px;">
+          <div>
+            <div style="font-weight:600; font-size:0.9rem; margin-bottom:4px;">{{ t('music.mode_247_label') }}</div>
+            <div style="font-size:0.78rem; color:var(--text-muted);">{{ t('music.mode_247_desc') }}</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" name="music_mode_247" value="1" {% if music_mode_247 %}checked{% endif %}>
+            <span class="switch-track"></span>
+          </label>
+        </div>
+
+        <div style="margin-bottom:14px;">
+          <label for="music_inactivity_minutes" style="font-weight:600; font-size:0.85rem; display:block; margin-bottom:6px;">{{ t('music.inactivity_label') }}</label>
+          <input type="number" id="music_inactivity_minutes" name="music_inactivity_minutes" class="form-control"
+                 min="1" max="60" step="1" required
+                 value="{{ ((music_inactivity_timeout or 180) // 60) }}">
+          <div style="font-size:0.75rem; color:var(--text-muted); margin-top:5px;">{{ t('music.inactivity_hint') }}</div>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-sm" style="white-space:nowrap;">
+          <i class="bi bi-save"></i> {{ t('music.btn_save_settings') }}
+        </button>
+      </form>
+    </div>
+
+    <div class="section-header" style="margin-top:24px;">
       <div class="section-title">🏆 {{ t('music.top_title') }}</div>
     </div>
 

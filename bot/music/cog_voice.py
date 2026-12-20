@@ -292,6 +292,12 @@ class VoiceLifecycleMixin:
                     return None
                 if player is None:
                     player = MusicPlayer(ctx.guild, ctx.channel, vc, cog=self)
+                    try:
+                        player.loop_mode = int((s or {}).get("music_loop_mode") or 0) % 3
+                        player.autoplay = bool((s or {}).get("music_autoplay"))
+                        player.shuffle_mode = bool((s or {}).get("music_shuffle"))
+                    except Exception as exc:
+                        log.debug(f"[Music] Không đọc được trạng thái nhạc đã lưu: {exc}")
                     self._players[guild_id] = player
                 else:
                     player.vc = vc

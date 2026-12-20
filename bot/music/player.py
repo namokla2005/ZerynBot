@@ -59,6 +59,39 @@ from .views import MusicControlView
 
 log = logging.getLogger("BotV2.Music")
 
+HISTORY_LIMIT = 20
+VOLUME_REAPPLY_DEBOUNCE_SECONDS = 0.25
+EMBED_UPDATE_DEBOUNCE_SECONDS = 0.35
+PROGRESS_REFRESH_SECONDS = 15.0
+
+
+def persist_music_state(guild_id, *, loop_mode=0, autoplay=False, shuffle=False):
+    """Ghi trạng thái phát (loop/autoplay/shuffle) vào DB ở task nền.
+
+    Lỗi DB (cột chưa tồn tại, SQLite bận...) chỉ ghi log debug, không được làm
+    hỏng lệnh/nút nhạc của người dùng.
+    """
+    if guild_id is None:
+        return
+
+    async def _write():
+        try:
+            import database
+            await asyncio.to_thread(
+                database.upsert_guild,
+                str(guild_id),
+                music_loop_mode=int(loop_mode or 0) % 3,
+                music_autoplay=int(bool(autoplay)),
+                music_shuffle=int(bool(shuffle)),
+            )
+        except Exception as exc:
+            log.debug("[Music] persist_music_state failed guild=%s: %s", guild_id, exc)
+
+    try:
+        taskbag.spawn(_write())
+    except Exception as exc:
+        log.debug("[Music] persist_music_state spawn failed guild=%s: %s", guild_id, exc)
+
 
 class Track:
     __slots__ = ("duration", "requester", "stream_expire", "stream_url", "thumbnail", "title", "uploader", "url", "is_opus", "recovery_attempts", "is_live", "is_direct_stream")
@@ -141,6 +174,13 @@ class MusicPlayer:
         self.shuffle_mode  = False # Trộn bài: chèn ngẫu nhiên các bài mới vào hàng chờ
         self._played_history : list[str] = [] # Lưu các bài đã phát để không bị lặp lại trong Autoplay
         self._played_history_set : set[str] = set()
+        self.history       : list[Track] = [] # Lịch sử bài đã rời đi (cho nút ⏮), tối đa HISTORY_LIMIT
+        self._suppress_history_push : bool = False
+        self._volume_reapply_pending : bool = False
+        self._volume_reapply_task : asyncio.Task | None = None
+        self._embed_update_pending : bool = False
+        self._embed_update_task : asyncio.Task | None = None
+        self._progress_task : asyncio.Task | None = None
         self.volume        = 1.0 # 100%
         self._consecutive_errors = 0
         self.now_playing_msg : discord.Message | None = None
@@ -383,16 +423,39 @@ class MusicPlayer:
         self._reset_inactivity_timer()
         self._inactivity_task = asyncio.create_task(self._inactivity_countdown())
 
+    @staticmethod
+    def _mode_247_enabled(settings) -> bool:
+        return bool((settings or {}).get("music_mode_247"))
+
+    @staticmethod
+    def _inactivity_timeout_from(settings) -> int:
+        raw = (settings or {}).get("music_inactivity_timeout")
+        try:
+            value = int(raw or INACTIVITY_TIMEOUT)
+        except (TypeError, ValueError):
+            value = INACTIVITY_TIMEOUT
+        return max(30, min(3600, value))
+
     async def _inactivity_countdown(self):
-        """Tự động rời phòng voice sau INACTIVITY_TIMEOUT (mặc định 180s = 3 phút) nếu không có bài hát nào được phát.
-        Dùng time.monotonic() chống drift thời gian trên Helio G85 và kiểm tra heartbeat mỗi 15s."""
+        """Tự động rời phòng voice sau timeout cấu hình được nếu không có bài hát nào được phát.
+
+        24/7 mode (music_mode_247) được đọc lại mỗi heartbeat để bật lên là dừng đếm ngay.
+        Dùng time.monotonic() chống drift thời gian trên Helio G85 và kiểm tra heartbeat mỗi 15s.
+        """
         try:
             start_t = time.monotonic()
-            timeout = max(30, INACTIVITY_TIMEOUT)
+            settings = await self.gs()
+            if self._mode_247_enabled(settings):
+                return
+            timeout = self._inactivity_timeout_from(settings)
             while (time.monotonic() - start_t) < timeout:
                 await asyncio.sleep(min(15.0, timeout - (time.monotonic() - start_t)))
                 if self.current or self.queue:
                     return
+                settings = await self.gs()
+                if self._mode_247_enabled(settings):
+                    return
+                timeout = self._inactivity_timeout_from(settings)
                 # Heartbeat check: nếu voice client bị ngắt hoặc không còn kết nối -> dọn dẹp ngay
                 if not self.vc or not self.vc.is_connected():
                     try:
@@ -402,10 +465,12 @@ class MusicPlayer:
                     return
 
             if not self.current and not self.queue and self.vc and self.vc.is_connected():
+                settings = await self.gs()
+                if self._mode_247_enabled(settings):
+                    return
                 if self.text_channel:
                     try:
-                        s = await async_get_guild_settings(str(self.guild.id))
-                        await self.text_channel.send(tr(s, "music.auto_leave_inactivity"), delete_after=60)
+                        await self.text_channel.send(tr(settings, "music.auto_leave_inactivity"), delete_after=60)
                     except Exception as send_err:
                         log.debug(f"[Music] Lỗi gửi thông báo auto_leave_inactivity: {send_err}")
                 try:
@@ -877,6 +942,7 @@ class MusicPlayer:
         self.current = None
         self._recovering = False
         self._cancel_stall_watchdog()
+        self._cancel_progress_refresh()
         self._active_source = None
 
         if self.now_playing_msg:
@@ -1056,6 +1122,7 @@ class MusicPlayer:
 
                 # vc.play starts an audio thread which can EOF before returning.
                 # Publish its exact track and clocks before exposing the new source.
+                previous_track = self.current
                 startup_state = (
                     self.current, self.start_time, self.pause_start, self.total_paused_time,
                     self._audio_frames, self._audio_base, self._last_data_mono, self._audio_clock_bound,
@@ -1070,6 +1137,11 @@ class MusicPlayer:
                 play_accepted = True
                 self._counted_occurrence = occurrence
                 self._consecutive_errors = 0
+                # Lịch sử chỉ ghi khi THỰC SỰ chuyển sang bài khác thành công.
+                if self._suppress_history_push:
+                    self._suppress_history_push = False
+                elif previous_track is not None and previous_track is not track:
+                    self._push_history(previous_track)
                 self._start_stall_watchdog()
                 log.info(f"[Music][timing] ffmpeg source ready in {time.time() - _t_ffmpeg:.2f}s (opus_copy={using_copy}, is_opus={is_opus}, seek={seek_offset}s)")
             except Exception as e:
@@ -1108,11 +1180,180 @@ class MusicPlayer:
 
             # Gửi embed Now Playing
             await self._send_now_playing()
+            self._start_progress_refresh()
 
             # Pre-load bài tiếp theo ở background
             if self.queue:
                 self._schedule_preload()
             return True
+
+    def _push_history(self, track: Track | None):
+        if track is None:
+            return
+        self.history.append(track)
+        if len(self.history) > HISTORY_LIMIT:
+            del self.history[: len(self.history) - HISTORY_LIMIT]
+
+    def pop_history(self) -> Track | None:
+        """Lấy bài gần nhất trong lịch sử (bỏ qua nếu trùng bài đang phát)."""
+        while self.history:
+            track = self.history.pop()
+            current = self.current
+            if current is not None and (
+                track is current
+                or (getattr(track, "url", None) and track.url == getattr(current, "url", None))
+            ):
+                continue
+            self._suppress_history_push = True
+            return track
+        return None
+
+    def _schedule_now_playing_update(self):
+        self._embed_update_pending = True
+        task = self._embed_update_task
+        if task is not None and not task.done():
+            return
+
+        async def _runner():
+            try:
+                while self._embed_update_pending:
+                    await asyncio.sleep(EMBED_UPDATE_DEBOUNCE_SECONDS)
+                    if not self._embed_update_pending:
+                        return
+                    self._embed_update_pending = False
+                    await self.update_now_playing()
+            except asyncio.CancelledError:
+                pass
+            except Exception as exc:
+                log.debug(f"[Music] embed update debounce error: {exc}")
+            finally:
+                if self._embed_update_task is asyncio.current_task():
+                    self._embed_update_task = None
+
+        spawned = taskbag.spawn(_runner())
+        if spawned is None:
+            self._embed_update_pending = False
+        else:
+            self._embed_update_task = spawned
+
+    def _schedule_volume_reapply(self):
+        self._volume_reapply_pending = True
+        task = self._volume_reapply_task
+        if task is not None and not task.done():
+            return
+
+        async def _runner():
+            try:
+                while self._volume_reapply_pending:
+                    await asyncio.sleep(VOLUME_REAPPLY_DEBOUNCE_SECONDS)
+                    if not self._volume_reapply_pending:
+                        return
+                    self._volume_reapply_pending = False
+                    await self._reapply_volume_now()
+            except asyncio.CancelledError:
+                pass
+            except Exception as exc:
+                log.debug(f"[Music] volume reapply debounce error: {exc}")
+            finally:
+                if self._volume_reapply_task is asyncio.current_task():
+                    self._volume_reapply_task = None
+
+        spawned = taskbag.spawn(_runner())
+        if spawned is None:
+            self._volume_reapply_pending = False
+        else:
+            self._volume_reapply_task = spawned
+
+    def _needs_volume_reapply(self) -> bool:
+        track = self.current
+        vc = self.vc
+        if track is None or vc is None:
+            return False
+        try:
+            if not (vc.is_playing() or vc.is_paused()):
+                return False
+        except Exception:
+            return False
+        source = getattr(vc, "source", None)
+        if source is None or isinstance(source, discord.PCMVolumeTransformer):
+            return False
+        if self.volume == 1.0:
+            return False
+        if getattr(track, "is_live", False):
+            return False
+        duration = getattr(track, "duration", None)
+        if not isinstance(duration, (int, float)) or duration <= 0:
+            return False
+        return self.get_elapsed() < duration - 2
+
+    async def _reapply_volume_now(self) -> bool:
+        """Áp âm lượng mới cho luồng opus-copy không có PCMVolumeTransformer.
+
+        Restart FFmpeg từ vị trí hiện tại để nguồn mới được bọc đúng mức âm lượng;
+        giữ trạng thái pause nếu trước đó đang pause. Bỏ qua live/không duration.
+        """
+        if self._manual_stopped or self._recovering or self._is_reconnecting:
+            return False
+        if not self._needs_volume_reapply():
+            return False
+        track = self.current
+        duration = int(track.duration)
+        elapsed = max(0, min(int(self.get_elapsed()), max(0, duration - 1)))
+        was_paused = bool(self.vc and self.vc.is_paused())
+        played = await self._play(track, seek_offset=elapsed)
+        if played is False:
+            return False
+        if was_paused and self.current is track and self.vc and self.vc.is_playing():
+            try:
+                self.vc.pause()
+                self.pause_start = time.time()
+            except Exception as exc:
+                log.debug(f"[Music] reapply volume pause error: {exc}")
+        return True
+
+    def _start_progress_refresh(self):
+        task = self._progress_task
+        if task is not None and not task.done():
+            return
+
+        async def _runner():
+            try:
+                while True:
+                    await asyncio.sleep(PROGRESS_REFRESH_SECONDS)
+                    if self._manual_stopped or self.current is None:
+                        return
+                    vc = self.vc
+                    if not vc or not vc.is_connected():
+                        return
+                    if vc.is_paused() or not vc.is_playing():
+                        continue
+                    await self.update_now_playing()
+            except asyncio.CancelledError:
+                pass
+            except Exception as exc:
+                log.debug(f"[Music] progress refresh error: {exc}")
+            finally:
+                if self._progress_task is asyncio.current_task():
+                    self._progress_task = None
+
+        spawned = taskbag.spawn(_runner())
+        if spawned is not None:
+            self._progress_task = spawned
+
+    def _cancel_progress_refresh(self):
+        task = self._progress_task
+        self._progress_task = None
+        if task is None or task.done():
+            return
+        try:
+            if task is asyncio.current_task():
+                return
+        except RuntimeError:
+            pass
+        try:
+            task.cancel()
+        except Exception:
+            pass
 
     async def _send_now_playing(self):
         if not self.text_channel or not self.current:
@@ -1318,14 +1559,25 @@ class MusicPlayer:
 
     def set_volume(self, volume: float, refresh: bool = True):
         self.volume = max(0.01, min(1.5, volume))
-        if self.vc and self.vc.source and isinstance(self.vc.source, discord.PCMVolumeTransformer):
-            self.vc.source.volume = self.volume
+        source = getattr(self.vc, "source", None) if self.vc else None
+        if source is not None and isinstance(source, discord.PCMVolumeTransformer):
+            source.volume = self.volume
+        elif self.vc is not None:
+            try:
+                if self.vc.is_playing() or self.vc.is_paused():
+                    self._schedule_volume_reapply()
+            except Exception as exc:
+                log.debug(f"[Music] schedule volume reapply error: {exc}")
         if refresh and self.now_playing_msg:
-            taskbag.spawn(self.update_now_playing())
+            try:
+                self._schedule_now_playing_update()
+            except Exception as exc:
+                log.debug(f"[Music] schedule now playing update error: {exc}")
 
-    async def update_now_playing(self):
+    async def update_now_playing(self, message=None):
         """Cập nhật embed Now Playing khi trạng thái thay đổi (volume/pause/autoplay)."""
-        if not self.now_playing_msg or not self.current:
+        target = message if message is not None else self.now_playing_msg
+        if not target or not self.current:
             return
         try:
             s = await async_get_guild_settings(str(self.guild.id))
@@ -1333,7 +1585,7 @@ class MusicPlayer:
             is_opus_copy = bool(self._using_opus_copy and self._active_source is not None and self.vc and self.vc.source is self._active_source)
             embed = _make_np_embed(self.current, self.queue, self.loop_mode, self.volume, elapsed, s, is_opus_copy=is_opus_copy, shuffle_mode=self.shuffle_mode)
             view = MusicControlView(self, s)
-            await self.now_playing_msg.edit(embed=embed, view=view)
+            await target.edit(embed=embed, view=view)
         except Exception as e:
             log.debug(f"[Music] update_now_playing error: {e}")
 
@@ -1493,8 +1745,17 @@ class MusicPlayer:
             self.current = None
             self.loop_mode = 0
             self.autoplay = False
+            self.history.clear()
             self._played_history.clear()
             self._played_history_set.clear()
+            self._cancel_progress_refresh()
+            for attr in ("_volume_reapply_task", "_embed_update_task"):
+                bg = getattr(self, attr, None)
+                if bg and bg is not caller and not bg.done():
+                    bg.cancel()
+                setattr(self, attr, None)
+            self._volume_reapply_pending = False
+            self._embed_update_pending = False
             workers = set(self._preload_workers)
             if self._preload_task and not self._preload_task.done():
                 workers.add(self._preload_task)

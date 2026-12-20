@@ -97,6 +97,20 @@ LOFI_STREAMS = {
     },
 }
 
+def _persist_player_state(player):
+    """Lưu trạng thái loop/autoplay/shuffle của player xuống DB (lỗi DB bị nuốt)."""
+    try:
+        from music.player import persist_music_state
+        persist_music_state(
+            getattr(getattr(player, "guild", None), "id", None),
+            loop_mode=getattr(player, "loop_mode", 0),
+            autoplay=bool(getattr(player, "autoplay", False)),
+            shuffle=bool(getattr(player, "shuffle_mode", False)),
+        )
+    except Exception as exc:
+        log.debug(f"[Music] persist player state error: {exc}")
+
+
 async def lofi_autocomplete(
     interaction: discord.Interaction,
     current: str,
@@ -607,6 +621,7 @@ class Music(VoiceLifecycleMixin, commands.Cog, name="Music"):
             await ctx.send(tr(s, "music.no_song_playing"))
             return
         player.loop_mode = (player.loop_mode + 1) % 3
+        _persist_player_state(player)
         msg_list = [tr(s, "music.loop_off_msg"), tr(s, "music.loop_one_msg"), tr(s, "music.loop_all_msg")]
         await ctx.send(msg_list[player.loop_mode])
 
@@ -618,6 +633,7 @@ class Music(VoiceLifecycleMixin, commands.Cog, name="Music"):
             await ctx.send(tr(s, "music.no_song_playing"), ephemeral=True)
             return
         player.autoplay = not player.autoplay
+        _persist_player_state(player)
         if player.now_playing_msg:
             try:
                 view = MusicControlView(player, s)
@@ -1107,6 +1123,7 @@ class Music(VoiceLifecycleMixin, commands.Cog, name="Music"):
             await ctx.send(tr(s, "music.no_song"))
             return
         player.loop_mode = (player.loop_mode + 1) % 3
+        _persist_player_state(player)
         loop_msgs = [tr(s, "music.loop_off"), tr(s, "music.loop_one"), tr(s, "music.loop_all")]
         await ctx.send(loop_msgs[player.loop_mode])
 

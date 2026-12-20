@@ -156,6 +156,7 @@ def test_persistent_check_is_boolean_without_retaining_guild_state():
         assert {c.custom_id for c in shell.children} == {
             "music_skip", "music_stop", "music_pause", "music_loop", "music_autoplay",
             "music_vol_down", "music_vol_up", "music_shuffle", "music_lyrics", "music_queue",
+            "music_prev", "music_seek_back", "music_seek_forward", "music_favorite",
         }
     asyncio.run(scenario())
 
@@ -534,5 +535,6 @@ def test_control_embed_preserves_accurate_opus_source_indicator(action, source_s
         assert {c.custom_id for c in edit["view"].children} == {
             "music_skip", "music_stop", "music_pause", "music_loop", "music_autoplay",
             "music_vol_down", "music_vol_up", "music_shuffle", "music_lyrics", "music_queue",
+            "music_prev", "music_seek_back", "music_seek_forward", "music_favorite",
         }
     asyncio.run(scenario())

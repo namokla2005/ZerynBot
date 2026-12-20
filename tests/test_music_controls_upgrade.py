@@ -115,6 +115,7 @@ def test_persistent_shell_has_stable_button_ids_and_rows():
     assert ids == {
         "music_skip", "music_stop", "music_pause", "music_loop", "music_autoplay",
         "music_vol_down", "music_vol_up", "music_shuffle", "music_lyrics", "music_queue",
+        "music_prev", "music_seek_back", "music_seek_forward", "music_favorite",
     }
     rows = {}
     for child in shell.children:
@@ -122,6 +123,9 @@ def test_persistent_shell_has_stable_button_ids_and_rows():
     assert all(len(items) <= 5 for items in rows.values())
     assert {c.custom_id for c in rows[1]} == {
         "music_vol_down", "music_vol_up", "music_shuffle", "music_lyrics", "music_queue",
+    }
+    assert {c.custom_id for c in rows[2]} == {
+        "music_prev", "music_seek_back", "music_seek_forward", "music_favorite",
     }
 
 
@@ -133,10 +137,11 @@ def test_volume_buttons_step_ten_percent_and_clamp():
 
         up = interaction(player)
         await shell.btn_vol_up.callback(up)
-        assert player.volume_calls[-1] == (pytest.approx(1.1), False)
+        assert player.volume_calls[-1] == (pytest.approx(1.1), True)
         assert up.response.deferred
-        embed = up.message.edit.await_args.kwargs["embed"]
-        assert "110%" in embed.description
+        # Volume now relies on player.set_volume(refresh=True) debounced update
+        # (no separate immediate _edit_control edit).
+        assert up.message.edit.await_count == 0
 
         player.volume = 1.5
         down = interaction(player)
@@ -147,7 +152,7 @@ def test_volume_buttons_step_ten_percent_and_clamp():
         player.volume = 0.05
         low = interaction(player)
         await shell.btn_vol_down.callback(low)
-        assert player.volume_calls[-1] == (pytest.approx(0.01), False)
+        assert player.volume_calls[-1] == (pytest.approx(0.01), True)
 
     asyncio.run(scenario())
 
@@ -274,11 +279,27 @@ def test_np_embed_shows_shuffle_indicator_only_when_enabled():
 
 def test_player_set_volume_refresh_flag(monkeypatch):
     spawned = []
-    monkeypatch.setattr("music.player.taskbag.spawn", lambda coro: spawned.append(coro))
+
+    class FakeTask:
+        def done(self):
+            return False
+
+    def fake_spawn(coro):
+        spawned.append(coro)
+        return FakeTask()
+
+    monkeypatch.setattr("music.player.taskbag.spawn", fake_spawn)
     player = SimpleNamespace(volume=1.0, vc=None, now_playing_msg=object(),
                              update_now_playing=lambda: asyncio.sleep(0))
+    for attr in ("_embed_update_pending", "_embed_update_task", "_volume_reapply_pending", "_volume_reapply_task"):
+        setattr(player, attr, None)
+    import types
+    player._schedule_now_playing_update = types.MethodType(MusicPlayer._schedule_now_playing_update, player)
     MusicPlayer.set_volume(player, 0.5, refresh=False)
     assert player.volume == 0.5 and spawned == []
+    # refresh=True coalesces into one debounce worker task (no immediate edit task).
     MusicPlayer.set_volume(player, 0.8)
     assert len(spawned) == 1
+    MusicPlayer.set_volume(player, 0.9)
+    assert len(spawned) == 1, "rapid volume changes must not spawn another edit task"
     spawned[0].close()

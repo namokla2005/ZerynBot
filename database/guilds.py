@@ -44,6 +44,11 @@ _DEFAULT_SETTINGS = {
     "autoroles_user":      "[]",
     "autoroles_bot":       "[]",
     "language":            "vi",
+    "music_mode_247":      0,
+    "music_inactivity_timeout": 180,
+    "music_loop_mode":     0,
+    "music_autoplay":      0,
+    "music_shuffle":       0,
 }
 
 def get_guild_settings(guild_id: str) -> Dict:
