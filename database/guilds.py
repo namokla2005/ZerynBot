@@ -24,7 +24,7 @@ DEFAULT_MODULES = [
     "welcome_goodbye", "autoroles", "leveling", "utility", "info",
     "music", "tickets", "reactionroles", "automods", "logger",
     "giveaways", "economy", "tempvoice", "customcommands", "ai", "remind",
-    "moderation", "fun", "birthday", "verify"
+    "moderation", "fun", "birthday", "verify", "server_status"
 ]
 
 _DEFAULT_SETTINGS = {
@@ -109,13 +109,15 @@ def get_guild_modules(guild_id: str) -> Dict[str, bool]:
 
     with _connect_sync() as conn:
         rows = conn.execute(
-            "SELECT module_name, enabled FROM guild_modules WHERE guild_id = ?",
-            (guild_id,),
+            "SELECT module_name, enabled FROM guild_modules WHERE guild_id = ? AND module_name != 'server_status' "
+            "UNION ALL SELECT 'server_status', server_status_enabled FROM guilds WHERE guild_id = ?",
+            (guild_id, guild_id),
         ).fetchall()
     result = {m: True for m in DEFAULT_MODULES}
+    result["server_status"] = False
     for module_name, enabled in rows:
         result[module_name] = bool(enabled)
-        
+
     cache.set(cache_key, result, ttl=SETTINGS_TTL)
     return result
 
@@ -129,14 +131,55 @@ def set_module(guild_id: str, module_name: str, enabled: bool) -> bool:
     if module_name not in DEFAULT_MODULES:
         logger.warning(f"[Guilds] set_module: tên module không hợp lệ bị từ chối: {module_name!r}")
         return False
+    if module_name == "server_status" and enabled:
+        from i18n import tr
     with _connect_sync() as conn:
-        conn.execute(
-            """INSERT INTO guild_modules (guild_id, module_name, enabled) VALUES (?, ?, ?)
-               ON CONFLICT(guild_id, module_name) DO UPDATE SET enabled = excluded.enabled""",
-            (guild_id, module_name, int(enabled)),
-        )
+        if module_name == "server_status":
+            # Reserve the writer before reading configuration or worker-owned IDs.
+            conn.execute("BEGIN IMMEDIATE")
+            conn.execute("INSERT OR IGNORE INTO guilds (guild_id) VALUES (?)", (guild_id,))
+            if enabled:
+                conn.row_factory = sqlite3.Row
+                settings = dict(conn.execute(
+                    "SELECT * FROM guilds WHERE guild_id = ?", (guild_id,)
+                ).fetchone())
+                try:
+                    config = json.loads(settings["server_status_config"])
+                except (TypeError, ValueError):
+                    config = None
+                # Only the initial empty object is unconfigured. Preserve even
+                # empty metrics, disabled selections, IDs and future fields.
+                if config == {}:
+                    config = {
+                        "category_id": None,
+                        "position": "top",
+                        "metrics": {
+                            key: {
+                                "enabled": key in ("members", "bots"),
+                                "label": tr(settings, f"server_status.{key}", default=key.title()),
+                                "channel_id": None,
+                            }
+                            for key in ("members", "bots", "channels", "categories", "voice")
+                        },
+                    }
+                    conn.execute(
+                        "UPDATE guilds SET server_status_config = ? WHERE guild_id = ?",
+                        (json.dumps(config, ensure_ascii=False), guild_id),
+                    )
+            conn.execute(
+                "UPDATE guilds SET server_status_enabled = ? WHERE guild_id = ?",
+                (int(enabled), guild_id),
+            )
+        else:
+            conn.execute(
+                """INSERT INTO guild_modules (guild_id, module_name, enabled) VALUES (?, ?, ?)
+                   ON CONFLICT(guild_id, module_name) DO UPDATE SET enabled = excluded.enabled""",
+                (guild_id, module_name, int(enabled)),
+            )
         conn.commit()
     cache.delete(f"modules:{guild_id}")
+    if module_name == "server_status":
+        cache.delete(f"settings:{guild_id}")
     return True
 
 def get_guild_channels(guild_id: str) -> List[Dict]:
@@ -268,11 +311,13 @@ async def async_get_guild_modules(guild_id: str) -> Dict[str, bool]:
 
     async with _connect_async() as db:
         async with db.execute(
-            "SELECT module_name, enabled FROM guild_modules WHERE guild_id = ?",
-            (guild_id,),
+            "SELECT module_name, enabled FROM guild_modules WHERE guild_id = ? AND module_name != 'server_status' "
+            "UNION ALL SELECT 'server_status', server_status_enabled FROM guilds WHERE guild_id = ?",
+            (guild_id, guild_id),
         ) as cur:
             rows = await cur.fetchall()
     result = {m: True for m in DEFAULT_MODULES}
+    result["server_status"] = False
     for module_name, enabled in rows:
         result[module_name] = bool(enabled)
     await cache.aset(cache_key, result, ttl=SETTINGS_TTL)

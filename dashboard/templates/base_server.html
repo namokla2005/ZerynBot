@@ -32,7 +32,7 @@
     ['guild.server_welcome',        'welcome',         'bi-emoji-smile-fill',       'nav.welcome_goodbye', 'Welcome & Goodbye',  'welcome_goodbye',       True],
     ['guild.server_autoroles',      'autoroles',       'bi-person-badge-fill',      'nav.autoroles',       'Auto Roles',         'autoroles',             False],
     ['guild.server_logger',         'logger',          'bi-journal-text',           'nav.logger',          'Logging',            'logger',                False],
-    ['server_status.server_status', 'server_status',   'bi-bar-chart-fill',         'server_status.page_title', 'Server Status', '',                     True],
+    ['server_status.server_status', 'server_status',   'bi-bar-chart-fill',         'server_status.page_title', 'Server Status', 'server_status',        False],
     ['guild.server_ai',             'ai',              'bi-robot',                  'nav.ai',              'AI Assistant',       'ai',                    False],
     ['guild.server_leveling',       'leveling',        'bi-star-fill',              'nav.leveling',        'Leveling & XP',      'leveling',              True],
     ['guild.server_economy',        'economy',         'bi-coin',                   'nav.economy',         'Economy & Shop',     'economy',               True],
@@ -149,7 +149,7 @@
   <script>
     window.GUILD_ID = "{{ guild_id }}";
   </script>
-  <script src="{{ url_for('static', filename='js/main.js') }}?v=14.1"></script>
+  <script src="{{ url_for('static', filename='js/main.js') }}?v=14.2"></script>
   <script id="theme-i18n" type="application/json">{{ {"light": t("theme.to_light"), "dark": t("theme.to_dark"), "auto": t("theme.auto"), "tooltip": t("theme.tooltip")} | tojson }}</script>
   <script src="{{ url_for('static', filename='js/theme.js') }}?v=18.0"></script>
   <script>

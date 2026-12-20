@@ -12,11 +12,18 @@ document.querySelectorAll('.alert').forEach(alert => {
 
 // ─── Module toggle (instant AJAX) ─────────────────────────────────────────────
 document.querySelectorAll('.module-toggle').forEach(toggle => {
+  let pending = null;
   toggle.addEventListener('change', async function () {
+    if (pending !== null) {
+      this.checked = pending;
+      return;
+    }
     const guildId = this.dataset.guild;
     const module  = this.dataset.module;
     const enabled = this.checked;
     const card    = this.closest('.module-card');
+    pending = enabled;
+    this.disabled = true;
 
     try {
       const res = await fetch(`/api/guild/${guildId}/modules/${module}`, {
@@ -41,6 +48,9 @@ document.querySelectorAll('.module-toggle').forEach(toggle => {
     } catch (e) {
       this.checked = !enabled; // Revert on error
       showToast('❌ Lỗi khi cập nhật module', 'error');
+    } finally {
+      pending = null;
+      this.disabled = false;
     }
   });
 });

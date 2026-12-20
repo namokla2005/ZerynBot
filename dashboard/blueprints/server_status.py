@@ -56,6 +56,7 @@ def _save(guild_id, enabled, position, labels, selected):
         conn.execute('UPDATE guilds SET server_status_enabled = ?, server_status_config = ? WHERE guild_id = ?',
                      (int(enabled), json.dumps(config, ensure_ascii=False), guild_id))
     cache.delete(f'settings:{guild_id}')
+    cache.delete(f'modules:{guild_id}')
 
 
 @bp.route('/dashboard/<guild_id>/server-status', methods=['GET', 'POST'])

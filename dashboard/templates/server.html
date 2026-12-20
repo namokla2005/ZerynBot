@@ -132,6 +132,20 @@
 </div>
 <div class="fast-grid">
   <div class="fast-card">
+    <div class="fast-card-icon">📊</div>
+    <div class="fast-card-title">
+      {{ t('server_status.page_title') }}
+      <span class="server-chip {% if modules.get('server_status', False) %}chip-bot{% else %}chip-invite{% endif %}"
+            style="font-size:0.65rem; padding:2px 7px; margin-left:6px;">
+        {% if modules.get('server_status', False) %}{{ t('common.active') }}{% else %}{{ t('common.disabled') }}{% endif %}
+      </span>
+    </div>
+    <div class="fast-card-desc">{{ t('server_status.description') }}</div>
+    <a href="{{ url_for('server_status.server_status', guild_id=guild_id) }}" class="fast-card-link">
+      {{ t('common.configure') }} <i class="bi bi-arrow-right-short"></i>
+    </a>
+  </div>
+  <div class="fast-card">
     <div class="fast-card-icon">👋</div>
     <div class="fast-card-title">
       Welcome &amp; Goodbye

@@ -74,6 +74,24 @@
   <section>
 <div class="modules-grid">
 
+  <!-- Server Status -->
+  <div class="module-card {% if modules.get('server_status', False) %}mod-on{% else %}mod-off{% endif %}">
+    <div class="mod-info">
+      <div class="mod-name"><span class="mod-icon">📊</span> {{ t('server_status.page_title') }}</div>
+      <div class="mod-desc">{{ t('server_status.description') }}</div>
+      <a href="{{ url_for('server_status.server_status', guild_id=guild_id) }}" style="font-size:0.75rem; color:var(--accent); margin-top:8px; display:inline-flex; align-items:center; gap:4px;">
+        {{ t('common.configure') }} <i class="bi bi-arrow-right-short"></i>
+      </a>
+    </div>
+    <label class="switch">
+      <input type="checkbox" class="module-toggle"
+             data-guild="{{ guild_id }}" data-module="server_status"
+             aria-label="{{ t('server_status.enable') }}"
+             {% if modules.get('server_status', False) %}checked{% endif %}>
+      <span class="switch-track"></span>
+    </label>
+  </div>
+
   <!-- Welcome & Goodbye -->
   <div class="module-card {% if modules.get('welcome_goodbye', True) %}mod-on{% else %}mod-off{% endif %}">
     <div class="mod-info">
