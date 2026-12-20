@@ -1576,7 +1576,7 @@
   "giveaway.role_missing": "❌ Bạn cần có vai trò {role} để tham gia Giveaway này!",
   "giveaway.btn_enter": "🎉 Tham gia Giveaway",
   "giveaway.total_entries": "Tổng lượt tham gia",
-  "music.btn_shuffle": "Autoplay",
+  "music.btn_shuffle": "Trộn bài",
   "music.btn_like": "Yêu thích",
   "music.liked_success": "❤️ Đã thêm **{title}** vào Playlist Yêu thích của bạn!",
   "music.total_duration": "Total duration",
@@ -2252,5 +2252,11 @@
   "ticket.delete_error": "❌ Không thể xóa kênh ticket: {error}. Vui lòng thử lại.",
   "tempvoice.delete_success": "✅ Đã xóa phòng voice tạm thời!",
   "tempvoice.delete_failed": "❌ Không thể xóa phòng voice trên Discord. Bản ghi đã được giữ lại để thử lại.",
-  "tempvoice.delete_not_found": "❌ Không tìm thấy phòng voice tạm thời này trong máy chủ."
+  "tempvoice.delete_not_found": "❌ Không tìm thấy phòng voice tạm thời này trong máy chủ.",
+  "music.btn_vol_down": "Giảm âm lượng",
+  "music.btn_vol_up": "Tăng âm lượng",
+  "music.btn_lyrics": "Lời bài hát",
+  "music.btn_queue": "Hàng chờ",
+  "music.shuffle_mode_on": "🔀 Đã bật trộn bài — các bài thêm sau sẽ được xếp ngẫu nhiên.",
+  "music.shuffle_mode_off": "➡️ Đã tắt trộn bài — giữ nguyên thứ tự hiện tại."
 }

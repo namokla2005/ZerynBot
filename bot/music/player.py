@@ -138,6 +138,7 @@ class MusicPlayer:
         self.current       : Track | None = None
         self.loop_mode     = 0   # 0=off  1=loop-one  2=loop-all
         self.autoplay      = False # Autoplay: tự động tìm và phát bài tương tự khi hết hàng chờ
+        self.shuffle_mode  = False # Trộn bài: chèn ngẫu nhiên các bài mới vào hàng chờ
         self._played_history : list[str] = [] # Lưu các bài đã phát để không bị lặp lại trong Autoplay
         self._played_history_set : set[str] = set()
         self.volume        = 1.0 # 100%
@@ -1121,7 +1122,7 @@ class MusicPlayer:
         view  = MusicControlView(self, s)
         elapsed = self.get_elapsed()
         is_opus_copy = bool(self._using_opus_copy and self._active_source is not None and self.vc and self.vc.source is self._active_source)
-        embed = _make_np_embed(self.current, self.queue, self.loop_mode, self.volume, elapsed, s, is_opus_copy=is_opus_copy)
+        embed = _make_np_embed(self.current, self.queue, self.loop_mode, self.volume, elapsed, s, is_opus_copy=is_opus_copy, shuffle_mode=self.shuffle_mode)
 
         # Nếu đã có now_playing_msg đang tồn tại (ví dụ khi auto-reconnect live stream), ưu tiên edit
         if self.now_playing_msg:
@@ -1156,7 +1157,7 @@ class MusicPlayer:
                 # Intentional replacement is a new occurrence, even for the same Track.
                 self._active_source = None
             return await self._play(track)
-        self.queue.append(track)
+        self._enqueue(track)
         self._schedule_preload()
         return True
 
@@ -1259,6 +1260,20 @@ class MusicPlayer:
         if len(self.queue) > 1:
             random.shuffle(self.queue)
 
+    def toggle_shuffle(self) -> bool:
+        """Bật/tắt chế độ trộn bài; khi bật thì xáo hàng chờ hiện tại ngay."""
+        self.shuffle_mode = not self.shuffle_mode
+        if self.shuffle_mode and len(self.queue) > 1:
+            random.shuffle(self.queue)
+        return self.shuffle_mode
+
+    def _enqueue(self, track: Track):
+        """Thêm bài vào hàng chờ; nếu đang bật trộn bài thì chèn ngẫu nhiên vị trí."""
+        if self.shuffle_mode and self.queue:
+            self.queue.insert(random.randint(0, len(self.queue)), track)
+        else:
+            self.queue.append(track)
+
     # ── Hàng đợi: MỌI thao tác xóa/cắt phải giữ nguyên list object ──────────────
     # Trước đây `/jump` làm `player.queue = player.queue[k:]` — thay list mới trong khi
     # `_play()` đang `await` giữa chừng. Bất kỳ chỗ nào giữ tham chiếu list cũ (embed đang
@@ -1301,11 +1316,11 @@ class MusicPlayer:
         del self.queue[: position - 1]
         return target
 
-    def set_volume(self, volume: float):
+    def set_volume(self, volume: float, refresh: bool = True):
         self.volume = max(0.01, min(1.5, volume))
         if self.vc and self.vc.source and isinstance(self.vc.source, discord.PCMVolumeTransformer):
             self.vc.source.volume = self.volume
-        if self.now_playing_msg:
+        if refresh and self.now_playing_msg:
             taskbag.spawn(self.update_now_playing())
 
     async def update_now_playing(self):
@@ -1316,7 +1331,7 @@ class MusicPlayer:
             s = await async_get_guild_settings(str(self.guild.id))
             elapsed = self.get_elapsed()
             is_opus_copy = bool(self._using_opus_copy and self._active_source is not None and self.vc and self.vc.source is self._active_source)
-            embed = _make_np_embed(self.current, self.queue, self.loop_mode, self.volume, elapsed, s, is_opus_copy=is_opus_copy)
+            embed = _make_np_embed(self.current, self.queue, self.loop_mode, self.volume, elapsed, s, is_opus_copy=is_opus_copy, shuffle_mode=self.shuffle_mode)
             view = MusicControlView(self, s)
             await self.now_playing_msg.edit(embed=embed, view=view)
         except Exception as e:

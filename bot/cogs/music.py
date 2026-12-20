@@ -448,7 +448,7 @@ class Music(VoiceLifecycleMixin, commands.Cog, name="Music"):
             return
 
         elapsed = player.get_elapsed()
-        embed = _make_np_embed(player.current, player.queue, player.loop_mode, player.volume, elapsed, s)
+        embed = _make_np_embed(player.current, player.queue, player.loop_mode, player.volume, elapsed, s, shuffle_mode=getattr(player, "shuffle_mode", False))
         # KHÔNG gắn view cho thẻ này: discord.py theo dõi view theo message_id và chỉ
         # nhả khi message được edit/delete. `/nowplaying` gửi một message mới toanh rồi
         # bỏ đó, nên mỗi lần gõ lệnh là giữ lại vĩnh viễn một view + reference tới player.

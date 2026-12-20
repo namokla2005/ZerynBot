@@ -82,7 +82,7 @@ class MusicControlView(discord.ui.View):
             return
 
         # 1. Nút Autoplay
-        self.btn_autoplay.label = "Autoplay"
+        self.btn_autoplay.label = tr(self.settings, "music.btn_autoplay")
         self.btn_autoplay.emoji = "♾️"
         if player.autoplay:
             self.btn_autoplay.style = discord.ButtonStyle.primary
@@ -121,6 +121,30 @@ class MusicControlView(discord.ui.View):
             self.btn_loop.label = tr(self.settings, "music.btn_loop_all")
             self.btn_loop.emoji = partial("zb_loop", "🔁")
             self.btn_loop.style = discord.ButtonStyle.primary
+
+        # Hàng 2: âm lượng, trộn bài, lời bài hát, hàng chờ
+        self.btn_vol_down.label = tr(self.settings, "music.btn_vol_down")
+        self.btn_vol_down.emoji = "🔉"
+        self.btn_vol_down.style = discord.ButtonStyle.secondary
+
+        self.btn_vol_up.label = tr(self.settings, "music.btn_vol_up")
+        self.btn_vol_up.emoji = "🔊"
+        self.btn_vol_up.style = discord.ButtonStyle.secondary
+
+        self.btn_shuffle.label = tr(self.settings, "music.btn_shuffle")
+        self.btn_shuffle.emoji = "🔀"
+        self.btn_shuffle.style = (
+            discord.ButtonStyle.primary if getattr(player, "shuffle_mode", False)
+            else discord.ButtonStyle.secondary
+        )
+
+        self.btn_lyrics.label = tr(self.settings, "music.btn_lyrics")
+        self.btn_lyrics.emoji = "📜"
+        self.btn_lyrics.style = discord.ButtonStyle.secondary
+
+        self.btn_queue.label = tr(self.settings, "music.btn_queue")
+        self.btn_queue.emoji = "📋"
+        self.btn_queue.style = discord.ButtonStyle.secondary
 
     async def _resolve(self, interaction: discord.Interaction):
         # The registered shell is shared by every guild. Never hydrate it with
@@ -168,7 +192,7 @@ class MusicControlView(discord.ui.View):
             getattr(player, "_using_opus_copy", False) and source is not None
             and player.vc and getattr(player.vc, "source", None) is source
         )
-        embed = _make_np_embed(track, player.queue, player.loop_mode, player.volume, player.get_elapsed(), settings, is_opus_copy=is_opus_copy)
+        embed = _make_np_embed(track, player.queue, player.loop_mode, player.volume, player.get_elapsed(), settings, is_opus_copy=is_opus_copy, shuffle_mode=getattr(player, "shuffle_mode", False))
         await interaction.message.edit(embed=embed, view=view)
 
     @discord.ui.button(label=t("music.btn_autoplay"), custom_id="music_autoplay", style=discord.ButtonStyle.secondary, emoji="♾️", row=0)
@@ -228,6 +252,117 @@ class MusicControlView(discord.ui.View):
         player, settings = state
         player.loop_mode = (player.loop_mode + 1) % 3
         await self._edit_control(interaction, player, settings)
+
+    async def _change_volume(self, interaction: discord.Interaction, delta: int):
+        state = await self._defer_control(interaction)
+        if state is None:
+            return
+        player, settings = state
+        current = int(round(player.volume * 100))
+        target = max(1, min(150, current + delta))
+        if target != current:
+            try:
+                player.set_volume(target / 100.0, refresh=False)
+            except TypeError:
+                player.set_volume(target / 100.0)
+        await self._edit_control(interaction, player, settings)
+
+    @discord.ui.button(label=t("music.btn_vol_down"), custom_id="music_vol_down", style=discord.ButtonStyle.secondary, emoji="🔉", row=1)
+    async def btn_vol_down(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await self._change_volume(interaction, -10)
+
+    @discord.ui.button(label=t("music.btn_vol_up"), custom_id="music_vol_up", style=discord.ButtonStyle.secondary, emoji="🔊", row=1)
+    async def btn_vol_up(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await self._change_volume(interaction, 10)
+
+    @discord.ui.button(label=t("music.btn_shuffle"), custom_id="music_shuffle", style=discord.ButtonStyle.secondary, emoji="🔀", row=1)
+    async def btn_shuffle(self, interaction: discord.Interaction, button: discord.ui.Button):
+        state = await self._defer_control(interaction)
+        if state is None:
+            return
+        player, settings = state
+        toggler = getattr(player, "toggle_shuffle", None)
+        if toggler is not None:
+            enabled = bool(toggler())
+        else:
+            player.shuffle_mode = not getattr(player, "shuffle_mode", False)
+            enabled = player.shuffle_mode
+        await self._edit_control(interaction, player, settings)
+        await interaction.followup.send(
+            tr(settings, "music.shuffle_mode_on" if enabled else "music.shuffle_mode_off"),
+            ephemeral=True,
+        )
+
+    @discord.ui.button(label=t("music.btn_lyrics"), custom_id="music_lyrics", style=discord.ButtonStyle.secondary, emoji="📜", row=1)
+    async def btn_lyrics(self, interaction: discord.Interaction, button: discord.ui.Button):
+        state = await self._resolve(interaction)
+        if state is None:
+            return
+        player, settings = state
+        track = getattr(player, "current", None)
+        if track is None:
+            await interaction.response.send_message(tr(settings, "music.lyrics_no_track"), ephemeral=True)
+            return
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        query = track.title
+        try:
+            lyrics_text, track_title = await _fetch_lyrics_from_lrclib(query)
+        except Exception as exc:
+            log.debug(f"[Music] lyrics button fetch error: {exc}")
+            lyrics_text, track_title = None, None
+        if not lyrics_text:
+            await interaction.followup.send(
+                tr(settings, "music.lyrics_not_found", query=query[:50]), ephemeral=True
+            )
+            return
+        pages = _chunk_lyrics(lyrics_text, max_chars=1800)
+        display_name = track_title or query
+        requested = tr(settings, "common.requested_by", user=interaction.user.display_name)
+        if len(pages) == 1:
+            embed = discord.Embed(
+                title=f"📜 {display_name}",
+                description=pages[0],
+                color=0x5865F2,
+                timestamp=datetime.now(timezone.utc),
+            )
+            embed.set_footer(text=tr(settings, "music.trang_nguon_lrclib", tr=requested))
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            return
+        view = LyricsPaginatorView(pages, display_name, interaction.user.id, settings)
+        embed = view.get_embed()
+        embed.set_footer(text=tr(settings, "music.trang_nguon_lrclib_2", len=len(pages), tr=requested))
+        try:
+            msg = await interaction.followup.send(embed=embed, view=view, ephemeral=True, wait=True)
+        except TypeError:
+            msg = await interaction.followup.send(embed=embed, view=view, ephemeral=True)
+        if msg is not None:
+            view.message = msg
+
+    @discord.ui.button(label=t("music.btn_queue"), custom_id="music_queue", style=discord.ButtonStyle.secondary, emoji="📋", row=1)
+    async def btn_queue(self, interaction: discord.Interaction, button: discord.ui.Button):
+        state = await self._resolve(interaction)
+        if state is None:
+            return
+        player, settings = state
+        track = getattr(player, "current", None)
+        queue_items = list(getattr(player, "queue", []) or [])
+        desc = ""
+        if track is not None:
+            desc += f"{tr(settings, 'music.np_header')} [{track.title}]({track.url}) `[{track.duration_str}]`\n\n"
+        if queue_items:
+            desc += f"{tr(settings, 'music.queue_header')}\n"
+            for i, item in enumerate(queue_items[:10], 1):
+                desc += f"`{i:2}.` [{item.title}]({item.url}) `[{item.duration_str}]`\n"
+            if len(queue_items) > 10:
+                desc += tr(settings, "music.queue_more", cnt=len(queue_items) - 10)
+        else:
+            desc += tr(settings, "music.queue_empty_msg")
+        embed = discord.Embed(
+            title=embed_title("zb_queue", tr(settings, "music.queue_title")),
+            description=desc,
+            color=0x5865F2,
+        )
+        await interaction.response.send_message(embed=embed, ephemeral=True)
 
 class RemoveSongSelect(discord.ui.Select):
     def __init__(self, tracks: list, settings: dict | None = None):

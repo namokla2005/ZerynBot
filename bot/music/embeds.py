@@ -64,7 +64,7 @@ def _format_queue_duration(queue: list, current_track: Track = None) -> str:
         return f"{m}m {s}s"
     return f"{s}s"
 
-def _make_np_embed(track: Track, queue: list, loop_mode: int, volume: float = 1.0, elapsed_sec: int = 0, settings: dict = None, is_opus_copy: bool = False) -> discord.Embed:
+def _make_np_embed(track: Track, queue: list, loop_mode: int, volume: float = 1.0, elapsed_sec: int = 0, settings: dict = None, is_opus_copy: bool = False, shuffle_mode: bool = False) -> discord.Embed:
     """Tạo Embed Now Playing chuẩn phong cách Wave Music (Compact card, right thumbnail, bold bar)."""
     s = settings or {}
     if track is None:
@@ -83,6 +83,7 @@ def _make_np_embed(track: Track, queue: list, loop_mode: int, volume: float = 1.
     queue_label = tr(s, "music.np_queue")
     dur_label = tr(s, "music.total_duration")
     songs_unit = tr(s, "music.songs_unit")
+    shuffle_suffix = f" — 🔀 **{tr(s, 'music.btn_shuffle')}**" if shuffle_mode else ""
 
     dur_badge = track.duration_str if track.duration and track.duration > 0 else "LIVE"
     progress_bar = _make_progress_bar(elapsed_sec, track.duration, bar_length=45)
@@ -94,7 +95,7 @@ def _make_np_embed(track: Track, queue: list, loop_mode: int, volume: float = 1.
             f"### [{track.title}]({track.url})\n"
             f"**{track.uploader}** — `{dur_badge}` — {track.requester_mention}\n"
             f"─────────────────────────────────────────────\n"
-            f"**{vol_label}:** `{vol_percent}%` — **{queue_label}:** `{queue_len} {songs_unit}` — **{dur_label}:** `{total_dur_str}`\n\n"
+            f"**{vol_label}:** `{vol_percent}%` — **{queue_label}:** `{queue_len} {songs_unit}` — **{dur_label}:** `{total_dur_str}`{shuffle_suffix}\n\n"
             f"{progress_bar}"
         )
     )

@@ -1576,7 +1576,7 @@
   "giveaway.role_missing": "❌ You need the {role} role to enter this Giveaway!",
   "giveaway.btn_enter": "🎉 Enter Giveaway",
   "giveaway.total_entries": "Total Entries",
-  "music.btn_shuffle": "Autoplay",
+  "music.btn_shuffle": "Shuffle",
   "music.btn_like": "Like",
   "music.liked_success": "❤️ Added **{title}** to your Favorites Playlist!",
   "music.total_duration": "Total duration",
@@ -2252,5 +2252,11 @@
   "ticket.delete_error": "❌ Could not delete the ticket channel: {error}. Please try again.",
   "tempvoice.delete_success": "✅ The temporary voice room has been deleted!",
   "tempvoice.delete_failed": "❌ Could not delete the voice room on Discord. The record was kept so you can retry.",
-  "tempvoice.delete_not_found": "❌ This temporary voice room was not found in this server."
+  "tempvoice.delete_not_found": "❌ This temporary voice room was not found in this server.",
+  "music.btn_vol_down": "Volume down",
+  "music.btn_vol_up": "Volume up",
+  "music.btn_lyrics": "Lyrics",
+  "music.btn_queue": "Queue",
+  "music.shuffle_mode_on": "🔀 Shuffle is on — newly added songs will be placed randomly.",
+  "music.shuffle_mode_off": "➡️ Shuffle is off — the current order is kept."
 }

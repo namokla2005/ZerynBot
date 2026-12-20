@@ -1576,7 +1576,7 @@
   "giveaway.role_missing": "❌ Vous devez avoir le rôle {role} pour participer à ce concours !",
   "giveaway.btn_enter": "🎉 Participer au concours",
   "giveaway.total_entries": "Total des participations",
-  "music.btn_shuffle": "Autoplay",
+  "music.btn_shuffle": "Aléatoire",
   "music.btn_like": "J'aime",
   "music.liked_success": "❤️ **{title}** ajouté à votre playlist Favoris !",
   "music.total_duration": "Total duration",
@@ -2252,5 +2252,11 @@
   "ticket.delete_error": "❌ Impossible de supprimer le salon du ticket : {error}. Veuillez réessayer.",
   "tempvoice.delete_success": "✅ Le salon vocal temporaire a été supprimé !",
   "tempvoice.delete_failed": "❌ Impossible de supprimer le salon vocal sur Discord. L'enregistrement a été conservé pour réessayer.",
-  "tempvoice.delete_not_found": "❌ Ce salon vocal temporaire est introuvable sur ce serveur."
+  "tempvoice.delete_not_found": "❌ Ce salon vocal temporaire est introuvable sur ce serveur.",
+  "music.btn_vol_down": "Baisser le volume",
+  "music.btn_vol_up": "Monter le volume",
+  "music.btn_lyrics": "Paroles",
+  "music.btn_queue": "File",
+  "music.shuffle_mode_on": "🔀 Lecture aléatoire activée — les nouveaux titres seront placés au hasard.",
+  "music.shuffle_mode_off": "➡️ Lecture aléatoire désactivée — l’ordre actuel est conservé."
 }
