@@ -62,12 +62,12 @@
       <i class="bi bi-gift-fill" style="color:var(--warning);"></i> {{ t('birthday.rewards_title') | default('Quà Tặng Sinh Nhật (Coins & XP)') }}
     </div>
     <div class="card-desc" style="margin-bottom:18px;">
-      {{ t('birthday.rewards_desc') | default('Thiết lập phần thưởng tự động được chuyển vào tài khoản ngân hàng và cấp độ của thành viên.') }}
+      {{ t('birthday.rewards_desc') | default('Thiết lập phần thưởng tự động được chuyển vào ví và cấp độ của thành viên.') }}
     </div>
     <div class="card-body">
       <div class="form-row" style="margin-bottom: 20px;">
         <div class="form-group" style="margin-bottom:0;">
-          <label class="form-label">💰 {{ t('birthday.gift_coins') | default('Coins tặng vào Bank:') }}</label>
+          <label class="form-label">💰 {{ t('birthday.gift_coins') | default('Coins tặng vào ví:') }}</label>
           <input type="number" name="gift_coins" class="form-control" min="0" max="100000"
                  value="{{ birthday_settings.get('gift_coins', 500) }}">
         </div>

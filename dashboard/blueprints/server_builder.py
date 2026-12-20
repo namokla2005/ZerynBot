@@ -629,6 +629,37 @@ def _job_payload(job: dict | None) -> dict | None:
     return result
 
 
+def _deletion_target_signature(targets) -> frozenset:
+    signature = set()
+    for target in targets or []:
+        if isinstance(target, dict):
+            kind = str(target.get("kind") or target.get("type") or "").strip().lower()
+            target_id = str(target.get("id") or "").strip()
+            if target_id:
+                signature.add((kind, target_id))
+        elif isinstance(target, str):
+            text = target.strip()
+            if ":" in text:
+                kind, target_id = text.split(":", 1)
+                if target_id.strip():
+                    signature.add((kind.strip().lower(), target_id.strip()))
+    return frozenset(signature)
+
+
+def _deletion_review_payload(diff: dict) -> dict:
+    summary = diff.get("summary") or {}
+    targets = [
+        {"kind": str(item.get("kind") or ""), "id": str(item.get("id") or "")}
+        for item in (summary.get("delete_targets") or [])
+        if isinstance(item, dict) and item.get("id") is not None
+    ]
+    return {
+        "has_deletions": bool(summary.get("has_deletions")),
+        "targets": targets,
+        "target_keys": [f"{item['kind']}:{item['id']}" for item in targets],
+    }
+
+
 def _diff_needs_roles(diff: dict) -> bool:
     engine = _engine()
     summary = diff.get("summary") or {}
@@ -1132,7 +1163,15 @@ def preview_diff(guild_id: str):
         + list(diff.get("warnings") or [])
         + list(priv_warnings)
     ))
-    return jsonify({"ok": True, "diff": diff, "live_source": live_source, "warnings": warnings})
+    deletion_review = _deletion_review_payload(diff)
+    return jsonify({
+        "ok": True,
+        "diff": diff,
+        "live_source": live_source,
+        "warnings": warnings,
+        "deletion_review": deletion_review,
+        "reviewed_deletions": deletion_review["targets"],
+    })
 
 
 @bp.route("/api/guild/<guild_id>/server-builder/apply", methods=["POST"])
@@ -1243,6 +1282,29 @@ def apply(guild_id: str):
         return priv_err
 
     summary = diff.get("summary") or {}
+    reviewed_key = next(
+        (key for key in ("reviewed_deletions", "deletion_review", "reviewed_delete_targets") if key in data),
+        None,
+    )
+    reviewed_present = reviewed_key is not None
+    if reviewed_present:
+        reviewed_raw = data.get(reviewed_key)
+        if isinstance(reviewed_raw, dict):
+            reviewed_raw = reviewed_raw.get("targets")
+        if not isinstance(reviewed_raw, list):
+            return jsonify({"ok": False, "error": "invalid_payload", "message": "reviewed_deletions must be a list"}), 400
+        reviewed_signature = _deletion_target_signature(reviewed_raw)
+        current_deletion_signature = _deletion_target_signature(summary.get("delete_targets") or [])
+        if reviewed_signature != current_deletion_signature:
+            review_payload = _deletion_review_payload(diff)
+            return jsonify({
+                "ok": False,
+                "error": "deletion_preview_changed",
+                "message": "Deletion targets changed since preview; refresh preview before applying.",
+                "delete_targets": summary.get("delete_targets") or [],
+                "deletion_review": review_payload,
+                "reviewed_deletions": review_payload["targets"],
+            }), 409
     if summary.get("has_deletions") and not options["confirm_deletions"]:
         return jsonify({
             "ok": False,
@@ -1254,6 +1316,7 @@ def apply(guild_id: str):
         "operations": operations,
         "summary": summary,
         "bindings": target_tree.get("bindings") or {},
+        "binding_changes": diff.get("binding_changes") or {},
     }
     try:
         job = db.create_server_builder_job(

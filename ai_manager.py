@@ -28,6 +28,66 @@ try:
 except ImportError:
     ai_logger = None
 
+import contextvars
+
+# Model mặc định dùng chung cho toàn hệ thống (bot cog, manager, dashboard admin).
+DEFAULT_AI_MODEL = "gemini-3.6-flash"
+
+# Model thực tế của lần gọi thành công gần nhất trong task/thread hiện tại.
+_LAST_ACTUAL_MODEL: contextvars.ContextVar = contextvars.ContextVar(
+    "ai_last_actual_model", default=None
+)
+
+
+class ProviderResult(tuple):
+    """Kết quả (ok, payload) kèm tên model thực đã trả lời.
+
+    Giữ đúng 2 phần tử để tương thích với mọi caller cũ (``ok, res = ...``),
+    đồng thời mang thêm ``.model`` / chỉ số [2] cho log và activity feed.
+    """
+
+    def __new__(cls, ok, payload, model=None, unpack_model=False):
+        obj = super().__new__(cls, (ok, payload))
+        obj.model = model
+        obj.unpack_model = bool(unpack_model)
+        return obj
+
+    @property
+    def actual_model(self):
+        return getattr(self, "model", None)
+
+    def __iter__(self):
+        # Kết quả thành công của provider có thể được unpack 3 phần tử
+        # (ok, payload, model). Các caller cũ unpack 2 vẫn dùng được với
+        # ProviderResult mặc định (unpack_model=False).
+        if getattr(self, "unpack_model", False) and getattr(self, "model", None) is not None:
+            return iter((self[0], self[1], self.model))
+        return super().__iter__()
+
+    def __getitem__(self, index):
+        if index == 2:
+            return getattr(self, "model", None)
+        return super().__getitem__(index)
+
+
+def _result_actual_model(result, fallback=None):
+    """Lấy model thực từ ProviderResult / tuple 3 phần tử / fallback."""
+    try:
+        if len(result) >= 3 and result[2]:
+            return result[2]
+    except Exception:
+        pass
+    model = getattr(result, "model", None)
+    return model or fallback
+
+
+def get_last_model_used():
+    return _LAST_ACTUAL_MODEL.get()
+
+
+def clear_last_model_used():
+    _LAST_ACTUAL_MODEL.set(None)
+
 # ─── Security: Hardcoded Whitelist (Zero SSRF) ──────────────────────────────────
 ALLOWED_HOSTS = frozenset({
     "generativelanguage.googleapis.com",
@@ -301,13 +361,13 @@ class AIProviderManager:
             groq_raw = db.get_global_setting("groq_api_keys", "")
             openrouter_raw = db.get_global_setting("openrouter_api_keys", "")
             routing_mode = db.get_global_setting("global_ai_provider", "auto").strip().lower()
-            model = db.get_global_setting("global_ai_model", "gemini-3.6-flash").strip()
+            model = db.get_global_setting("global_ai_model", DEFAULT_AI_MODEL).strip()
             legacy_key = db.get_global_setting("gemini_api_key", "") or config.GEMINI_API_KEY
         except Exception as e:
             logger.error(f"[AIManager] Error loading pools from DB: {e}")
             gemini_raw, groq_raw, openrouter_raw = "", "", ""
             routing_mode = "auto"
-            model = "gemini-3.6-flash"
+            model = DEFAULT_AI_MODEL
             legacy_key = ""
 
         gemini_keys = parse_key_pool(gemini_raw)
@@ -374,7 +434,7 @@ class AIProviderManager:
 
     # ─── Synchronous Execution (Flask / Web Support Chat) ──────────────────────
 
-    def _call_gemini_sync(self, key: str, prompt: str, system_instruction: str = "", model: str = "gemini-3.6-flash", timeout: int = 12, deadline: float | None = None, request_budget: list[int] | None = None) -> Tuple[bool, str]:
+    def _call_gemini_sync(self, key: str, prompt: str, system_instruction: str = "", model: str = DEFAULT_AI_MODEL, timeout: int = 12, deadline: float | None = None, request_budget: list[int] | None = None) -> Tuple[bool, str]:
         """Synchronous Google Gemini call with SSRF defense."""
         target_models = [model] if model and model.startswith("gemini-") else []
         for m in GEMINI_MODELS:
@@ -421,7 +481,9 @@ class AIProviderManager:
                         parts = candidates[0].get("content", {}).get("parts", [])
                         if parts:
                             self.reset_cooldown(key)
-                            return True, parts[0].get("text", "").strip()
+                            actual_model = str(data.get("modelVersion") or m)
+                            _LAST_ACTUAL_MODEL.set(actual_model)
+                            return ProviderResult(True, parts[0].get("text", "").strip(), actual_model, unpack_model=True)
                 elif resp.status_code == 429:
                     self.mark_cooldown(key, base_cooldown=60.0)
                     return False, "RATE_LIMIT_429"
@@ -482,7 +544,9 @@ class AIProviderManager:
                     choices = data.get("choices", [])
                     if choices:
                         self.reset_cooldown(key)
-                        return True, choices[0].get("message", {}).get("content", "").strip()
+                        actual_model = str(data.get("model") or m)
+                        _LAST_ACTUAL_MODEL.set(actual_model)
+                        return ProviderResult(True, choices[0].get("message", {}).get("content", "").strip(), actual_model, unpack_model=True)
                 elif resp.status_code == 429:
                     self.mark_cooldown(key, base_cooldown=60.0)
                     return False, "RATE_LIMIT_429"
@@ -542,7 +606,9 @@ class AIProviderManager:
                     choices = data.get("choices", [])
                     if choices:
                         self.reset_cooldown(key)
-                        return True, choices[0].get("message", {}).get("content", "").strip()
+                        actual_model = str(data.get("model") or m)
+                        _LAST_ACTUAL_MODEL.set(actual_model)
+                        return ProviderResult(True, choices[0].get("message", {}).get("content", "").strip(), actual_model, unpack_model=True)
                 elif resp.status_code == 429:
                     self.mark_cooldown(key, base_cooldown=60.0)
                     return False, "RATE_LIMIT_429"
@@ -558,6 +624,7 @@ class AIProviderManager:
         Main synchronous entry point with multi-key rotation and multi-provider failover.
         Returns: (success_bool, response_or_error_string)
         """
+        _LAST_ACTUAL_MODEL.set(None)
         cfg = self.load_pools()
         routing = cfg["routing_mode"]
         model = cfg["model"]
@@ -611,26 +678,30 @@ class AIProviderManager:
                 call_timeout = max(1, min(15, int(deadline - time.monotonic())))
 
                 if provider == "gemini":
-                    ok, res = self._call_gemini_sync(active_key, prompt, system_instruction, model=model, timeout=call_timeout, deadline=deadline, request_budget=request_budget)
+                    result = self._call_gemini_sync(active_key, prompt, system_instruction, model=model, timeout=call_timeout, deadline=deadline, request_budget=request_budget)
                 elif provider == "groq":
-                    ok, res = self._call_groq_sync(active_key, prompt, system_instruction, model=model, timeout=call_timeout, deadline=deadline, request_budget=request_budget)
+                    result = self._call_groq_sync(active_key, prompt, system_instruction, model=model, timeout=call_timeout, deadline=deadline, request_budget=request_budget)
                 elif provider == "openrouter":
-                    ok, res = self._call_openrouter_sync(active_key, prompt, system_instruction, model=model, timeout=call_timeout, deadline=deadline, request_budget=request_budget)
+                    result = self._call_openrouter_sync(active_key, prompt, system_instruction, model=model, timeout=call_timeout, deadline=deadline, request_budget=request_budget)
                 else:
-                    ok, res = False, "Unknown provider"
+                    result = (False, "Unknown provider")
+                ok, res = result[0], result[1]
+                actual_model = _result_actual_model(result)
 
                 if ok:
                     lat_ms = int((time.monotonic() - t0) * 1000)
+                    used_model = actual_model or model
+                    _LAST_ACTUAL_MODEL.set(used_model)
                     if ai_logger:
                         ai_logger.log_event(
                             source="model1",
-                            model=model,
+                            model=used_model,
                             provider=provider,
                             latency_ms=lat_ms,
                             status="OK",
                             message=f"Xử lý thành công trong {lat_ms}ms"
                         )
-                    return True, res
+                    return ProviderResult(True, res, used_model)
 
                 # If rate limited (429), try next key in this provider's pool
                 if res == "RATE_LIMIT_429":
@@ -672,7 +743,7 @@ class AIProviderManager:
 
     # ─── Asynchronous Execution (Discord Bot / cogs/ai.py) ──────────────────────
 
-    async def _call_gemini_async(self, session: aiohttp.ClientSession, key: str, prompt: str, system_instruction: str = "", model: str = "gemini-3.6-flash", image_url: str = None, timeout: int = 15, deadline: float | None = None, request_budget: list[int] | None = None) -> Tuple[bool, str]:
+    async def _call_gemini_async(self, session: aiohttp.ClientSession, key: str, prompt: str, system_instruction: str = "", model: str = DEFAULT_AI_MODEL, image_url: str = None, timeout: int = 15, deadline: float | None = None, request_budget: list[int] | None = None) -> Tuple[bool, str]:
         """Asynchronous Google Gemini call with SSRF defense and Vision support."""
         parts: List[Dict[str, Any]] = [{"text": prompt}]
         if image_url and not is_safe_image_url(image_url):
@@ -755,7 +826,9 @@ class AIProviderManager:
                             cparts = candidates[0].get("content", {}).get("parts", [])
                             if cparts:
                                 self.reset_cooldown(key)
-                                return True, cparts[0].get("text", "").strip()
+                                actual_model = str(data.get("modelVersion") or m)
+                                _LAST_ACTUAL_MODEL.set(actual_model)
+                                return ProviderResult(True, cparts[0].get("text", "").strip(), actual_model, unpack_model=True)
                     elif resp.status == 429:
                         self.mark_cooldown(key, base_cooldown=60.0)
                         return False, "RATE_LIMIT_429"
@@ -829,7 +902,9 @@ class AIProviderManager:
                         choices = data.get("choices", [])
                         if choices:
                             self.reset_cooldown(key)
-                            return True, choices[0].get("message", {}).get("content", "").strip()
+                            actual_model = str(data.get("model") or m)
+                            _LAST_ACTUAL_MODEL.set(actual_model)
+                            return ProviderResult(True, choices[0].get("message", {}).get("content", "").strip(), actual_model, unpack_model=True)
                     elif resp.status == 429:
                         self.mark_cooldown(key, base_cooldown=60.0)
                         return False, "RATE_LIMIT_429"
@@ -905,7 +980,9 @@ class AIProviderManager:
                             clean = _sanitize_mgr(raw)
                             if clean:
                                 self.reset_cooldown(key)
-                                return True, clean
+                                actual_model = str(data.get("model") or m)
+                                _LAST_ACTUAL_MODEL.set(actual_model)
+                                return ProviderResult(True, clean, actual_model, unpack_model=True)
                     elif resp.status == 429:
                         self.mark_cooldown(key, base_cooldown=60.0)
                         return False, "RATE_LIMIT_429"
@@ -925,6 +1002,7 @@ class AIProviderManager:
         Main asynchronous entry point with multi-key rotation and multi-provider failover.
         Returns: (success_bool, response_or_error_string)
         """
+        _LAST_ACTUAL_MODEL.set(None)
         cfg = await asyncio.to_thread(self.load_pools)
         routing = cfg["routing_mode"]
         model = preferred_model or cfg["model"]
@@ -971,26 +1049,30 @@ class AIProviderManager:
                     t0_attempt = time.time()
                     call_timeout = max(1, min(15, int(deadline - time.monotonic())))
                     if provider == "gemini":
-                        ok, res = await self._call_gemini_async(session, active_key, prompt, system_instruction, model=model, image_url=image_url, timeout=call_timeout, deadline=deadline, request_budget=request_budget)
+                        result = await self._call_gemini_async(session, active_key, prompt, system_instruction, model=model, image_url=image_url, timeout=call_timeout, deadline=deadline, request_budget=request_budget)
                     elif provider == "groq":
-                        ok, res = await self._call_groq_async(session, active_key, prompt, system_instruction, model=model, image_url=image_url, timeout=call_timeout, deadline=deadline, request_budget=request_budget)
+                        result = await self._call_groq_async(session, active_key, prompt, system_instruction, model=model, image_url=image_url, timeout=call_timeout, deadline=deadline, request_budget=request_budget)
                     elif provider == "openrouter":
-                        ok, res = await self._call_openrouter_async(session, active_key, prompt, system_instruction, image_url=image_url, timeout=call_timeout, deadline=deadline, request_budget=request_budget, model=model)
+                        result = await self._call_openrouter_async(session, active_key, prompt, system_instruction, image_url=image_url, timeout=call_timeout, deadline=deadline, request_budget=request_budget, model=model)
                     else:
-                        ok, res = False, "Unknown provider"
+                        result = (False, "Unknown provider")
+                    ok, res = result[0], result[1]
+                    actual_model = _result_actual_model(result)
 
                     if ok:
                         lat_ms = int((time.time() - t0_attempt) * 1000)
+                        used_model = actual_model or model
+                        _LAST_ACTUAL_MODEL.set(used_model)
                         if ai_logger:
                             ai_logger.log_event(
                                 source="model1",
-                                model=model,
+                                model=used_model,
                                 provider=provider,
                                 latency_ms=lat_ms,
                                 status="OK",
                                 message=f"Xử lý thành công trong {lat_ms}ms"
                             )
-                        return True, res
+                        return ProviderResult(True, res, used_model, unpack_model=True)
 
                     if res == "RATE_LIMIT_429":
                         if ai_logger:
@@ -1064,23 +1146,30 @@ class AIProviderManager:
             # Same lý do như call_ai_async: load_pools() là sqlite3 đồng bộ.
             model = ((await asyncio.to_thread(self.load_pools)).get("model") or "").strip()
 
+        _LAST_ACTUAL_MODEL.set(None)
         async with aiohttp.ClientSession() as session:
             if provider == "gemini":
-                gemini_model = model if model.startswith("gemini-") else "gemini-3.6-flash"
-                return await self._call_gemini_async(
+                gemini_model = model if model.startswith("gemini-") else DEFAULT_AI_MODEL
+                result = await self._call_gemini_async(
                     session, k, prompt, system_instruction,
                     model=gemini_model, image_url=image_url,
                 )
-            if provider == "groq":
-                return await self._call_groq_async(
+            elif provider == "groq":
+                result = await self._call_groq_async(
                     session, k, prompt, system_instruction,
                     model=model, image_url=image_url,
                 )
-            if provider == "openrouter":
-                return await self._call_openrouter_async(
+            elif provider == "openrouter":
+                result = await self._call_openrouter_async(
                     session, k, prompt, system_instruction, image_url=image_url,
                 )
-        return False, "Unknown provider"
+            else:
+                return False, "Unknown provider"
+        if result and result[0]:
+            actual_model = _result_actual_model(result, model or DEFAULT_AI_MODEL)
+            _LAST_ACTUAL_MODEL.set(actual_model)
+            return ProviderResult(True, result[1], actual_model, unpack_model=True)
+        return result
 
     # ─── Multi-Key Diagnostics & Testing ───────────────────────────────────────
 
@@ -1140,7 +1229,7 @@ class AIProviderManager:
 
         else:
             # Google Gemini
-            m = target_model if (target_model and target_model.startswith("gemini-")) else "gemini-3.6-flash"
+            m = target_model if (target_model and target_model.startswith("gemini-")) else DEFAULT_AI_MODEL
             ok, res = self._call_gemini_sync(k, "Hi", model=m, timeout=8)
             latency = int((time.time() - t0) * 1000)
             if ok:

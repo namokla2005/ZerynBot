@@ -32,6 +32,7 @@ from discord import app_commands
 from discord.ext import commands
 
 import config
+from ai_manager import DEFAULT_AI_MODEL
 from cache import cache
 from database import (
     async_get_ai_settings,
@@ -57,14 +58,37 @@ _ai_daily_lock = threading.Lock()
 _ai_daily_user: dict[str, int] = {}
 _ai_daily_guild: dict[str, int] = {}
 
+# CORE-2: thời điểm từng lượt trong cửa sổ 60 giây, theo (guild, member).
+# Trước đây một bộ đếm cache với TTL trượt: mỗi lượt mới làm mới TTL của cả bộ
+# đếm nên các lượt cũ không bao giờ hết hạn đúng lúc.
+_ai_rate_events: dict[str, list[float]] = {}
+_ai_rate_lock = threading.Lock()
+AI_RATE_WINDOW_SECONDS = 60.0
+
 
 def _ai_today() -> str:
     return time.strftime("%Y-%m-%d", time.gmtime())
 
 
 def _consume_daily_ai(guild_id: str, user_id) -> bool:
-    """Trần theo ngày (UTC) cho từng user và từng guild, độc lập với rate-limit 60s."""
+    """Trần theo ngày (UTC) cho từng user và từng guild, độc lập với rate-limit 60s.
+
+    Bộ đếm được lưu vào SQLite theo ngày UTC/guild/user để không bị đặt lại khi
+    bot khởi động lại. Nếu DB chưa sẵn sàng (ví dụ test cô lập không tạo schema),
+    quay về bộ đếm trong RAM như hành vi cũ.
+    """
     today = _ai_today()
+    try:
+        from database.ai import consume_ai_daily_budget
+        persisted = consume_ai_daily_budget(
+            today, str(guild_id), str(user_id),
+            AI_DAILY_USER_LIMIT, AI_DAILY_GUILD_LIMIT,
+        )
+        if persisted is not None:
+            return persisted
+    except Exception as exc:
+        logger.debug("[BotAI] daily budget SQLite fallback: %s", exc)
+
     ukey = f"{today}:{guild_id}:{user_id}"
     gkey = f"{today}:{guild_id}"
     with _ai_daily_lock:
@@ -298,7 +322,7 @@ async def _call_groq_api(prompt: str, system_instruction: str = None, api_key: s
     """
     from ai_manager import ai_manager
 
-    ok, res = await ai_manager.call_provider_async(
+    result = await ai_manager.call_provider_async(
         provider="groq",
         key=api_key,
         prompt=prompt,
@@ -306,6 +330,7 @@ async def _call_groq_api(prompt: str, system_instruction: str = None, api_key: s
         image_url=image_url,
         preferred_model=preferred_model,
     )
+    ok, res = result[0], result[1]
     if ok and res:
         return res
     return f"❌ Không thể kết nối tới Groq Cloud API ({res or 'không rõ lỗi'}). Vui lòng kiểm tra lại Key."
@@ -320,13 +345,14 @@ async def _call_openrouter_api(prompt: str, system_instruction: str = None, api_
     """
     from ai_manager import ai_manager
 
-    ok, res = await ai_manager.call_provider_async(
+    result = await ai_manager.call_provider_async(
         provider="openrouter",
         key=api_key,
         prompt=prompt,
         system_instruction=system_instruction or "",
         image_url=image_url,
     )
+    ok, res = result[0], result[1]
     if ok and res:
         return res
     return "❌ Không thể kết nối tới OpenRouter Free API."
@@ -344,7 +370,7 @@ async def _call_gemini_direct(prompt: str, system_instruction: str = None, key: 
 
     from ai_manager import ai_manager
 
-    ok, res = await ai_manager.call_provider_async(
+    result = await ai_manager.call_provider_async(
         provider="gemini",
         key=key,
         prompt=prompt,
@@ -352,6 +378,7 @@ async def _call_gemini_direct(prompt: str, system_instruction: str = None, key: 
         image_url=image_url,
         preferred_model=preferred_model,
     )
+    ok, res = result[0], result[1]
     if ok and res:
         return res
     if res == "IMAGE_SSRF_BLOCKED":
@@ -365,12 +392,13 @@ async def call_ai_api(prompt: str, system_instruction: str = None, api_key: str 
     if not api_key:
         try:
             from ai_manager import ai_manager
-            ok, reply = await ai_manager.call_ai_async(
+            result = await ai_manager.call_ai_async(
                 prompt=prompt,
                 system_instruction=system_instruction,
                 image_url=image_url,
                 preferred_model=preferred_model
             )
+            ok, reply = result[0], result[1]
             if ok and reply:
                 return _sanitize_ai_response(reply)
         except Exception as e:
@@ -384,10 +412,13 @@ async def call_ai_api(prompt: str, system_instruction: str = None, api_key: str 
 
     # 2. Xử lý khi guild tự cấu hình key riêng trong settings:
     import time
+    from ai_manager import clear_last_model_used, get_last_model_used
     t0 = time.time()
     res = ""
     prov = "unknown"
-    model_used = preferred_model or "auto"
+    configured_model = preferred_model or "auto"
+    model_used = configured_model
+    clear_last_model_used()
     if key.startswith("gsk_"):
         prov = "groq"
         res = await _call_groq_api(prompt, system_instruction, key, image_url=image_url, preferred_model=preferred_model)
@@ -399,6 +430,10 @@ async def call_ai_api(prompt: str, system_instruction: str = None, api_key: str 
         res = await _call_gemini_direct(prompt, system_instruction, key, image_url=image_url, preferred_model=preferred_model)
         if not (res and not res.startswith("❌")):
             return _local_smart_reply(prompt, is_owner=is_owner)
+
+    actual_model = get_last_model_used()
+    if actual_model:
+        model_used = actual_model
 
     lat = int((time.time() - t0) * 1000)
     try:
@@ -528,7 +563,9 @@ class AI(commands.Cog):
         knowledge = get_zerynbot_knowledge()
         base_prompt = f"{knowledge}\n\n[PHONG CÁCH VÀ TÍNH CÁCH TRẢ LỜI]:\n{base_prompt}"
 
-        # Inject tên model thực tế đang chạy để bot không tự suy đoán sai
+        # Chỉ công bố tên model khi biết chắc model THỰC đã trả lời (sau khi gọi
+        # hoặc do caller truyền vào). Không dùng model cấu hình thay cho model thực
+        # vì failover có thể chạy Groq/OpenRouter/Gemini khác cấu hình.
         if active_model:
             base_prompt += f"\n\n[THÔNG TIN MÔ HÌNH ĐANG CHẠY]: Bạn đang được vận hành trên mô hình AI: {active_model}. Khi người dùng hỏi 'model ai con đang dùng' hoặc 'model nào', hãy trả lời chính xác tên mô hình này. Tuyệt đối không nhắc đến tên model khác mà bạn không biết chắc."
 
@@ -552,11 +589,28 @@ class AI(commands.Cog):
         except (TypeError, ValueError):
             limit = 5
         if limit > 0:
-            rate_key = f"ai_rate:{guild_id}:{user_id}"
-            calls = int(await cache.aget(rate_key) or 0)
-            if calls >= limit:
-                return "minute"
-            await cache.aset(rate_key, calls + 1, ttl=60)
+            rate_key = f"{guild_id}:{user_id}"
+            now = time.monotonic()
+            with _ai_rate_lock:
+                events = [
+                    ts for ts in _ai_rate_events.get(rate_key, ())
+                    if now - ts < AI_RATE_WINDOW_SECONDS
+                ]
+                if len(events) >= limit:
+                    _ai_rate_events[rate_key] = events
+                    return "minute"
+                events.append(now)
+                _ai_rate_events[rate_key] = events
+                if len(_ai_rate_events) > 5000:
+                    for key in list(_ai_rate_events):
+                        fresh = [
+                            ts for ts in _ai_rate_events[key]
+                            if now - ts < AI_RATE_WINDOW_SECONDS
+                        ]
+                        if fresh:
+                            _ai_rate_events[key] = fresh
+                        else:
+                            _ai_rate_events.pop(key, None)
         if not _consume_daily_ai(guild_id, user_id):
             return "daily"
         return ""
@@ -583,8 +637,8 @@ class AI(commands.Cog):
             return
 
         is_owner = (config.BOT_OWNER_ID and ctx.author.id == config.BOT_OWNER_ID)
-        global_model = await async_get_global_setting("global_ai_model") or "openai/gpt-oss-20b"
-        sys_prompt = self._build_system_prompt(ctx.author, ai_s, active_model=global_model)
+        global_model = await async_get_global_setting("global_ai_model") or DEFAULT_AI_MODEL
+        sys_prompt = self._build_system_prompt(ctx.author, ai_s)
         guild_key = (ai_s.get("api_key") or "").strip()
 
         image_url = None
@@ -654,7 +708,7 @@ class AI(commands.Cog):
 
         is_owner = (config.BOT_OWNER_ID and ctx.author.id == config.BOT_OWNER_ID)
         guild_key = (ai_s.get("api_key") or "").strip()
-        global_model = await async_get_global_setting("global_ai_model") or "openai/gpt-oss-20b"
+        global_model = await async_get_global_setting("global_ai_model") or DEFAULT_AI_MODEL
 
         # Nhánh 1: Tóm tắt bài viết từ URL
         if url:
@@ -701,8 +755,9 @@ class AI(commands.Cog):
             await ctx.send(tr(s, "ai.summarize_no_messages"), ephemeral=True)
             return
 
-        messages.reverse()
-        history_text = "\n".join(messages[:clamped_limit])
+        selected = messages[:clamped_limit]
+        selected.reverse()
+        history_text = "\n".join(selected)
         prompt = f"Hãy tóm tắt ngắn gọn các ý chính của cuộc trò chuyện sau đây trong Discord thành các gạch đầu dòng rõ ràng, dễ hiểu:\n\n{history_text}"
 
         sys_prompt = "Bạn là trợ lý tóm tắt nội dung Discord thông minh. Hãy tóm tắt ngắn gọn, mạch lạc và nổi bật các chủ đề thảo luận chính."
@@ -715,7 +770,7 @@ class AI(commands.Cog):
             color=0xFEE75C,
             timestamp=datetime.now(timezone.utc)
         )
-        embed.set_footer(text=tr(s, "ai.summarize_footer", count=len(messages)), icon_url=ctx.author.display_avatar.url)
+        embed.set_footer(text=tr(s, "ai.summarize_footer", count=len(selected)), icon_url=ctx.author.display_avatar.url)
         await ctx.send(embed=embed)
 
 
@@ -762,8 +817,8 @@ class AI(commands.Cog):
 
         async with message.channel.typing():
             is_owner = (config.BOT_OWNER_ID and message.author.id == config.BOT_OWNER_ID)
-            global_model = await async_get_global_setting("global_ai_model") or "openai/gpt-oss-20b"
-            sys_prompt = self._build_system_prompt(message.author, ai_s, active_model=global_model)
+            global_model = await async_get_global_setting("global_ai_model") or DEFAULT_AI_MODEL
+            sys_prompt = self._build_system_prompt(message.author, ai_s)
             guild_key = (ai_s.get("api_key") or "").strip()
             
             response = await call_ai_api(content, sys_prompt, api_key=guild_key, is_owner=is_owner, image_url=image_url, preferred_model=global_model)

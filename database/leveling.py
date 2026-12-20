@@ -219,8 +219,15 @@ async def async_get_top_users(guild_id: str, limit: int = 10) -> list:
 
 async def async_get_user_rank(guild_id: str, user_id: str) -> int:
     async with _connect_async() as db:
-        # Get rank based on XP
-        async with db.execute("SELECT COUNT(*) + 1 FROM user_levels WHERE guild_id = ? AND xp > (SELECT xp FROM user_levels WHERE guild_id = ? AND user_id = ?)", (guild_id, guild_id, user_id)) as cursor:
+        # Get rank based on XP. Thành viên chưa có dòng trong user_levels (hoặc
+        # vừa bị reset) có XP mặc định 0 giống async_get_user_level — thiếu
+        # COALESCE thì truy vấn con trả NULL, mọi so sánh xp > NULL đều false
+        # và người mới bị xếp hạng nhất.
+        async with db.execute(
+            "SELECT COUNT(*) + 1 FROM user_levels WHERE guild_id = ? "
+            "AND xp > COALESCE((SELECT xp FROM user_levels WHERE guild_id = ? AND user_id = ?), 0)",
+            (guild_id, guild_id, user_id),
+        ) as cursor:
             row = await cursor.fetchone()
             if row:
                 return row[0]

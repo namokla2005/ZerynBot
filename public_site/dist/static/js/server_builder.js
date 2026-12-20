@@ -268,8 +268,9 @@
 
   const state = {
     live: null,
-    draft: { categories: [], uncategorized: [], roles: [], bindings: {} },
+    draft: { categories: [], uncategorized: [], roles: [], bindings: {}, channel_unbinds: [] },
     initialDraft: null,
+    reviewedDeletions: null,
     roles: [],
     templates: { system: [], custom: [] },
     currentPresetValue: 'community_4cat',
@@ -739,6 +740,9 @@
       uncategorized: (Array.isArray(raw?.uncategorized) ? raw.uncategorized : []).map(ch => normalizeChannel(ch, null)),
       roles: mergeRolesForTree(raw),
       bindings: raw?.bindings && typeof raw.bindings === 'object' ? clone(raw.bindings) : {},
+      channel_unbinds: Array.isArray(raw?.channel_unbinds)
+        ? [...new Set(raw.channel_unbinds.map(v => normalizeBindModule(v)).filter(Boolean))]
+        : [],
     };
   }
 
@@ -832,12 +836,25 @@
     const activeUncat = state.draft.uncategorized.filter(ch => !ch._deleted);
     const activeChannels = [...activeCats.flatMap(cat => cat.channels.filter(ch => !ch._deleted)), ...activeUncat];
     const activeRoles = mergedRoles({ includeDeleted: false });
-    return {
+    const bindings = cleanBindings(activeChannels, activeRoles);
+    const boundModules = new Set(Object.keys(bindings));
+    activeChannels.forEach(ch => {
+      const bm = normalizeBindModule(ch.bind_module);
+      if (bm) boundModules.add(bm);
+    });
+    const channelUnbinds = [...new Set(
+      (Array.isArray(state.draft.channel_unbinds) ? state.draft.channel_unbinds : [])
+        .map(v => normalizeBindModule(v))
+        .filter(v => v && !boundModules.has(v) && !ROLE_BIND_MODULES.has(v))
+    )];
+    const tree = {
       categories: activeCats.map(cat => compactCategory(cat, true)),
       uncategorized: activeUncat.map(compactChannel),
       roles: activeRoles.map(compactRole),
-      bindings: cleanBindings(activeChannels, activeRoles),
+      bindings,
     };
+    if (channelUnbinds.length) tree.channel_unbinds = channelUnbinds;
+    return tree;
   }
 
   function payloadBody(extra = {}) {
@@ -1697,7 +1714,7 @@
         + roleReorderCount
         + Number(Boolean(summary.bind_modules)),
       ],
-      [tr('diff_delete'), Number(summary.delete_roles || 0) + Number(summary.delete_channels || 0) + Number(summary.delete_categories || 0)],
+      [tr('diff_delete'), deleteCountFromSummary(summary)],
     ];
     values.forEach(([label, value]) => {
       const box = node('div', 'sb-summary-item');
@@ -1729,6 +1746,18 @@
     renderAll();
   }
 
+  function deleteCountFromSummary(summary) {
+    const direct = Number(summary.delete_roles || 0)
+      + Number(summary.delete_channels || 0)
+      + Number(summary.delete_categories || 0);
+    const targets = Array.isArray(summary.delete_targets) ? summary.delete_targets.length : 0;
+    return (summary.has_deletions || direct > 0) ? Math.max(direct, targets) : 0;
+  }
+
+  function summaryDeleteTargets(summary) {
+    return Array.isArray(summary.delete_targets) ? summary.delete_targets : [];
+  }
+
   function renderAll() {
     ensureSelection();
     renderTree();
@@ -1736,22 +1765,31 @@
     renderInspector();
     renderBanners();
     renderDiffSummary();
-    const diffOps = state.diff ? Number(state.diff.summary?.total_operations || 0) : pendingCount();
+    const summary = state.diff?.summary || {};
+    const summaryDeleteTotal = deleteCountFromSummary(summary);
+    const deletePending = state.diff
+      ? (summary.has_deletions && !summary.confirm_deletions ? summaryDeleteTotal : 0)
+      : 0;
+    const diffOps = state.diff
+      ? Number(summary.total_operations || 0) + deletePending
+      : pendingCount();
     els.pendingCount.textContent = String(diffOps);
     els.undo.disabled = state.history.length === 0;
     const hasErrors = Boolean(state.diff && (state.diff.errors || []).length > 0);
     const perms = state.live?.bot_permissions || {};
-    const summary = state.diff?.summary || {};
+    const pendingDeleteTargets = summary.has_deletions ? summaryDeleteTargets(summary) : [];
     const needsChannels = Boolean(
       Number(summary.create_categories || 0) + Number(summary.create_channels || 0)
       + Number(summary.update_channels || 0) + Number(summary.delete_categories || 0)
       + Number(summary.delete_channels || 0) + Number(Boolean(summary.bulk_reorder))
+      + pendingDeleteTargets.some(item => item && item.kind !== 'role')
     );
     const needsRoles = Boolean(
       Number(summary.create_roles || 0) + Number(summary.update_roles || 0)
       + Number(summary.delete_roles || 0) + Number(summary.sync_permissions || 0)
       + Number(summary.update_overwrites || 0)
       + Number(Boolean(summary.bulk_reorder_roles || summary.reorder_roles))
+      + pendingDeleteTargets.some(item => item && item.kind === 'role')
     );
     const canChannels = !state.live || Boolean(perms.administrator || perms.manage_channels);
     const canRoles = !state.live || Boolean(perms.administrator || perms.manage_roles);
@@ -2052,6 +2090,8 @@
       if (!state.draft.bindings || typeof state.draft.bindings !== 'object') {
         state.draft.bindings = {};
       }
+      if (!Array.isArray(state.draft.channel_unbinds)) state.draft.channel_unbinds = [];
+      const unbindSet = new Set(state.draft.channel_unbinds.map(String));
       const chId = found.item.id ? String(found.item.id) : null;
       const chTemp = found.item.temp_id ? String(found.item.temp_id) : null;
       const pointsToItem = ref => ref && ((chId && String(ref) === chId) || (chTemp && String(ref) === chTemp));
@@ -2065,14 +2105,19 @@
         if (prevBind && prevBind !== nextBind && pointsToItem(state.draft.bindings[prevBind])) {
           delete state.draft.bindings[prevBind];
         }
+        if (prevBind && prevBind !== nextBind) unbindSet.add(prevBind);
+        unbindSet.delete(nextBind);
         state.draft.bindings[nextBind] = entityKey(found.item);
       } else {
         Object.keys(state.draft.bindings).forEach(k => {
           if (pointsToItem(state.draft.bindings[k])) {
+            unbindSet.add(k);
             delete state.draft.bindings[k];
           }
         });
+        if (prevBind) unbindSet.add(prevBind);
       }
+      state.draft.channel_unbinds = [...unbindSet];
       found.item.bind_module = nextBind;
     } else {
       found.item[property] = value;
@@ -2238,6 +2283,13 @@
       if (state.previewAbort !== controller) return;
       state.diff = data.diff;
       state.diff.warnings = [...(data.diff.warnings || []), ...(data.warnings || [])];
+      const reviewedTargets = Array.isArray(data.deletion_review?.targets)
+        ? data.deletion_review.targets
+        : (Array.isArray(data.diff.summary?.delete_targets) ? data.diff.summary.delete_targets : []);
+      state.reviewedDeletions = reviewedTargets.map(item => ({
+        kind: String(item?.kind || ''),
+        id: String(item?.id || ''),
+      }));
       state.previewBusy = false;
       renderAll();
       if (openAfter) openDiffModal();
@@ -2289,7 +2341,7 @@
       [tr('diff_update'), Number(summary.update_roles || 0) + Number(summary.update_channels || 0) + Number(summary.update_overwrites || 0)],
       [tr('diff_reorder'), reorderTotal],
       [tr('diff_bind'), Number(Boolean(summary.bind_modules))],
-      [tr('diff_delete'), Number(summary.delete_roles || 0) + Number(summary.delete_channels || 0) + Number(summary.delete_categories || 0)],
+      [tr('diff_delete'), deleteCountFromSummary(summary)],
     ].filter(([, count]) => count > 0);
     chips.push([tr('eta'), `~${Math.ceil(Number(state.diff.eta_seconds || 0))}s`]);
     els.diffModalSummary.replaceChildren(...chips.map(([lbl, val]) => node('span', 'sb-diff-chip', `${lbl}: ${val}`)));
@@ -2316,12 +2368,15 @@
     });
     els.operationGroups.replaceChildren(...sections);
 
-    const hasDeletions = Boolean(summary.has_deletions);
-    els.deletionWarning.hidden = !hasDeletions;
-    els.confirmDeletions.checked = false;
     const rawTargets = Array.isArray(summary.delete_targets) && summary.delete_targets.length
       ? summary.delete_targets
       : operations.filter(item => operationGroup(item) === 'delete');
+    const hasDeletions = Boolean(
+      summary.has_deletions
+      || (summary.has_deletions === undefined && rawTargets.length && !summary.safe_mode)
+    );
+    els.deletionWarning.hidden = !hasDeletions;
+    els.confirmDeletions.checked = false;
     els.deletionTargets.replaceChildren(...rawTargets.map(item => node('li', '', typeof item === 'string' ? item : operationLabel(item))));
     els.applyConfirm.disabled = hasDeletions || (state.diff.errors || []).length > 0;
     openModal(els.diffModal);
@@ -2337,6 +2392,7 @@
         confirm_deletions: confirmDeletions,
         auto_bind_modules: els.autoBind.checked,
         send_guides: els.sendGuides.checked,
+        ...(Array.isArray(state.reviewedDeletions) ? { reviewed_deletions: state.reviewedDeletions } : {}),
       });
       const data = await request('/apply', {
         method: 'POST',
@@ -2350,6 +2406,12 @@
         closeModal(els.diffModal);
         attachJob(error.data.active_job);
         notify(tr('job_running'), 'info');
+      } else if (error.status === 409 && error.data?.error === 'deletion_preview_changed') {
+        closeModal(els.diffModal);
+        notify(tr('deletion_preview_changed'), 'error');
+        els.applyConfirm.disabled = false;
+        await previewDiff(true, false);
+        return;
       } else if (error.status === 403) {
         const errCode = error.data?.error;
         const detail = (error.data?.missing || error.data?.denied_flags || []).join(', ');
@@ -2412,13 +2474,20 @@
     return [];
   }
 
+  function jobHasPartialResult(job) {
+    return jobLogs(job).some(entry => entry && typeof entry === 'object' && entry.code === 'partial_result');
+  }
+
   function renderJob(job) {
     const total = Number(job.total_steps || 0);
     const completed = Number(job.completed_steps || 0);
     const percent = total ? Math.min(100, Math.round(completed * 100 / total)) : 0;
+    const partial = jobHasPartialResult(job);
     els.jobCode.textContent = `#${job.job_code || job.id}`;
-    els.jobStatus.textContent = tr(`status_${job.status}`, job.status);
-    els.jobStatus.className = `sb-job-status sb-job-${job.status}`;
+    els.jobStatus.textContent = partial && job.status === 'completed'
+      ? tr('status_partial')
+      : tr(`status_${job.status}`, job.status);
+    els.jobStatus.className = `sb-job-status sb-job-${job.status}${partial && job.status === 'completed' ? ' sb-job-partial' : ''}`;
     els.progressBar.style.width = `${percent}%`;
     els.progressText.textContent = `${completed} / ${total} (${percent}%)`;
     els.currentStep.textContent = job.current_step_label || '—';
@@ -2473,9 +2542,20 @@
       if (terminalStatuses.has(data.job.status)) {
         window.clearInterval(state.pollTimer); state.pollTimer = null;
         window.clearInterval(state.clockTimer); state.clockTimer = null;
-        if (data.job.status === 'completed') await loadTree(false, true);
-        state.activeJob = null;
-        renderAll();
+        const partial = jobHasPartialResult(data.job);
+        if (data.job.status === 'completed' && partial) {
+          // Deferred name/topic edits stay pending: keep the draft for comparison
+          // instead of replacing it with live state.
+          notify(tr('partial_job_notice'), 'warning');
+          state.diff = null;
+          state.activeJob = null;
+          renderAll();
+          schedulePreviewDiff(50);
+        } else {
+          if (data.job.status === 'completed') await loadTree(false, true);
+          state.activeJob = null;
+          renderAll();
+        }
       }
     } catch (error) {
       if (error.status === 404) {

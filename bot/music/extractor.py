@@ -832,7 +832,10 @@ def _extract_policy_sync(query, mode):
             return None, "primary"
         return _extract_sync(query, "compat"), "compat"
     info, used_mode = _extract_with_fallback(query, mode)
-    _note_primary_result(used_mode == "primary")
+    # Chỉ ghi nhận primary thành công khi thực sự có info hợp lệ ở primary.
+    # Mode opus thất bại trả (None, "primary") — không được coi là thành công
+    # và vẫn giữ nguyên quy tắc opus không chuyển sang compat.
+    _note_primary_result(bool(info) and used_mode == "primary")
     return info, used_mode
 
 

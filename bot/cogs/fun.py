@@ -176,13 +176,23 @@ class MarryView(discord.ui.View):
             return await interaction.response.send_message(
                 tr(self.s, "fun.marry_not_for_you"), ephemeral=True
             )
-        self.result = True
         self.stop()
-        # Create marriage
+        # Create marriage atomically; a pending proposal becomes invalid if either
+        # side married someone else in the meantime.
         try:
-            await async_create_marriage(
+            marriage_id = await async_create_marriage(
                 str(interaction.guild.id), str(self.proposer.id), str(self.target.id)
             )
+        except Exception:
+            return await interaction.response.send_message(
+                tr(self.s, "common.error_occurred"), ephemeral=True
+            )
+        if not marriage_id:
+            return await interaction.response.send_message(
+                tr(self.s, "fun.marry_proposal_invalid"), ephemeral=True
+            )
+        self.result = True
+        try:
             embed = discord.Embed(
                 description=tr(self.s, "fun.marry_accepted",
                                user1=self.proposer.mention, user2=self.target.mention),

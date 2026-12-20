@@ -51,6 +51,55 @@ def parse_duration(duration_str: str) -> int:
     return 0
 
 
+DISCORD_MESSAGE_LIMIT = 2000
+DISCORD_EMBED_DESCRIPTION_LIMIT = 4096
+
+
+def _is_permanent_delivery_error(exc: Exception) -> bool:
+    """Content/payload errors will fail again on retry; rate limits/network are transient."""
+    invalid_arg = getattr(discord, "InvalidArgument", None)
+    if invalid_arg is not None and isinstance(exc, invalid_arg):
+        return True
+    if isinstance(exc, discord.HTTPException):
+        return getattr(exc, "status", None) == 400
+    return False
+
+
+def _format_winners_mentions(winners: list, settings: dict, max_chars: int) -> str | None:
+    """Join winner mentions, truncating with a localized '+N more' suffix."""
+    if not winners:
+        return None
+    mentions = [f"<@{w}>" for w in winners]
+    max_chars = max(1, int(max_chars))
+    full = ", ".join(mentions)
+    if len(full) <= max_chars:
+        return full
+
+    parts = []
+    used = 0
+    for idx, mention in enumerate(mentions):
+        omitted_if_added = len(mentions) - (idx + 1)
+        sep = ", " if parts else ""
+        suffix = (
+            ", " + tr(settings, "giveaway.more_winners", count=omitted_if_added)
+            if omitted_if_added else ""
+        )
+        if used + len(sep) + len(mention) + len(suffix) > max_chars:
+            break
+        parts.append(mention)
+        used += len(sep) + len(mention)
+
+    omitted = len(mentions) - len(parts)
+    if not omitted:
+        return ", ".join(parts) if parts else full[:max_chars]
+    suffix = tr(settings, "giveaway.more_winners", count=omitted)
+    while parts and len(", ".join(parts)) + len(", ") + len(suffix) > max_chars:
+        parts.pop()
+    if parts:
+        return ", ".join(parts) + ", " + suffix
+    return suffix[:max_chars]
+
+
 def _build_giveaway_embed(
     prize: str,
     winners: int,
@@ -108,6 +157,9 @@ def _build_giveaway_embed(
             description="\n".join(top_lines) + "\n\n" + "\n".join(bottom_lines),
             color=color
         )
+
+    if len(embed.description or "") > DISCORD_EMBED_DESCRIPTION_LIMIT:
+        embed.description = embed.description[:DISCORD_EMBED_DESCRIPTION_LIMIT - 1] + "…"
 
     if os.path.isfile(BANNER_PATH):
         embed.set_image(url="attachment://giveaway_banner.png")
@@ -328,10 +380,16 @@ class Giveaway(commands.Cog):
             return
         try:
             await self._deliver_giveaway(gw)
-        except Exception:
+        except Exception as exc:
             import logging
-            logging.getLogger(__name__).warning("Giveaway %s delivery failed; retry pending", gw["message_id"], exc_info=True)
-            await async_finish_giveaway_delivery(gw["message_id"], gw["delivery_token"], success=False)
+            logger = logging.getLogger(__name__)
+            permanent = _is_permanent_delivery_error(exc)
+            if permanent:
+                logger.error("Giveaway %s delivery rejected as invalid content; not retrying", gw["message_id"], exc_info=True)
+            else:
+                logger.warning("Giveaway %s delivery failed; retry pending", gw["message_id"], exc_info=True)
+            # Content errors stop retrying (avoid infinite lease loop); transient errors release the lease for retry.
+            await async_finish_giveaway_delivery(gw["message_id"], gw["delivery_token"], success=permanent)
         else:
             await async_finish_giveaway_delivery(gw["message_id"], gw["delivery_token"])
 
@@ -345,7 +403,8 @@ class Giveaway(commands.Cog):
         participants = json.loads(gw["participants_json"])
         winners = json.loads(gw["winners_json"])
 
-        winners_mentions = ", ".join([f"<@{w}>" for w in winners]) if winners else None
+        # Bound the embed winners list so its description never exceeds Discord's limit.
+        winners_text = _format_winners_mentions(winners, s, DISCORD_EMBED_DESCRIPTION_LIMIT // 2) if winners else None
 
         embed = _build_giveaway_embed(
             prize=gw["prize"],
@@ -356,14 +415,20 @@ class Giveaway(commands.Cog):
             req_role_id=gw.get("req_role_id"),
             settings=s,
             is_ended=True,
-            winners_mentions=winners_mentions
+            winners_mentions=winners_text
         )
 
         ended_label = tr(s, "giveaway.btn_ended") if tr(s, "giveaway.btn_ended") != "giveaway.btn_ended" else tr(s, "giveaway.da_ket_thuc")
         await msg.edit(embed=embed, view=DisabledJoinView(label=ended_label))
 
         if winners:
-            await channel.send(tr(s, "giveaway.congrats", winners=winners_mentions, prize=gw['prize'], url=msg.jump_url))
+            empty_text = tr(s, "giveaway.congrats", winners="", prize=gw['prize'], url=msg.jump_url)
+            mention_budget = max(100, DISCORD_MESSAGE_LIMIT - len(empty_text) - 10)
+            congrats_winners = _format_winners_mentions(winners, s, mention_budget) or winners_text
+            congrats_text = tr(s, "giveaway.congrats", winners=congrats_winners, prize=gw['prize'], url=msg.jump_url)
+            if len(congrats_text) > DISCORD_MESSAGE_LIMIT:
+                congrats_text = congrats_text[:DISCORD_MESSAGE_LIMIT - 1] + "…"
+            await channel.send(congrats_text)
         else:
             await channel.send(tr(s, "giveaway.ended_empty", prize=gw['prize'], url=msg.jump_url))
 

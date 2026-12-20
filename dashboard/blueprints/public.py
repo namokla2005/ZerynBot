@@ -16,7 +16,7 @@ import secrets
 import time as _time
 from datetime import datetime, timezone
 
-from flask import Blueprint, flash, jsonify, redirect, render_template, request, session, url_for
+from flask import Blueprint, flash, get_flashed_messages, jsonify, redirect, render_template, request, session, url_for
 
 import config
 from i18n import i18n as i18n_manager
@@ -52,15 +52,36 @@ def tos():
 def privacy():
     return render_template("privacy.html")
 
+def _login_lang() -> str:
+    return session.get("ui_lang", "vi")
+
+
+def _flash_login_error(key: str) -> None:
+    flash(i18n_manager.translate(_login_lang(), key), "error")
+
+
 @bp.route("/login")
 @limiter.limit("20/minute")
 def login():
     if "user" in session:
         return redirect(url_for("guild.home"))
+    ui_lang = _login_lang()
+    login_errors = []
+    for category, message in get_flashed_messages(with_categories=True):
+        # web_helpers._expire_session flashes a fixed Vietnamese sentence before
+        # redirecting here; translate it for the current UI language.
+        if category == "error" and message == "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.":
+            message = i18n_manager.translate(ui_lang, "login.error_session_expired")
+        login_errors.append((category, message))
     # Sinh state chống Login CSRF — phải khớp khi Discord redirect về /callback
     state = secrets.token_urlsafe(32)
     session["oauth_state"] = state
-    return render_template("login.html", oauth_url=get_oauth2_url(state=state))
+    return render_template(
+        "login.html",
+        oauth_url=get_oauth2_url(state=state),
+        login_errors=login_errors,
+    )
+
 
 @bp.route("/callback")
 @limiter.limit("30/minute")
@@ -68,15 +89,23 @@ def callback():
     # P0.2: bắt buộc kiểm tra state chống CSRF cho OAuth flow
     expected_state = session.pop("oauth_state", None)
     returned_state = request.args.get("state")
+
+    # Người dùng bấm "Huỷ" trên trang xác thực Discord → Discord trả ?error=...
+    oauth_error = request.args.get("error")
+    if oauth_error:
+        logger_key = "login.error_cancelled" if oauth_error == "access_denied" else "login.error_oauth_failed"
+        _flash_login_error(logger_key)
+        return redirect(url_for("public.login"))
+
     if not expected_state or not returned_state or not secrets.compare_digest(
         str(expected_state), str(returned_state)
     ):
-        flash("⛔ Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Vui lòng thử lại.", "error")
+        _flash_login_error("login.error_session_expired")
         return redirect(url_for("public.login"))
 
     code = request.args.get("code")
     if not code:
-        flash("Đăng nhập thất bại — không nhận được code.", "error")
+        _flash_login_error("login.error_oauth_failed")
         return redirect(url_for("public.login"))
     try:
         token_data   = exchange_code(code)
@@ -92,8 +121,13 @@ def callback():
         session["guilds"]       = guilds
         session["guilds_fetched_at"] = _time.time()
         session["avatar"]       = get_avatar_url(user)
-    except Exception as e:
-        flash(f"Đăng nhập thất bại: {e}", "error")
+    except Exception:
+        # Không đưa nội dung ngoại lệ thô (có thể chứa token/URL nội bộ) lên trang.
+        import logging
+        logging.getLogger("BotV2.Dashboard").warning(
+            "Đăng nhập Discord OAuth thất bại", exc_info=True
+        )
+        _flash_login_error("login.error_oauth_failed")
         return redirect(url_for("public.login"))
     return redirect(url_for("guild.home"))
 

@@ -129,6 +129,10 @@ STALL_CHECK_SECONDS = max(1.0, float(os.getenv("MUSIC_STALL_CHECK_INTERVAL", "5"
 # Trần thời gian chờ `source.cleanup()` (nó join tiến trình ffmpeg con). cleanup kẹt sẽ
 # giữ `_recovering=True` vĩnh viễn và vô hiệu hóa toàn bộ recovery của player.
 STALL_CLEANUP_TIMEOUT_SECONDS = max(1.0, float(os.getenv("MUSIC_STALL_CLEANUP_TIMEOUT", "5")))
+# Thời hạn chờ after-callback sau khi /skip gọi vc.stop(). Nếu source.read() đang kẹt
+# thì audio thread không bao giờ trả callback; quá hạn phải tự vô hiệu hóa nguồn cũ
+# và chuyển bài thay vì để hàng chờ đứng vĩnh viễn.
+SKIP_CALLBACK_TIMEOUT_SECONDS = max(0.5, float(os.getenv("MUSIC_SKIP_CALLBACK_TIMEOUT", "3")))
 AUDIO_FRAME_SECONDS = 0.02  # discord.py đọc từng frame 3840 byte = 20ms audio
 # Bài "chết tức thì": stream EOF sau < 5s (duration=None nên is_premature không bắt).
 FAST_FAIL_SECONDS = 5

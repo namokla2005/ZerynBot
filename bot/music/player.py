@@ -38,6 +38,7 @@ from .config import (
     STALL_CHECK_SECONDS,
     STALL_CLEANUP_TIMEOUT_SECONDS,
     STALL_TIMEOUT_SECONDS,
+    SKIP_CALLBACK_TIMEOUT_SECONDS,
     _lower_process_priority,
     get_ffmpeg_before,
     load_opus_library,
@@ -159,6 +160,8 @@ class MusicPlayer:
         self._preload_workers : set[asyncio.Task] = set()
         self._stop_task : asyncio.Task | None = None
         self._is_stopping = False
+        self._skip_guard = None  # Task/Future chờ after-callback sau khi skip
+        self._playlist_load_seq : int = 0  # tăng khi clear để hủy loader playlist cũ
         self._using_opus_copy = False
         self._audio_clock_bound = False
         self._inactivity_task : asyncio.Task | None = None
@@ -630,13 +633,10 @@ class MusicPlayer:
 
         if error:
             log.warning(f"[Music] Player error: {error}")
-            self._consecutive_errors += 1
-            if self._consecutive_errors >= 3:
-                log.error(f"[Music] Gặp {self._consecutive_errors} lỗi phát nhạc liên tiếp, dừng autoplay để chống lặp.")
-                self._consecutive_errors = 0
-                self.autoplay = False
-                await self._on_queue_empty()
-                return
+            # Một đường xử lý lỗi duy nhất: tăng bộ đếm, tắt autoplay tại ngưỡng,
+            # vẫn dispatch bài hữu hạn kế tiếp nếu còn trong hàng chờ.
+            await self._report_play_failure(track, "music.cannot_decode")
+            return
         else:
             self._consecutive_errors = 0
 
@@ -672,7 +672,17 @@ class MusicPlayer:
     def _dispatch_next(self):
         """Dispatch bài tiếp theo an toàn (hỗ trợ gọi đồng bộ từ bên ngoài)."""
         loop = self._get_loop()
-        asyncio.run_coroutine_threadsafe(self._dispatch_next_async(), loop)
+        if not loop or loop.is_closed():
+            return
+        try:
+            running = asyncio.get_running_loop()
+        except RuntimeError:
+            running = None
+        if running is loop:
+            # Cùng event loop: task mới chỉ chạy sau khi caller nhả _play_lock.
+            loop.create_task(self._dispatch_next_async())
+        else:
+            asyncio.run_coroutine_threadsafe(self._dispatch_next_async(), loop)
 
     async def _dispatch_next_async(self):
         """Dispatch bài tiếp theo bất đồng bộ trực tiếp trên event loop."""
@@ -772,12 +782,15 @@ class MusicPlayer:
             await self._on_queue_empty()
             return
         last_track = self.current
+        seq = self._play_seq
+        autoplay_at_start = bool(self.autoplay)
         curr_id = ""
         if last_track.url:
             m = re.search(r"(?:v=|\/|vi=)([0-9A-Za-z_-]{11})(?:[&?]|$|\/)", last_track.url)
             if m:
                 curr_id = m.group(1)
 
+        related_info = None
         try:
             # Shared extractor capacity stays occupied until the real worker exits,
             # even when this caller times out or is cancelled. No nested semaphore.
@@ -792,27 +805,66 @@ class MusicPlayer:
                 ),
                 timeout=20.0,
             )
-            if related_info:
-                # Đảm bảo stream_url luôn None để _play() giải mã stream audio đầy đủ
-                related_info.pop("stream_url", None)
-                bot_user = getattr(self.vc, "client", None)
-                requester = bot_user.user if (bot_user and hasattr(bot_user, "user")) else None
-                new_track = Track(related_info, requester=requester)
-                new_track.stream_url = None
-                if self.text_channel:
-                    try:
-                        await self.text_channel.send(
-                            tr(await self.gs(), "music.autoplay_tu_dong_phat", title=new_track.title, url=new_track.url),
-                            delete_after=10
-                        )
-                    except Exception:
-                        pass
-                await self._play(new_track)
-                return
         except Exception as e:
             log.warning(f"[Music] Autoplay error: {e}")
 
+        def _stale() -> bool:
+            return bool(
+                self._manual_stopped or self._play_seq != seq
+                or self.current is not last_track
+            )
+
+        # Kết quả tìm kiếm tới muộn (kể cả rỗng/lỗi) phải bị bỏ nếu bài đã đổi.
+        if _stale():
+            log.debug("[Music] Bỏ kết quả autoplay cũ (bài hiện tại hoặc thế hệ phát đã đổi)")
+            return
+        if autoplay_at_start and not self.autoplay:
+            # Người dùng chỉ tắt autoplay trong lúc đang tìm: xử lý hết hàng đúng một lần.
+            await self._finish_autoplay_empty(seq, last_track)
+            return
+
+        if related_info:
+            # Đảm bảo stream_url luôn None để _play() giải mã stream audio đầy đủ
+            related_info.pop("stream_url", None)
+            bot_user = getattr(self.vc, "client", None)
+            requester = bot_user.user if (bot_user and hasattr(bot_user, "user")) else None
+            new_track = Track(related_info, requester=requester)
+            new_track.stream_url = None
+            if _stale():
+                log.debug("[Music] Bỏ kết quả autoplay cũ trước khi thay nguồn")
+                return
+            played = await self._play(
+                new_track,
+                _autoplay_guard=(seq, last_track, autoplay_at_start),
+            )
+            if played is False:
+                if self._manual_stopped:
+                    return
+                if self._play_seq == seq and self.current is last_track and not self.autoplay:
+                    await self._finish_autoplay_empty(seq, last_track)
+                return
+            if self.text_channel:
+                try:
+                    await self.text_channel.send(
+                        tr(await self.gs(), "music.autoplay_tu_dong_phat", title=new_track.title, url=new_track.url),
+                        delete_after=10
+                    )
+                except Exception:
+                    pass
+            return
+
         # Fallback nếu không tìm thấy bài liên quan
+        if _stale():
+            return
+        await self._finish_autoplay_empty(seq, last_track)
+
+    async def _finish_autoplay_empty(self, seq: int, last_track: Track):
+        """Kết thúc autoplay đúng một lần, chỉ khi vẫn sở hữu đúng lượt phát hiện tại."""
+        if self._manual_stopped or self._play_seq != seq or self.current is not last_track:
+            return
+        if self.queue:
+            await self._dispatch_next_async()
+            return
         self.current = None
         await self._on_queue_empty()
 
@@ -848,9 +900,12 @@ class MusicPlayer:
         """Báo cáo lỗi phát bài hát lên text channel và chuyển sang bài kế tiếp một cách an toàn."""
         self._consecutive_errors += 1
         if self._consecutive_errors >= 3:
+            log.error("[Music] Gặp 3 lỗi phát nhạc liên tiếp, tắt autoplay để chống lặp.")
             self._consecutive_errors = 0
             self.autoplay = False
-            await self._on_queue_empty()
+            # Không gọi _on_queue_empty khi hàng chờ còn bài hữu hạn: phải dispatch
+            # bài kế tiếp (ngoài _play_lock) để bộ đếm tự rời không bị vô hiệu.
+            self._dispatch_next()
             return
 
         if self.text_channel:
@@ -882,7 +937,7 @@ class MusicPlayer:
             log.debug("[Music] source_cleanup_failed guild=%s type=%s", self.guild.id, type(exc).__name__)
         return False
 
-    async def _play(self, track: Track, seek_offset: int = 0) -> bool:
+    async def _play(self, track: Track, seek_offset: int = 0, _autoplay_guard=None) -> bool:
         # Capture new-listen intent before waiting for the lock: concurrent force
         # requests must not merge. Seek/recovery reuse only this track's occurrence.
         token = self._next_occurrence
@@ -895,6 +950,16 @@ class MusicPlayer:
                 return False
             if self._manual_stopped or self._skipped:
                 return False
+            if _autoplay_guard is not None:
+                expect_seq, expect_track, require_autoplay = _autoplay_guard
+                if (
+                    self._play_seq != expect_seq
+                    or self.current is not expect_track
+                    or (require_autoplay and not self.autoplay)
+                ):
+                    log.debug("[Music] Bỏ nguồn autoplay cũ ngay trong khóa _play")
+                    return False
+            self._cancel_skip_guard()
 
             # Bất kỳ lượt phát mới nào cũng vô hiệu hoá recovery cũ đang ngủ.
             self._play_seq += 1
@@ -1095,10 +1160,76 @@ class MusicPlayer:
         self._schedule_preload()
         return True
 
+    def _cancel_skip_guard(self):
+        handle = self._skip_guard
+        self._skip_guard = None
+        if handle is None or handle.done():
+            return
+        try:
+            if handle is asyncio.current_task():
+                return
+        except RuntimeError:
+            pass
+        try:
+            handle.cancel()
+        except Exception:
+            pass
+
+    def _schedule_skip_guard(self, source, seq: int):
+        """Chờ after-callback sau skip; quá hạn thì vô hiệu hóa nguồn cũ và chuyển bài."""
+        self._cancel_skip_guard()
+        loop = self._get_loop()
+        if not loop or loop.is_closed():
+            return
+        try:
+            running = asyncio.get_running_loop()
+        except RuntimeError:
+            running = None
+        coro = self._skip_callback_watchdog(source, seq)
+        try:
+            if running is loop:
+                self._skip_guard = loop.create_task(coro)
+            else:
+                self._skip_guard = asyncio.run_coroutine_threadsafe(coro, loop)
+        except Exception:
+            coro.close()
+            log.debug("[Music] Không schedule được skip callback guard")
+
+    async def _skip_callback_watchdog(self, source, seq: int):
+        try:
+            await asyncio.sleep(SKIP_CALLBACK_TIMEOUT_SECONDS)
+            if self._manual_stopped or seq != self._play_seq or not self._skipped:
+                return
+            if source is not None and self._active_source not in (None, source):
+                return
+            log.warning(
+                "[Music] after-callback sau /skip không về trong %.1fs (nguồn kẹt đọc) — "
+                "vô hiệu hóa nguồn cũ và chuyển bài.",
+                SKIP_CALLBACK_TIMEOUT_SECONDS,
+            )
+            # Vô hiệu hóa nguồn cũ trước khi dọn để callback tới muộn bị bỏ qua,
+            # và tiêu cờ _skipped để không ai dispatch lần thứ hai.
+            self._active_source = None
+            self._skipped = False
+            self._cancel_stall_watchdog()
+            if source is not None:
+                await self._cleanup_source(source)
+            if self._manual_stopped or seq != self._play_seq:
+                return
+            if not self.vc or not self.vc.is_connected():
+                return
+            await self._dispatch_next_async()
+        except asyncio.CancelledError:
+            pass
+        except Exception as e:
+            log.error(f"[Music] Lỗi trong skip callback guard: {e}")
+
     def skip(self):
         self._is_reconnecting = False
         self._play_seq += 1
+        seq = self._play_seq
         self._pending_end = None
+        self._cancel_skip_guard()
         cog = getattr(self, "cog", None)
         if cog and hasattr(cog, "_cancel_reconnect_task"):
             try:
@@ -1106,8 +1237,15 @@ class MusicPlayer:
             except Exception:
                 pass
         if self.vc and (self.vc.is_playing() or self.vc.is_paused()):
+            source = self._active_source
             self._skipped = True
-            self.vc.stop()
+            try:
+                self.vc.stop()
+            except Exception as e:
+                log.debug(f"[Music] skip vc.stop error: {e}")
+            # Nếu audio thread đang kẹt trong source.read(), after-callback sẽ không
+            # bao giờ về. Đặt hạn chờ gắn với nguồn + thế hệ phát này.
+            self._schedule_skip_guard(source, seq)
             return
         # Không có bài nào đang phát → after-callback sẽ KHÔNG bao giờ tới để tiêu cờ
         # `_skipped`. Nếu cứ set cờ ở đây thì mọi `_play()` sau đó bị chặn ngay ở đầu
@@ -1140,9 +1278,20 @@ class MusicPlayer:
 
     def clear_queue(self) -> int:
         """Dọn hàng đợi tại chỗ, trả về số bài đã xóa."""
+        # Phiên nạp playlist đang chạy phải bị hủy: loader kiểm tra số này trước
+        # mỗi lần thêm, kể cả khi task nền chưa kịp bắt đầu.
+        self._playlist_load_seq += 1
         cnt = len(self.queue)
         del self.queue[:]
         return cnt
+
+    def begin_playlist_load(self) -> int:
+        """Bắt đầu một phiên nạp playlist mới cho player này."""
+        self._playlist_load_seq += 1
+        return self._playlist_load_seq
+
+    def playlist_load_valid(self, token) -> bool:
+        return token is None or token == self._playlist_load_seq
 
     def truncate_queue_to(self, position: int) -> Track | None:
         """/jump: bỏ các bài đứng trước vị trí `position` (1-based), giữ nguyên list object."""
@@ -1209,17 +1358,27 @@ class MusicPlayer:
             if await self._honour_pending_skip():
                 return
 
-            target_track = self.current
-            if not target_track:
-                return
-
-            # Cập nhật self.vc từ guild nếu instance cũ bị stale
+            # Nhận voice client hiện hành TRƯỚC khi kiểm current: sau reconnect,
+            # self.vc có thể là instance cũ đã ngắt trong khi guild đã có client mới.
             g_vc = self.guild.voice_client
             if g_vc and g_vc.is_connected():
                 self.vc = g_vc
 
             if not self.vc or not self.vc.is_connected():
                 log.warning(f"[Music] Không thể resume: vc chưa kết nối tại guild {self.guild.id}")
+                return
+
+            target_track = self.current
+            if not target_track:
+                # Bài đầu tiên được thêm trong lúc reconnect chỉ nằm trong queue,
+                # chưa có current. Dispatch một lần khi kết nối đã sẵn sàng và task
+                # vẫn là chủ sở hữu phiên reconnect hiện tại.
+                if self.queue:
+                    if registry is not None and registry.get(self.guild.id) is not owner:
+                        return
+                    if self._manual_stopped or self._play_seq != seq:
+                        return
+                    await self._dispatch_next_async()
                 return
 
             if self.vc.is_playing():
@@ -1296,6 +1455,7 @@ class MusicPlayer:
             self._pending_end = None
             self._active_source = None
             self._using_opus_copy = False
+            self._cancel_skip_guard()
             # stop runs in its own shielded task; do not cancel the originating task.
             if self._inactivity_task is caller:
                 self._inactivity_task = None

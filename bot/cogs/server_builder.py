@@ -148,6 +148,8 @@ RENAME_WINDOW_LIMIT = 2
 MAX_STEP_LOGS = 100
 PROGRESS_FLUSH_INTERVAL = 0.4
 EXPECTED_DELETE_TTL = 30.0
+STARTUP_RECOVERY_RETRY_SECONDS = 2.0
+_CHANNEL_BIND_FIELDS = frozenset({"welcome", "verify", "bot_logs"})
 _ROLE_MUTATION_OPS = frozenset(
     {"create_role", "update_role", "bulk_reorder_roles", "delete_role"}
 )
@@ -421,6 +423,13 @@ def _update_primary_role_list(
     return [new_role_id]
 
 
+def _binding_present(value: Any) -> bool:
+    if value is None or isinstance(value, bool):
+        return False
+    token = str(value).strip()
+    return bool(token) and token.lower() not in {"none", "null", "undefined"}
+
+
 def _is_default_role(guild: Any, role: Any) -> bool:
     if role is None:
         return False
@@ -444,6 +453,7 @@ class ServerBuilder(commands.Cog, name="ServerBuilder"):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
         self._stale_recovered = False
+        self._recovery_lock = asyncio.Lock()
         self._guild_locks: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
         self._rename_history: defaultdict[str, deque[float]] = defaultdict(deque)
         self.worker_loop.start()
@@ -465,24 +475,43 @@ class ServerBuilder(commands.Cog, name="ServerBuilder"):
         )
         return bool(await helper(job_id)) if helper is not None else False
 
-    @commands.Cog.listener()
-    async def on_ready(self) -> None:
-        if self._stale_recovered:
-            return
-        self._stale_recovered = True
+    async def _attempt_stale_recovery(self) -> bool:
+        if getattr(self, "_stale_recovered", False):
+            return True
         helper = _get_db_helper(
             "async_fail_stale_server_builder_jobs", async_fail_stale_server_builder_jobs
         )
-        if helper is not None:
-            try:
-                recovered = await helper()
-                if recovered:
-                    logger.info("[ServerBuilder] Marked %d stale job(s) failed on startup", recovered)
-            except Exception as exc:
-                logger.warning("[ServerBuilder] Stale job recovery failed: %s", exc)
+        if helper is None:
+            self._stale_recovered = True
+            return True
+        try:
+            recovered = await helper()
+        except Exception as exc:
+            logger.warning("[ServerBuilder] Stale job recovery failed: %s", exc)
+            return False
+        if recovered:
+            logger.info("[ServerBuilder] Marked %d stale job(s) failed on startup", recovered)
+        self._stale_recovered = True
+        return True
+
+    async def _recover_stale_jobs(self) -> bool:
+        lock = getattr(self, "_recovery_lock", None)
+        if lock is None:
+            return await self._attempt_stale_recovery()
+        async with lock:
+            return await self._attempt_stale_recovery()
+
+    @commands.Cog.listener()
+    async def on_ready(self) -> None:
+        if getattr(self, "_stale_recovered", False):
+            return
+        await self._recover_stale_jobs()
 
     @tasks.loop(seconds=2.0)
     async def worker_loop(self) -> None:
+        # Never claim a new job until startup stale-job recovery succeeded.
+        if not getattr(self, "_stale_recovered", False):
+            return
         try:
             claim = _get_db_helper(
                 "async_claim_next_server_builder_job", async_claim_next_server_builder_job
@@ -501,6 +530,16 @@ class ServerBuilder(commands.Cog, name="ServerBuilder"):
     @worker_loop.before_loop
     async def before_worker_loop(self) -> None:
         await self.bot.wait_until_ready()
+        attempt = 0
+        while not getattr(self, "_stale_recovered", False):
+            if await self._recover_stale_jobs():
+                break
+            attempt += 1
+            delay = min(STARTUP_RECOVERY_RETRY_SECONDS * attempt, 30.0)
+            logger.warning(
+                "[ServerBuilder] Startup recovery retry #%d in %.1fs", attempt, delay
+            )
+            await asyncio.sleep(delay)
 
     async def _rest_call(
         self,
@@ -1679,16 +1718,24 @@ class ServerBuilder(commands.Cog, name="ServerBuilder"):
             while history and (now - history[0]) >= RENAME_WINDOW_SECONDS:
                 history.popleft()
 
-            has_limited_edit = ("name" in edit) or ("topic" in edit)
+            has_limited_edit = (("name" in edit) or ("topic" in edit))
             if has_limited_edit and len(history) >= RENAME_WINDOW_LIMIT:
-                edit.pop("name", None)
-                edit.pop("topic", None)
+                skipped_fields: dict[str, Any] = {}
+                for field_name in ("name", "topic"):
+                    if field_name in edit:
+                        skipped_fields[field_name] = edit.pop(field_name)
+                retry_at = float(history[0] + RENAME_WINDOW_SECONDS) if history else now
                 logs.append(
                     {
                         "level": "warning",
+                        "code": "channel_edit_deferred",
+                        "channel_id": ch_key,
+                        "fields": skipped_fields,
+                        "retry_at": retry_at,
                         "message": (
                             f"Skipped/deferred without retry (2-in-10m / 2-edits-per-10m limit) "
-                            f"name/topic update on '{getattr(channel, 'name', ch_key)}'"
+                            f"name/topic update on '{getattr(channel, 'name', ch_key)}'; "
+                            f"retry_after={retry_at:.0f}"
                         ),
                     }
                 )
@@ -1948,6 +1995,7 @@ class ServerBuilder(commands.Cog, name="ServerBuilder"):
         resolved: dict[str, Any] = {}
         resolved_roles: dict[str, Any] = {}
         role_unbinds: set[str] = set()
+        channel_unbinds: set[str] = set()
         for key, value in bindings.items():
             norm_role_key = normalize_role_bind_module(key)
             if norm_role_key is not None:
@@ -1965,7 +2013,11 @@ class ServerBuilder(commands.Cog, name="ServerBuilder"):
                 role_unbinds.discard(norm_role_key)
                 continue
 
-            if not value or str(value).strip().lower() in {"none", "null", "undefined"}:
+            if value is None or str(value).strip().lower() in {"", "none", "null", "undefined"}:
+                channel_key = str(key).strip()
+                if channel_key in _CHANNEL_BIND_FIELDS:
+                    channel_unbinds.add(channel_key)
+                    resolved.pop(channel_key, None)
                 continue
             channel = self._owned_channel(guild, value, id_map)
             if channel is None:
@@ -1973,12 +2025,15 @@ class ServerBuilder(commands.Cog, name="ServerBuilder"):
                     {"level": "warning", "message": f"Binding target not found for {key}"}
                 )
                 continue
-            resolved[key] = channel
+            resolved[str(key).strip()] = channel
+            channel_unbinds.discard(str(key).strip())
 
         if auto_bind:
             guild_fields: dict[str, Any] = {}
             if "welcome" in resolved:
                 guild_fields["welcome_channel_id"] = str(resolved["welcome"].id)
+            elif "welcome" in channel_unbinds:
+                guild_fields["welcome_channel_id"] = None
             if "autoroles_user" in resolved_roles or "autoroles_user" in role_unbinds:
                 curr_gs = await asyncio.to_thread(get_guild_settings, guild_id)
                 new_ar_id = (
@@ -1996,10 +2051,21 @@ class ServerBuilder(commands.Cog, name="ServerBuilder"):
                     guild_fields["autoroles_enabled"] = 0
             if guild_fields:
                 await asyncio.to_thread(upsert_guild, guild_id, **guild_fields)
+            if "welcome" in channel_unbinds:
+                verified_gs = await asyncio.to_thread(get_guild_settings, guild_id) or {}
+                if _binding_present(verified_gs.get("welcome_channel_id")):
+                    logs.append(
+                        {
+                            "level": "warning",
+                            "message": "Unbind welcome: read-back still shows welcome_channel_id set",
+                        }
+                    )
 
             verify_fields: dict[str, Any] = {}
             if "verify" in resolved:
                 verify_fields["channel_id"] = str(resolved["verify"].id)
+            elif "verify" in channel_unbinds:
+                verify_fields["channel_id"] = None
             if "verify_verified" in resolved_roles:
                 verify_fields["verified_role_id"] = str(resolved_roles["verify_verified"].id)
             elif "verify_verified" in role_unbinds:
@@ -2010,14 +2076,30 @@ class ServerBuilder(commands.Cog, name="ServerBuilder"):
                 verify_fields["pending_role_id"] = None
             if verify_fields:
                 await async_upsert_verify_settings(guild_id, **verify_fields)
+            if "verify" in channel_unbinds:
+                verified_vs = await async_get_verify_settings(guild_id) or {}
+                if _binding_present(verified_vs.get("channel_id")):
+                    logs.append(
+                        {
+                            "level": "warning",
+                            "message": "Unbind verify: read-back still shows channel_id set",
+                        }
+                    )
 
             automod_fields: dict[str, Any] = {}
+            bot_logs_unbind = "bot_logs" in channel_unbinds
             if "bot_logs" in resolved:
                 channel_id = str(resolved["bot_logs"].id)
                 automod_fields["log_channel_id"] = channel_id
                 logger_settings = await asyncio.to_thread(get_logger_settings, guild_id)
                 logger_settings = dict(logger_settings or {})
                 logger_settings["log_channel_id"] = channel_id
+                await asyncio.to_thread(set_logger_settings, guild_id, logger_settings)
+            elif bot_logs_unbind:
+                automod_fields["log_channel_id"] = None
+                logger_settings = await asyncio.to_thread(get_logger_settings, guild_id)
+                logger_settings = dict(logger_settings or {})
+                logger_settings["log_channel_id"] = None
                 await asyncio.to_thread(set_logger_settings, guild_id, logger_settings)
             if "automod_immune" in resolved_roles or "automod_immune" in role_unbinds:
                 curr_am = await asyncio.to_thread(get_automod_settings, guild_id)
@@ -2031,6 +2113,23 @@ class ServerBuilder(commands.Cog, name="ServerBuilder"):
                 )
             if automod_fields:
                 await asyncio.to_thread(upsert_automod_settings, guild_id, **automod_fields)
+            if bot_logs_unbind:
+                verified_am = await asyncio.to_thread(get_automod_settings, guild_id) or {}
+                verified_ls = await asyncio.to_thread(get_logger_settings, guild_id) or {}
+                if _binding_present(verified_am.get("log_channel_id")):
+                    logs.append(
+                        {
+                            "level": "warning",
+                            "message": "Unbind bot_logs: read-back still shows automod log_channel_id set",
+                        }
+                    )
+                if _binding_present(verified_ls.get("log_channel_id")):
+                    logs.append(
+                        {
+                            "level": "warning",
+                            "message": "Unbind bot_logs: read-back still shows logger log_channel_id set",
+                        }
+                    )
 
         if send_guides and "music" in resolved:
             gs = await async_get_guild_settings(guild_id)
@@ -2099,6 +2198,9 @@ class ServerBuilder(commands.Cog, name="ServerBuilder"):
             item for item in raw_ops if item.get("op") == "bind_modules"
         ]
         has_bulk_role_reorder = any(item.get("op") == "bulk_reorder_roles" for item in operations)
+        has_binding_delta = isinstance(plan, dict) and "binding_changes" in plan
+        plan_binding_changes = plan.get("binding_changes") if has_binding_delta else None
+        deferred_edits: list[dict[str, Any]] = []
 
         completed = int(job.get("completed_steps") or 0)
         failed = int(job.get("failed_steps") or 0)
@@ -2170,6 +2272,7 @@ class ServerBuilder(commands.Cog, name="ServerBuilder"):
                     raise _JobCancelled
 
                 op_name = operation.get("op")
+                log_start = len(logs)
                 if (
                     pending_role is None
                     and verify_enabled
@@ -2199,11 +2302,22 @@ class ServerBuilder(commands.Cog, name="ServerBuilder"):
 
                     if op_name == "bind_modules":
                         merged_bindings: dict[str, Any] = {}
-                        if isinstance(plan_bindings, dict):
-                            merged_bindings.update(plan_bindings)
-                        merged_bindings.update(discovered_bindings)
-                        if isinstance(operation.get("bindings"), dict):
-                            merged_bindings.update(operation["bindings"])
+                        if has_binding_delta:
+                            if isinstance(plan_binding_changes, dict):
+                                merged_bindings.update(plan_binding_changes)
+                            merged_bindings.update(discovered_bindings)
+                            if isinstance(operation.get("changes"), dict):
+                                merged_bindings.update(operation["changes"])
+                            elif isinstance(operation.get("bindings"), dict):
+                                merged_bindings.update(operation["bindings"])
+                        else:
+                            # Legacy jobs predate explicit binding deltas: keep old
+                            # full-binding fallback behavior for them only.
+                            if isinstance(plan_bindings, dict):
+                                merged_bindings.update(plan_bindings)
+                            merged_bindings.update(discovered_bindings)
+                            if isinstance(operation.get("bindings"), dict):
+                                merged_bindings.update(operation["bindings"])
                         effective_actor_top = self._authorize_operation(
                             guild, actor_user_id,
                             {"op": "bind_modules", "bindings": merged_bindings}, options, id_map,
@@ -2251,6 +2365,15 @@ class ServerBuilder(commands.Cog, name="ServerBuilder"):
                     logger.exception("[ServerBuilder] Job %s step failed", job_code)
 
                 completed += 1
+                for entry in logs[log_start:]:
+                    if isinstance(entry, dict) and entry.get("code") == "channel_edit_deferred":
+                        deferred_edits.append(
+                            {
+                                "channel_id": entry.get("channel_id"),
+                                "fields": dict(entry.get("fields") or {}),
+                                "retry_at": entry.get("retry_at"),
+                            }
+                        )
                 eta, average = recalibrate_eta(
                     completed,
                     time.time() - started,
@@ -2289,7 +2412,14 @@ class ServerBuilder(commands.Cog, name="ServerBuilder"):
 
             if not any(op.get("op") == "bind_modules" for op in operations):
                 fallback_bindings: dict[str, Any] = {}
-                if isinstance(plan_bindings, dict):
+                if has_binding_delta:
+                    # Only write explicitly computed binding changes; unchanged live
+                    # bindings (e.g. disabled autorole or separate log channels) stay untouched.
+                    if isinstance(plan_binding_changes, dict):
+                        fallback_bindings.update(plan_binding_changes)
+                elif isinstance(plan_bindings, dict):
+                    # Legacy jobs keep the old full-binding fallback so their
+                    # previously queued behavior remains deterministic.
                     fallback_bindings.update(plan_bindings)
                 fallback_bindings.update(discovered_bindings)
                 if fallback_bindings:
@@ -2308,6 +2438,24 @@ class ServerBuilder(commands.Cog, name="ServerBuilder"):
                         0.0,
                         actor_top_pos=effective_actor_top,
                     )
+
+            if deferred_edits:
+                retry_at = min(
+                    float(item.get("retry_at") or 0.0) for item in deferred_edits
+                )
+                logs.append(
+                    {
+                        "level": "warning",
+                        "code": "partial_result",
+                        "skipped": deferred_edits,
+                        "retry_at": retry_at,
+                        "message": (
+                            f"Partial result: {len(deferred_edits)} channel name/topic edit(s) "
+                            f"were skipped by Discord's 2-in-10m limit; retry after {retry_at:.0f}. "
+                            "Keep the draft to compare and re-apply the skipped fields later."
+                        ),
+                    }
+                )
 
             if failed:
                 terminal_status = "failed"

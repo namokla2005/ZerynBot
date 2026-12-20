@@ -25,21 +25,42 @@ except (ImportError, ModuleNotFoundError):
 logger = logging.getLogger("BotV2.Moderation")
 
 
+MAX_TIMEOUT_SECONDS = 28 * 24 * 60 * 60
+_DURATION_UNIT_SECONDS = {"s": 1, "m": 60, "h": 3600, "d": 86400}
+
+
 def _parse_duration(text: str) -> timedelta | None:
-    """Parse duration strings like '10m', '2h', '1d' into timedelta."""
+    """Parse duration strings like '10m', '2h', '1d' into timedelta.
+
+    All units are converted to seconds and range-checked before creating a
+    timedelta; values outside Discord's 1s..28d window are rejected.
+    """
+    if not isinstance(text, str):
+        return None
     m = re.fullmatch(r"(\d+)\s*([smhd])", text.strip().lower())
     if not m:
         return None
-    val, unit = int(m.group(1)), m.group(2)
-    if unit == "s":
-        return timedelta(seconds=val)
-    elif unit == "m":
-        return timedelta(minutes=val)
-    elif unit == "h":
-        return timedelta(hours=val)
-    elif unit == "d":
-        return timedelta(days=min(val, 28))
-    return None
+    digits, unit = m.group(1), m.group(2)
+    if len(digits) > 12:
+        return None
+    try:
+        seconds = int(digits) * _DURATION_UNIT_SECONDS[unit]
+    except (KeyError, ValueError, OverflowError):
+        return None
+    if seconds < 1 or seconds > MAX_TIMEOUT_SECONDS:
+        return None
+    return timedelta(seconds=seconds)
+
+
+def _format_duration(delta: timedelta) -> str:
+    """Render the applied timeout duration in compact units."""
+    remaining = int(delta.total_seconds())
+    parts = []
+    for suffix, secs in (("d", 86400), ("h", 3600), ("m", 60), ("s", 1)):
+        value, remaining = divmod(remaining, secs)
+        if value:
+            parts.append(f"{value}{suffix}")
+    return " ".join(parts) or "0s"
 
 
 class Moderation(commands.Cog):
@@ -159,7 +180,7 @@ class Moderation(commands.Cog):
         reason_text = reason or tr(s, "mod.no_reason")
         await member.timeout(delta, reason=f"{interaction.user}: {reason_text}")
         embed = discord.Embed(
-            description=f"{e('zb_timeout')} " + tr(s, "mod.timeout_success", user=member.mention, duration=duration, reason=reason_text),
+            description=f"{e('zb_timeout')} " + tr(s, "mod.timeout_success", user=member.mention, duration=_format_duration(delta), reason=reason_text),
             color=config.COLOR_WARNING,
         )
         await interaction.response.send_message(embed=embed)

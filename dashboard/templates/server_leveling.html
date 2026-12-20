@@ -185,8 +185,8 @@
     const lvl = parseInt(lvlStr);
     if (isNaN(lvl) || lvl <= 0) return alert(window.I18N.invalid_level);
     
-    // Check if level already exists
-    if (document.querySelector(`input[name="level_role_${lvl}"]`)) {
+    // Check if level already exists (selects, not inputs — existing rows use <select>)
+    if (document.querySelector(`select[name="level_role_${lvl}"]`)) {
       return alert(window.I18N.level_exists);
     }
     

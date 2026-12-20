@@ -12,8 +12,8 @@ _COMMANDS_DATA = [
             {
                 "name": "help", "emoji": "📖",
                 "desc": "Xem danh sách tất cả lệnh của bot",
-                "usage": "/help", "example": "/help",
-                "args": [],
+                "usage": "/help [command]", "example": "/help command:play",
+                "args": [{"name": "command", "type": "String", "required": False, "desc": "Tên lệnh cần tra cứu chi tiết (VD: play, coinflip, ban, verify...)"}],
                 "preview": {
                     "type": "embed", "color": "#5865f2", "title": "📖 Danh sách lệnh",
                     "desc": "**Tổng quát:** /help, /ping, /membercount<br>"

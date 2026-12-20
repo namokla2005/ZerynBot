@@ -565,6 +565,29 @@
     let currentFilter = 'all';
     let lastAdminMsgId = 0;
     let isPollingAdmin = false;
+    // Each thread selection gets its own sequence number. Async responses are
+    // only allowed to touch the history/status/pointer if both the thread ID
+    // and the selection sequence still match.
+    let activeThreadSeq = 1;
+    let loadedThreadId = '';
+    let loadedThreadSeq = 0;
+    let loadAbortController = null;
+
+    function isCurrentSelection(threadId, seq) {
+      return seq === activeThreadSeq && threadId === activeThreadId;
+    }
+
+    function historyMatchesSelection() {
+      return !!activeThreadId && loadedThreadId === activeThreadId && loadedThreadSeq === activeThreadSeq;
+    }
+
+    function syncReplyAvailability() {
+      const ready = historyMatchesSelection();
+      const input = document.getElementById('admin-reply-input');
+      const button = document.querySelector('.btn-admin-send');
+      if (input) input.disabled = !ready;
+      if (button) button.disabled = !ready;
+    }
 
     // Discord Markdown parser (100% Anti-XSS sanitized)
     function formatDiscordMarkdown(text) {
@@ -591,7 +614,8 @@
 
     // Load messages on startup if thread exists
     if (activeThreadId) {
-      loadThreadMessages(activeThreadId);
+      syncReplyAvailability();
+      loadThreadMessages(activeThreadId, activeThreadSeq);
     }
 
     function setFilter(filterType, btn) {
@@ -622,9 +646,20 @@
     }
 
     function selectThread(threadId, userName, userId, avatarUrl, status, itemEl) {
+      // New selection session: cancel the previous history request and
+      // invalidate every in-flight response from the old thread.
+      activeThreadSeq += 1;
+      const seq = activeThreadSeq;
+      if (loadAbortController) {
+        loadAbortController.abort();
+        loadAbortController = null;
+      }
+      loadedThreadId = '';
+      loadedThreadSeq = 0;
       activeThreadId = threadId;
       activeUserId = userId;
       lastAdminMsgId = 0;
+      syncReplyAvailability();
 
       document.querySelectorAll('.thread-item').forEach(i => i.classList.remove('active'));
       if (itemEl) itemEl.classList.add('active');
@@ -638,16 +673,22 @@
       const msgContainer = document.getElementById('admin-chat-messages');
       msgContainer.innerHTML = '<div style="text-align:center; color:var(--text-muted); padding:20px;">Đang tải hội thoại...</div>';
 
-      loadThreadMessages(threadId);
+      loadThreadMessages(threadId, seq);
     }
 
-    async function loadThreadMessages(threadId) {
+    async function loadThreadMessages(threadId, seq) {
+      const controller = new AbortController();
+      loadAbortController = controller;
       try {
-        const resp = await fetch(`/api/admin/support/thread/${threadId}/messages?after_id=0`);
+        const resp = await fetch(`/api/admin/support/thread/${threadId}/messages?after_id=0`, { signal: controller.signal });
+        if (!isCurrentSelection(threadId, seq) || controller.signal.aborted) return;
         if (resp.ok) {
           const data = await resp.json();
+          // Re-check after every await before touching DOM, pointer or history state.
+          if (!isCurrentSelection(threadId, seq) || controller.signal.aborted) return;
           const msgContainer = document.getElementById('admin-chat-messages');
           msgContainer.innerHTML = '';
+          lastAdminMsgId = 0;
 
           if (data.ok && data.messages && data.messages.length > 0) {
             data.messages.forEach(msg => {
@@ -658,9 +699,15 @@
           } else {
             msgContainer.innerHTML = '<div style="text-align:center; color:var(--text-muted); padding:20px;">Chưa có tin nhắn trong phiên này.</div>';
           }
+          loadedThreadId = threadId;
+          loadedThreadSeq = seq;
+          syncReplyAvailability();
         }
       } catch (err) {
-        console.error('Error loading messages:', err);
+        if (err && err.name === 'AbortError') return;
+        if (isCurrentSelection(threadId, seq)) console.error('Error loading messages:', err);
+      } finally {
+        if (loadAbortController === controller) loadAbortController = null;
       }
     }
 
@@ -714,11 +761,15 @@
     async function sendAdminReply(e) {
       if (e) e.preventDefault();
       if (!activeThreadId) return;
+      // Only send when the displayed history belongs to the selected thread.
+      if (!historyMatchesSelection()) return;
 
       const input = document.getElementById('admin-reply-input');
       const text = input.value.trim();
       if (!text) return;
 
+      const targetThreadId = activeThreadId;
+      const targetSeq = activeThreadSeq;
       input.value = '';
 
       // Render locally immediately
@@ -726,7 +777,7 @@
       scrollAdminChatBottom();
 
       try {
-        const resp = await fetch(`/api/admin/support/thread/${activeThreadId}/reply`, {
+        const resp = await fetch(`/api/admin/support/thread/${targetThreadId}/reply`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -735,18 +786,22 @@
           body: JSON.stringify({ content: text })
         });
         const data = await resp.json();
+        if (!isCurrentSelection(targetThreadId, targetSeq)) return;
         if (data.ok && data.message_id) {
           if (data.message_id > lastAdminMsgId) lastAdminMsgId = data.message_id;
         }
       } catch (err) {
-        console.error('Error sending admin reply:', err);
+        if (isCurrentSelection(targetThreadId, targetSeq)) console.error('Error sending admin reply:', err);
       }
     }
 
     async function changeThreadStatus(newStatus) {
       if (!activeThreadId) return;
+      if (!historyMatchesSelection()) return;
+      const targetThreadId = activeThreadId;
+      const targetSeq = activeThreadSeq;
       try {
-        const resp = await fetch(`/api/admin/support/thread/${activeThreadId}/status`, {
+        const resp = await fetch(`/api/admin/support/thread/${targetThreadId}/status`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -755,9 +810,11 @@
           body: JSON.stringify({ status: newStatus })
         });
         const data = await resp.json();
+        // Selection may have changed while the request was in flight.
+        if (!isCurrentSelection(targetThreadId, targetSeq)) return;
         if (data.ok) {
-          // Update status badge in sidebar
-          const activeItem = document.querySelector(`.thread-item[data-thread-id="${activeThreadId}"]`);
+          // Update status badge in sidebar for the still-selected thread
+          const activeItem = document.querySelector(`.thread-item[data-thread-id="${targetThreadId}"]`);
           if (activeItem) {
             activeItem.setAttribute('data-status', newStatus);
             const badge = activeItem.querySelector('.thread-status-badge');
@@ -768,18 +825,23 @@
           }
         }
       } catch (err) {
-        console.error('Error updating status:', err);
+        if (isCurrentSelection(targetThreadId, targetSeq)) console.error('Error updating status:', err);
       }
     }
 
     // Polling active thread for new messages every 3s
     async function pollAdminChat() {
       if (!activeThreadId || isPollingAdmin) return;
+      if (!historyMatchesSelection()) return;
+      const targetThreadId = activeThreadId;
+      const targetSeq = activeThreadSeq;
       isPollingAdmin = true;
       try {
-        const resp = await fetch(`/api/admin/support/thread/${activeThreadId}/messages?after_id=${lastAdminMsgId}`);
+        const resp = await fetch(`/api/admin/support/thread/${targetThreadId}/messages?after_id=${lastAdminMsgId}`);
+        if (!isCurrentSelection(targetThreadId, targetSeq)) return;
         if (resp.ok) {
           const data = await resp.json();
+          if (!isCurrentSelection(targetThreadId, targetSeq)) return;
           if (data.ok && data.messages && data.messages.length > 0) {
             let hasNew = false;
             data.messages.forEach(msg => {

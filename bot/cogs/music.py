@@ -29,6 +29,7 @@ from database import (
     async_get_song_cache,
     async_get_top_played_songs,
     async_increment_stat,
+    async_is_module_enabled,
     async_set_song_cache,
 )
 from i18n import tr
@@ -138,14 +139,25 @@ class Music(VoiceLifecycleMixin, commands.Cog, name="Music"):
         "stop", "skip", "leave", "volume", "loop", "autoplay", "shuffle",
         "clearqueue", "remove", "jump", "replay", "pause", "resume", "seek",
     }
+    # Lệnh mở đầu/tiếp tục phát nhạc: phải tôn trọng công tắc Music của guild.
+    # stop/leave cố ý KHÔNG nằm ở đây để luôn dọn được phiên cũ sau khi bị tắt.
+    _PLAYBACK_COMMANDS = {"play", "lofi", "search", "playlist play"}
 
     async def cog_before_invoke(self, ctx: commands.Context):
-        """Lệnh điều khiển phải do người đang ở CÙNG kênh voice bấm.
+        """Kiểm tra chung trước lệnh: module Music đang bật + người dùng cùng kênh voice.
 
         View đã có check này; slash/prefix thì chưa, nên một người ngoài kênh
         vẫn /stop hoặc /volume phá nhạc của cả guild.
         """
-        name = getattr(getattr(ctx, "command", None), "name", "")
+        command = getattr(ctx, "command", None)
+        name = getattr(command, "name", "")
+        qualified = getattr(command, "qualified_name", name)
+        if ctx.guild and (name in self._PLAYBACK_COMMANDS or qualified in self._PLAYBACK_COMMANDS):
+            if not await async_is_module_enabled(str(ctx.guild.id), "music"):
+                s = await async_get_guild_settings(str(ctx.guild.id))
+                await ctx.send(tr(s, "music.module_disabled"), ephemeral=True)
+                raise commands.CheckFailure("music_module_disabled")
+            return
         if name not in self._VOICE_REQUIRED_COMMANDS or not ctx.guild:
             return
         player = self._get(ctx.guild.id)
@@ -791,6 +803,10 @@ class Music(VoiceLifecycleMixin, commands.Cog, name="Music"):
         s = await async_get_guild_settings(str(ctx.guild.id))
         player = self._get(ctx.guild.id)
         if not player or not player.queue:
+            if player:
+                # Even an apparently empty queue may have a playlist loader about
+                # to add its next track; invalidate that load session.
+                player.clear_queue()
             await ctx.send(tr(s, "music.queue_empty_msg"), ephemeral=True)
             return
 
@@ -881,21 +897,36 @@ class Music(VoiceLifecycleMixin, commands.Cog, name="Music"):
             "uploader": data.get("uploader") or "—",
         }, requester=requester)
 
-    async def _load_playlist_background(self, player: MusicPlayer, tracks: list, requester: discord.Member):
+    def _begin_playlist_load(self, player):
+        """Cấp số phiên nạp riêng cho player (nếu player thật hỗ trợ)."""
+        if player is None or not hasattr(player, "_playlist_load_seq"):
+            return None
+        return player.begin_playlist_load()
+
+    def _playlist_load_valid(self, player, token) -> bool:
+        if token is not None and not player.playlist_load_valid(token):
+            return False
+        return self._player_is_active(player)
+
+    async def _load_playlist_background(self, player: MusicPlayer, tracks: list, requester: discord.Member, load_token=None):
         """Admit ordered metadata only; the player resolves tracks near playback."""
+        if load_token is None and hasattr(player, "playlist_load_valid"):
+            load_token = getattr(player, "_playlist_load_seq", None)
         added_any = False
         for index, data in enumerate(tracks[:MAX_BG_LOAD]):
-            if not self._player_is_active(player) or len(player.queue) >= MAX_QUEUE_SIZE:
+            if not self._playlist_load_valid(player, load_token) or len(player.queue) >= MAX_QUEUE_SIZE:
                 break
             track = self._saved_playlist_track(data, requester)
             admitted = await player.add_and_play(track)
-            if not self._player_is_active(player) or admitted is False:
+            if not self._playlist_load_valid(player, load_token) or admitted is False:
                 break
             added_any = True
             if (index + 1) % 2 == 0 and len(player.queue) < MAX_QUEUE_SIZE:
                 await asyncio.sleep(0.4)
+                if not self._playlist_load_valid(player, load_token):
+                    break
 
-        if added_any and self._player_is_active(player):
+        if added_any and self._playlist_load_valid(player, load_token):
             try:
                 await player.update_now_playing()
             except Exception:
@@ -910,6 +941,10 @@ class Music(VoiceLifecycleMixin, commands.Cog, name="Music"):
         await ctx.defer()
         import database as db
         s = await async_get_guild_settings(str(ctx.guild.id))
+        # Chụp phiên nạp càng sớm càng tốt: /clearqueue trong lúc chờ DB/extract
+        # phải hủy mọi lần thêm bài còn lại, kể cả task nền chưa chạy.
+        existing_player = self._get(ctx.guild.id)
+        load_token = self._begin_playlist_load(existing_player) if existing_player else None
         pl = await db.async_get_playlist_by_name(str(ctx.guild.id), name)
         if not pl or not pl.get("tracks"):
             await ctx.send(tr(s, "music.pl_empty", name=name))
@@ -917,9 +952,11 @@ class Music(VoiceLifecycleMixin, commands.Cog, name="Music"):
         player = await self._ensure(ctx)
         if not player:
             return
+        if load_token is None or player is not existing_player:
+            load_token = self._begin_playlist_load(player)
         
         tracks = pl["tracks"]
-        if not self._player_is_active(player):
+        if not self._playlist_load_valid(player, load_token):
             return
         if len(player.queue) >= MAX_QUEUE_SIZE:
             await ctx.send(tr(s, "music.queue_full", max=MAX_QUEUE_SIZE), ephemeral=True)
@@ -929,7 +966,7 @@ class Music(VoiceLifecycleMixin, commands.Cog, name="Music"):
         first_track = None
         start_index = 0
         for idx, data in enumerate(tracks):
-            if not self._player_is_active(player):
+            if not self._playlist_load_valid(player, load_token):
                 return
             if len(player.queue) >= MAX_QUEUE_SIZE:
                 await msg.delete()
@@ -942,7 +979,7 @@ class Music(VoiceLifecycleMixin, commands.Cog, name="Music"):
                 break
             primary = first_track.url or data.get("title") or ""
             info = await extract_info(primary) if primary else None
-            if not self._player_is_active(player):
+            if not self._playlist_load_valid(player, load_token):
                 return
             if len(player.queue) >= MAX_QUEUE_SIZE:
                 try:
@@ -954,7 +991,7 @@ class Music(VoiceLifecycleMixin, commands.Cog, name="Music"):
             title = data.get("title") or ""
             if not info and title and primary != title:
                 info = await extract_info(title)
-                if not self._player_is_active(player):
+                if not self._playlist_load_valid(player, load_token):
                     return
             if info:
                 first_track = Track(info, requester=ctx.author)
@@ -963,13 +1000,13 @@ class Music(VoiceLifecycleMixin, commands.Cog, name="Music"):
             first_track = None
 
         if first_track:
-            if not self._player_is_active(player):
+            if not self._playlist_load_valid(player, load_token):
                 return
             if len(player.queue) >= MAX_QUEUE_SIZE:
                 await ctx.send(tr(s, "music.queue_full", max=MAX_QUEUE_SIZE), ephemeral=True)
                 return
             admitted = await player.add_and_play(first_track)
-            if not self._player_is_active(player):
+            if not self._playlist_load_valid(player, load_token):
                 return
             if admitted is False:
                 if len(player.queue) >= MAX_QUEUE_SIZE:
@@ -981,8 +1018,8 @@ class Music(VoiceLifecycleMixin, commands.Cog, name="Music"):
                 pass
 
             remaining = tracks[start_index + 1:]
-            if remaining and self._player_is_active(player) and len(player.queue) < MAX_QUEUE_SIZE:
-                task = asyncio.create_task(self._load_playlist_background(player, remaining, ctx.author))
+            if remaining and self._playlist_load_valid(player, load_token) and len(player.queue) < MAX_QUEUE_SIZE:
+                task = asyncio.create_task(self._load_playlist_background(player, remaining, ctx.author, load_token))
                 self._bg_tasks.add(task)
                 task.add_done_callback(self._bg_tasks.discard)
         else:

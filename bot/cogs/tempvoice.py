@@ -242,6 +242,82 @@ class TempVoice(commands.Cog):
         self._creating_lock = set()
         self._deleting_lock = set()
         self._cleanup_cursor = 0
+        # Phòng đã tạo nhưng ghi DB thất bại / chưa xác nhận được: giữ ID để dọn ở vòng sau.
+        self._pending_tracking = {}
+
+    async def _reconcile_failed_tracking(self, channel, guild_id: str, owner_id: str) -> bool:
+        """Sau khi INSERT tempvoice_active lỗi: đối chiếu trạng thái lưu thật.
+
+        Trả True nếu bản ghi thực sự đã có (tiếp tục bình thường). Nếu chưa có mà
+        phòng vừa tạo còn trống thì thu hồi đúng phòng đó. Không xác nhận được
+        hoặc phòng còn người thì giữ ID lại để vòng quét sau thử lại.
+        """
+        channel_id = str(channel.id)
+        try:
+            existing = await async_get_active_temp_channel(channel_id)
+        except Exception as exc:
+            print(f"[TempVoice] Cannot confirm tracking for {channel_id}: {exc}")
+            self._pending_tracking[channel_id] = (str(guild_id), str(owner_id))
+            return False
+
+        if existing:
+            # Bản ghi đã ghi được dù lệnh báo lỗi.
+            self._pending_tracking.pop(channel_id, None)
+            return True
+
+        if getattr(channel, "members", []):
+            # Phòng đang có người: không xóa, giữ ID để vòng quét sau xử lý tiếp.
+            self._pending_tracking[channel_id] = (str(guild_id), str(owner_id))
+            return False
+
+        try:
+            await channel.delete(reason="TempVoice: revoke untracked room after tracking failure")
+        except discord.NotFound:
+            pass
+        except Exception as exc:
+            print(f"[TempVoice] Cannot revoke untracked room {channel_id}: {exc}")
+            self._pending_tracking[channel_id] = (str(guild_id), str(owner_id))
+        return False
+
+    async def _retry_pending_tracking(self):
+        """Một lượt thử lại cho các phòng tạo xong nhưng chưa xác nhận được tracking."""
+        if not self._pending_tracking:
+            return
+        guilds = {str(g.id): g for g in self.bot.guilds}
+        for channel_id, (guild_id, owner_id) in list(self._pending_tracking.items()):
+            guild = guilds.get(str(guild_id))
+            if guild is None:
+                continue
+            try:
+                if await async_get_active_temp_channel(channel_id):
+                    self._pending_tracking.pop(channel_id, None)
+                    continue
+            except Exception:
+                continue  # DB vẫn lỗi — để vòng quét sau.
+            try:
+                channel = guild.get_channel(int(channel_id))
+                if channel is None:
+                    try:
+                        channel = await guild.fetch_channel(int(channel_id))
+                    except discord.NotFound:
+                        self._pending_tracking.pop(channel_id, None)
+                        continue
+                if getattr(channel, "members", []):
+                    # Phòng còn người: thử ghi lại tracking để không mất khả năng dọn.
+                    try:
+                        await async_add_active_temp_channel(channel_id, str(guild_id), str(owner_id))
+                        self._pending_tracking.pop(channel_id, None)
+                    except Exception:
+                        pass
+                    continue
+                try:
+                    await channel.delete(reason="TempVoice: retry revoke untracked room")
+                except discord.NotFound:
+                    pass
+                await async_remove_active_temp_channel(channel_id)
+                self._pending_tracking.pop(channel_id, None)
+            except Exception as exc:
+                print(f"[TempVoice] Retry pending tracking {channel_id} failed: {exc}")
 
     async def cog_load(self):
         self.cleanup_empty_channels.start()
@@ -253,6 +329,7 @@ class TempVoice(commands.Cog):
     async def cleanup_empty_channels(self):
         """One bounded, rotating retry batch on the bot loop; DB rows survive reloads."""
         try:
+            await self._retry_pending_tracking()
             pending = []
             for guild in self.bot.guilds:
                 rows = await asyncio.to_thread(get_active_temp_channels, str(guild.id))
@@ -306,6 +383,16 @@ class TempVoice(commands.Cog):
         return True
 
     @commands.Cog.listener()
+    async def on_guild_channel_delete(self, channel):
+        """Kênh voice tạm bị xóa từ ngoài (dashboard/admin) -> gỡ theo dõi còn sót."""
+        if not isinstance(channel, discord.VoiceChannel):
+            return
+        try:
+            await async_remove_active_temp_channel(str(channel.id))
+        except Exception as exc:
+            print(f"[TempVoice] Error clearing tracking for deleted channel {channel.id}: {exc}")
+
+    @commands.Cog.listener()
     async def on_voice_state_update(self, member: discord.Member, before: discord.VoiceState, after: discord.VoiceState):
         if member.bot or not member.guild:
             return
@@ -348,7 +435,13 @@ class TempVoice(commands.Cog):
                     reason=f"TempVoice: Tạo phòng riêng cho {member.display_name}"
                 )
 
-                await async_add_active_temp_channel(str(new_voice.id), str(guild.id), str(member.id))
+                try:
+                    await async_add_active_temp_channel(str(new_voice.id), str(guild.id), str(member.id))
+                except Exception as write_exc:
+                    print(f"[TempVoice] Error saving active channel {new_voice.id}: {write_exc}")
+                    if not await self._reconcile_failed_tracking(new_voice, str(guild.id), str(member.id)):
+                        return
+
                 await member.move_to(new_voice)
 
                 # Gửi bảng điều khiển nút bấm

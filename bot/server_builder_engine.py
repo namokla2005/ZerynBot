@@ -2213,12 +2213,27 @@ def _resolve_bindings_and_unbinds(
     role_ref_remap: Optional[Dict[str, str]] = None,
     current_bindings: Optional[Dict[str, str]] = None,
     deleted_role_ids: Optional[Set[str]] = None,
-) -> Tuple[Dict[str, str], Set[str]]:
+) -> Tuple[Dict[str, str], Set[str], Set[str]]:
     resolved: Dict[str, str] = {}
     explicit_role_unbinds: Set[str] = set()
+    explicit_channel_unbinds: Set[str] = set()
     role_remap = role_ref_remap or {}
     curr_binds = current_bindings or {}
     del_roles = deleted_role_ids or set()
+
+    # Explicit channel-module unbinds live in their own list so they cannot be
+    # confused with bindings that a preset/template simply omitted (legacy data).
+    raw_channel_unbinds = target_tree.get("channel_unbinds")
+    if isinstance(raw_channel_unbinds, dict):
+        raw_channel_unbinds = [k for k, v in raw_channel_unbinds.items() if v]
+    if isinstance(raw_channel_unbinds, (list, tuple, set, frozenset)):
+        for mod_key in raw_channel_unbinds:
+            if not _is_valid_binding_token(mod_key):
+                continue
+            token = str(mod_key).strip()
+            if token in ROLE_BIND_MODULES:
+                continue
+            explicit_channel_unbinds.add(token)
 
     for raw_dict in (target_tree.get("bindings"), target_tree.get("role_bindings")):
         if not isinstance(raw_dict, dict):
@@ -2236,10 +2251,17 @@ def _resolve_bindings_and_unbinds(
                     resolved.pop(norm_role_mod, None)
                     explicit_role_unbinds.add(norm_role_mod)
                 continue
+            channel_key = str(mod_key).strip()
+            if channel_key in ROLE_BIND_MODULES:
+                continue
             if not _is_valid_binding_token(ref):
+                # Explicit sentinel ("none"/empty) in the bindings map requests unbind.
+                resolved.pop(channel_key, None)
+                explicit_channel_unbinds.add(channel_key)
                 continue
             ref_str = str(ref).strip()
-            resolved[str(mod_key).strip()] = channel_ref_by_temp.get(ref_str, ref_str)
+            resolved[channel_key] = channel_ref_by_temp.get(ref_str, ref_str)
+            explicit_channel_unbinds.discard(channel_key)
 
     all_channels: List[Dict[str, Any]] = []
     for cat in target_tree.get("categories") or []:
@@ -2260,11 +2282,18 @@ def _resolve_bindings_and_unbinds(
 
         if _is_valid_binding_token(bmod):
             # Explicit channel-level bind_module always takes precedence over stale tree["bindings"].
-            resolved[str(bmod).strip()] = target_ref
+            module_key = str(bmod).strip()
+            if module_key not in ROLE_BIND_MODULES:
+                resolved[module_key] = target_ref
+                explicit_channel_unbinds.discard(module_key)
         elif isinstance(bmod, str):
             # Explicit empty/sentinel ("", "none", "null", "undefined") clears stale bindings for this channel.
-            for k in [k for k, v in resolved.items() if v in resolved_refs]:
+            for k in [k for k, v in resolved.items() if v in resolved_refs and k not in ROLE_BIND_MODULES]:
                 del resolved[k]
+                explicit_channel_unbinds.add(k)
+            for k, v in curr_binds.items():
+                if k not in ROLE_BIND_MODULES and v in resolved_refs and k not in resolved:
+                    explicit_channel_unbinds.add(k)
 
     for r in target_tree.get("roles") or []:
         if not isinstance(r, dict):
@@ -2303,7 +2332,7 @@ def _resolve_bindings_and_unbinds(
         elif curr_binds.get(k) in del_roles and k not in resolved:
             explicit_role_unbinds.add(k)
 
-    return resolved, explicit_role_unbinds
+    return resolved, explicit_role_unbinds, explicit_channel_unbinds
 
 
 def _normalize_bindings(
@@ -2311,7 +2340,7 @@ def _normalize_bindings(
     channel_ref_by_temp: Dict[str, str],
     role_ref_remap: Optional[Dict[str, str]] = None,
 ) -> Dict[str, str]:
-    resolved, _ = _resolve_bindings_and_unbinds(
+    resolved, _, _ = _resolve_bindings_and_unbinds(
         target_tree, channel_ref_by_temp, role_ref_remap=role_ref_remap
     )
     return resolved
@@ -3156,7 +3185,7 @@ def compute_diff(
             current_bindings[canon_k] = str(value).strip()
 
     deleted_role_ids = {op["role_id"] for op in delete_role_ops}
-    resolved_bindings, explicit_role_unbinds = _resolve_bindings_and_unbinds(
+    resolved_bindings, explicit_role_unbinds, explicit_channel_unbinds = _resolve_bindings_and_unbinds(
         tgt,
         channel_ref_by_temp,
         role_ref_remap=role_ref_remap,
@@ -3167,16 +3196,20 @@ def compute_diff(
     for k in sorted(explicit_role_unbinds):
         if k in current_bindings and k not in bindings_payload:
             bindings_payload[k] = None
+    for k in sorted(explicit_channel_unbinds):
+        if k in current_bindings and k not in bindings_payload:
+            bindings_payload[k] = None
 
     changed_bindings = {
         key: value for key, value in bindings_payload.items()
         if current_bindings.get(key) != value
     }
-    if bindings_payload and changed_bindings:
+    if changed_bindings:
         bind_ops.append({
             "op": "bind_modules",
             "phase": "bindings",
             "bindings": bindings_payload,
+            "changes": changed_bindings,
             "cost_seconds": OP_COST_BIND_MODULES,
             "label": "Bind ZerynBot modules",
         })
@@ -3229,6 +3262,7 @@ def compute_diff(
         "eta_seconds": eta_seconds,
         "warnings": warnings,
         "errors": errors,
+        "binding_changes": changed_bindings,
     }
 
 

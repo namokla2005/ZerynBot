@@ -23,6 +23,7 @@ from database import (
     async_delete_custom_command
 )
 from i18n import tr
+from database.community import CustomCommandLimitError
 try:
     from emojis import e, embed_title, clean_title
 except (ImportError, ModuleNotFoundError):
@@ -172,29 +173,29 @@ class CustomCommands(commands.Cog):
             await interaction.response.send_message(tr(s, "customcmd.invalid_trigger"), ephemeral=True)
             return
 
-        # 3. Giới hạn số lượng lệnh toàn guild (max 50)
-        guild_count = await async_count_guild_custom_commands(str(interaction.guild.id))
-        if guild_count >= 50:
-            await interaction.response.send_message(tr(s, "customcmd.guild_limit_reached", max=50), ephemeral=True)
-            return
-
-        # 4. Giới hạn số lượng lệnh mỗi thành viên thường (max 5)
-        if not is_admin:
-            user_count = await async_count_user_custom_commands(str(interaction.guild.id), str(interaction.user.id))
-            if user_count >= 5:
-                await interaction.response.send_message(tr(s, "customcmd.user_limit_reached", max=5), ephemeral=True)
-                return
-
-        # 5. Thoát mention an toàn và lưu vào CSDL
+        # 3+4. Giới hạn guild (50) / mỗi thành viên thường (5) được kiểm tra
+        # nguyên tử cùng INSERT trong DB để hai lượt thêm đồng thời không cùng
+        # chiếm suất cuối. Admin bỏ qua hạn mức cá nhân.
         safe_response = discord.utils.escape_mentions(response)
-        await async_add_custom_command(
-            guild_id=str(interaction.guild.id),
-            trigger=clean_trigger,
-            match_type="exact",
-            response_text=safe_response,
-            embed_json=None,
-            creator_id=str(interaction.user.id)
-        )
+        try:
+            await async_add_custom_command(
+                guild_id=str(interaction.guild.id),
+                trigger=clean_trigger,
+                match_type="exact",
+                response_text=safe_response,
+                embed_json=None,
+                creator_id=str(interaction.user.id),
+                max_guild=50,
+                max_user=5,
+                enforce_user_limit=not is_admin,
+            )
+        except CustomCommandLimitError as exc:
+            if exc.scope == "guild":
+                msg = tr(s, "customcmd.guild_limit_reached", max=exc.limit)
+            else:
+                msg = tr(s, "customcmd.user_limit_reached", max=exc.limit)
+            await interaction.response.send_message(msg, ephemeral=True)
+            return
         await interaction.response.send_message(tr(s, "customcmd.added_success", trigger=clean_trigger))
 
     @cmd_add.error

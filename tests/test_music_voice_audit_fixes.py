@@ -381,7 +381,7 @@ def test_desync_recovery_obeys_global_player_limit(offline):
         room = room_for(guild, 10)
         guild.voice_client = VoiceClient(room)
         cog = cog_for(guild)
-        cog._players = {gid: Player() for gid in range(cv.MAX_PLAYERS)}
+        cog._players = {gid + 1000: Player() for gid in range(cv.MAX_PLAYERS)}
         assert await cog._ensure(context(guild, room)) is None
         assert len(cog._players) == cv.MAX_PLAYERS
         assert not cog._connecting
@@ -394,7 +394,7 @@ def test_global_join_reservations_never_exceed_six(offline):
         cog = cog_for()
         release = asyncio.Event()
         contexts = []
-        for gid in range(8):
+        for gid in range(cv.MAX_PLAYERS + 2):
             guild = NS(id=gid, voice_client=None, me=NS(voice=None))
             contexts.append(context(guild, room_for(guild, gid + 10, release=release)))
         tasks = [asyncio.create_task(cog._ensure(ctx)) for ctx in contexts]
@@ -413,7 +413,7 @@ def test_registered_players_are_not_double_counted_during_self_deaf(offline):
     async def run():
         cog = cog_for()
         entered, release = asyncio.Event(), asyncio.Event()
-        guild = NS(id=7, voice_client=None, me=NS(voice=NS(self_deaf=False)))
+        guild = NS(id=7000, voice_client=None, me=NS(voice=NS(self_deaf=False)))
         room = room_for(guild, 10)
 
         async def self_deaf(**kwargs):
@@ -421,10 +421,10 @@ def test_registered_players_are_not_double_counted_during_self_deaf(offline):
             await release.wait()
 
         guild.change_voice_state = self_deaf
-        cog._players = {gid: Player() for gid in range(cv.MAX_PLAYERS - 2)}
+        cog._players = {gid + 7100: Player() for gid in range(cv.MAX_PLAYERS - 2)}
         first = asyncio.create_task(cog._ensure(context(guild, room)))
         await entered.wait()
-        another_guild = NS(id=8, voice_client=None, me=NS(voice=None))
+        another_guild = NS(id=7001, voice_client=None, me=NS(voice=None))
         try:
             second = await cog._ensure(context(another_guild, room_for(another_guild, 20)))
             assert second is not None

@@ -168,63 +168,57 @@ def get_automod_settings(guild_id: str) -> dict:
         res["raid_snapshot"] = json.loads(res.get("raid_snapshot") or "[]")
         return res
 
-def upsert_automod_settings(guild_id: str, **kwargs):
-    s = get_automod_settings(guild_id)
-    s.update(kwargs)
-    bad_words = json.dumps(s.get("bad_words", [])) if isinstance(s.get("bad_words"), list) else s.get("bad_words", "[]")
-    blacklist_links = json.dumps(s.get("blacklist_links", [])) if isinstance(s.get("blacklist_links"), list) else s.get("blacklist_links", "[]")
-    whitelist_links = json.dumps(s.get("whitelist_links", [])) if isinstance(s.get("whitelist_links"), list) else s.get("whitelist_links", "[]")
-    immune_roles = json.dumps(s.get("immune_roles", [])) if isinstance(s.get("immune_roles"), list) else s.get("immune_roles", "[]")
-    spam_allowed_channels = json.dumps(s.get("spam_allowed_channels", [])) if isinstance(s.get("spam_allowed_channels"), list) else s.get("spam_allowed_channels", "[]")
-    nuke_actions = json.dumps(s.get("nuke_actions", ["channel_delete","role_delete","guild_update"])) if isinstance(s.get("nuke_actions"), list) else s.get("nuke_actions", "[\"channel_delete\",\"role_delete\",\"guild_update\"]")
-    raid_snapshot = json.dumps(s.get("raid_snapshot", [])) if isinstance(s.get("raid_snapshot"), list) else s.get("raid_snapshot", "[]")
+_AUTOMOD_COLUMNS = set(_DEFAULT_AUTOMOD) - {"guild_id"}
+_AUTOMOD_JSON_COLUMNS = {
+    "bad_words", "blacklist_links", "whitelist_links", "immune_roles",
+    "spam_allowed_channels", "nuke_actions", "raid_snapshot",
+}
+_AUTOMOD_INT_COLUMNS = {
+    "spam_enabled", "bad_words_enabled", "links_enabled",
+    "anti_invite_enabled", "anti_caps_enabled", "anti_mentions_enabled",
+    "max_mentions", "timeout_duration_minutes",
+    "anti_raid_enabled", "raid_join_per_window", "anti_nuke_enabled",
+    "raid_locked",
+}
 
+def _encode_automod_field(column: str, value):
+    if column in _AUTOMOD_JSON_COLUMNS:
+        if isinstance(value, (list, dict)):
+            return json.dumps(value, ensure_ascii=False)
+        if value is None:
+            return _DEFAULT_AUTOMOD.get(column, "[]")
+        return value
+    if column in _AUTOMOD_INT_COLUMNS:
+        if value is None:
+            return int(_DEFAULT_AUTOMOD.get(column, 0) or 0)
+        return int(value)
+    return value
+
+def upsert_automod_settings(guild_id: str, **kwargs):
+    """Chỉ ghi các cột có trong kwargs.
+
+    Dashboard đọc form cấu hình rồi ghi lại; nếu hàm này ghi toàn bộ bản ghi
+    (read-modify-write) thì một lần mở khóa của bot xen giữa sẽ bị ghi đè bởi
+    raid_locked/raid_snapshot cũ mà dashboard đã đọc trước đó. Vì vậy hai cột
+    trạng thái raid chỉ được ghi khi thực sự được truyền vào, và các cột cấu
+    hình khác không gửi lên cũng được giữ nguyên.
+    """
+    fields = {k: v for k, v in kwargs.items() if k in _AUTOMOD_COLUMNS}
     with _connect_sync() as conn:
-        conn.execute("""
-            INSERT INTO automod_settings (
-                guild_id, bad_words, blacklist_links, whitelist_links, 
-                spam_enabled, bad_words_enabled, links_enabled,
-                anti_invite_enabled, anti_caps_enabled, anti_mentions_enabled,
-                max_mentions, timeout_duration_minutes,
-                notify_role_id, log_channel_id,
-                immune_roles, spam_allowed_channels,
-                anti_raid_enabled, raid_join_per_window, raid_action,
-                anti_nuke_enabled, nuke_actions, raid_locked, raid_snapshot
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT(guild_id) DO UPDATE SET
-                bad_words=excluded.bad_words,
-                blacklist_links=excluded.blacklist_links,
-                whitelist_links=excluded.whitelist_links,
-                spam_enabled=excluded.spam_enabled,
-                bad_words_enabled=excluded.bad_words_enabled,
-                links_enabled=excluded.links_enabled,
-                anti_invite_enabled=excluded.anti_invite_enabled,
-                anti_caps_enabled=excluded.anti_caps_enabled,
-                anti_mentions_enabled=excluded.anti_mentions_enabled,
-                max_mentions=excluded.max_mentions,
-                timeout_duration_minutes=excluded.timeout_duration_minutes,
-                notify_role_id=excluded.notify_role_id,
-                log_channel_id=excluded.log_channel_id,
-                immune_roles=excluded.immune_roles,
-                spam_allowed_channels=excluded.spam_allowed_channels,
-                anti_raid_enabled=excluded.anti_raid_enabled,
-                raid_join_per_window=excluded.raid_join_per_window,
-                raid_action=excluded.raid_action,
-                anti_nuke_enabled=excluded.anti_nuke_enabled,
-                nuke_actions=excluded.nuke_actions,
-                raid_locked=excluded.raid_locked,
-                raid_snapshot=excluded.raid_snapshot
-        """, (
-            guild_id, bad_words, blacklist_links, whitelist_links,
-            int(s.get("spam_enabled", 0)), int(s.get("bad_words_enabled", 0)), int(s.get("links_enabled", 0)),
-            int(s.get("anti_invite_enabled", 0)), int(s.get("anti_caps_enabled", 0)), int(s.get("anti_mentions_enabled", 0)),
-            int(s.get("max_mentions", 5)), int(s.get("timeout_duration_minutes", 5)),
-            s.get("notify_role_id"), s.get("log_channel_id"),
-            immune_roles, spam_allowed_channels,
-            int(s.get("anti_raid_enabled", 0)), int(s.get("raid_join_per_window", 5)),
-            s.get("raid_action", "lockdown"), int(s.get("anti_nuke_enabled", 0)),
-            nuke_actions, int(s.get("raid_locked", 0)), raid_snapshot
-        ))
+        if not fields:
+            conn.execute("INSERT OR IGNORE INTO automod_settings (guild_id) VALUES (?)", (guild_id,))
+            conn.commit()
+            return
+        columns = list(fields)
+        values = [_encode_automod_field(k, fields[k]) for k in columns]
+        placeholders = ", ".join("?" for _ in columns)
+        updates = ", ".join(f"{k}=excluded.{k}" for k in columns)
+        conn.execute(
+            f"INSERT INTO automod_settings (guild_id, {', '.join(columns)}) "
+            f"VALUES (?, {placeholders}) "
+            f"ON CONFLICT(guild_id) DO UPDATE SET {updates}",
+            (guild_id, *values),
+        )
         conn.commit()
 
 async def async_get_automod_settings(guild_id: str) -> dict:
@@ -424,14 +418,54 @@ def get_custom_command(cmd_id: int, guild_id: str) -> dict | None:
         row = conn.execute("SELECT * FROM custom_commands WHERE id = ? AND guild_id = ?", (cmd_id, guild_id)).fetchone()
         return _row_to_dict(row) if row else None
 
-def add_custom_command(guild_id: str, trigger: str, match_type: str, response_text: str, embed_json: str = None, creator_id: str = "") -> int:
+class CustomCommandLimitError(ValueError):
+    """Giới hạn custom command bị vượt (guild 50 / mỗi người 5)."""
+
+    def __init__(self, scope: str, limit: int):
+        self.scope = scope
+        self.limit = int(limit)
+        super().__init__(f"custom command limit reached: {scope}={limit}")
+
+_CUSTOM_CMD_GUILD_LIMIT = 50
+_CUSTOM_CMD_USER_LIMIT = 5
+
+def _check_custom_command_limits(conn, guild_id: str, creator_id: str,
+                                 max_guild: Optional[int], max_user: Optional[int],
+                                 enforce_user_limit: bool) -> None:
+    if max_guild is not None:
+        row = conn.execute(
+            "SELECT COUNT(*) FROM custom_commands WHERE guild_id = ?", (guild_id,)
+        ).fetchone()
+        if row and int(row[0]) >= int(max_guild):
+            raise CustomCommandLimitError("guild", int(max_guild))
+    if enforce_user_limit and max_user is not None and str(creator_id or ""):
+        row = conn.execute(
+            "SELECT COUNT(*) FROM custom_commands WHERE guild_id = ? AND creator_id = ?",
+            (guild_id, str(creator_id)),
+        ).fetchone()
+        if row and int(row[0]) >= int(max_user):
+            raise CustomCommandLimitError("user", int(max_user))
+
+def add_custom_command(guild_id: str, trigger: str, match_type: str, response_text: str, embed_json: Optional[str] = None, creator_id: str = "",
+                       *, max_guild: Optional[int] = _CUSTOM_CMD_GUILD_LIMIT,
+                       max_user: Optional[int] = _CUSTOM_CMD_USER_LIMIT,
+                       enforce_user_limit: bool = True) -> int:
     with _connect_sync() as conn:
-        cursor = conn.execute("""
-            INSERT INTO custom_commands (guild_id, trigger, match_type, response_text, embed_json, is_enabled, uses_count, creator_id)
-            VALUES (?, ?, ?, ?, ?, 1, 0, ?)
-        """, (guild_id, trigger.strip().lower(), match_type, response_text, embed_json, creator_id))
-        conn.commit()
-        lastrowid = cursor.lastrowid
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            _check_custom_command_limits(conn, guild_id, creator_id, max_guild, max_user, enforce_user_limit)
+            cursor = conn.execute("""
+                INSERT INTO custom_commands (guild_id, trigger, match_type, response_text, embed_json, is_enabled, uses_count, creator_id)
+                VALUES (?, ?, ?, ?, ?, 1, 0, ?)
+            """, (guild_id, trigger.strip().lower(), match_type, response_text, embed_json, creator_id))
+            conn.commit()
+            lastrowid = cursor.lastrowid
+        except Exception:
+            try:
+                conn.rollback()
+            except Exception:
+                pass
+            raise
     invalidate_custom_commands_cache(guild_id)
     return lastrowid
 
@@ -498,14 +532,40 @@ async def async_find_custom_command(guild_id: str, message_content: str) -> dict
             return cmd
     return None
 
-async def async_add_custom_command(guild_id: str, trigger: str, match_type: str, response_text: str, embed_json: str = None, creator_id: str = "") -> int:
+async def async_add_custom_command(guild_id: str, trigger: str, match_type: str, response_text: str, embed_json: Optional[str] = None, creator_id: str = "",
+                                   *, max_guild: Optional[int] = _CUSTOM_CMD_GUILD_LIMIT,
+                                   max_user: Optional[int] = _CUSTOM_CMD_USER_LIMIT,
+                                   enforce_user_limit: bool = True) -> int:
     async with _connect_async() as db:
-        cursor = await db.execute("""
-            INSERT INTO custom_commands (guild_id, trigger, match_type, response_text, embed_json, is_enabled, uses_count, creator_id)
-            VALUES (?, ?, ?, ?, ?, 1, 0, ?)
-        """, (guild_id, trigger.strip().lower(), match_type, response_text, embed_json, creator_id))
-        await db.commit()
-        lastrowid = cursor.lastrowid
+        await db.execute("BEGIN IMMEDIATE")
+        try:
+            if max_guild is not None:
+                async with db.execute(
+                    "SELECT COUNT(*) FROM custom_commands WHERE guild_id = ?", (guild_id,)
+                ) as cur:
+                    row = await cur.fetchone()
+                if row and int(row[0]) >= int(max_guild):
+                    raise CustomCommandLimitError("guild", int(max_guild))
+            if enforce_user_limit and max_user is not None and str(creator_id or ""):
+                async with db.execute(
+                    "SELECT COUNT(*) FROM custom_commands WHERE guild_id = ? AND creator_id = ?",
+                    (guild_id, str(creator_id)),
+                ) as cur:
+                    row = await cur.fetchone()
+                if row and int(row[0]) >= int(max_user):
+                    raise CustomCommandLimitError("user", int(max_user))
+            cursor = await db.execute("""
+                INSERT INTO custom_commands (guild_id, trigger, match_type, response_text, embed_json, is_enabled, uses_count, creator_id)
+                VALUES (?, ?, ?, ?, ?, 1, 0, ?)
+            """, (guild_id, trigger.strip().lower(), match_type, response_text, embed_json, creator_id))
+            await db.commit()
+            lastrowid = cursor.lastrowid
+        except Exception:
+            try:
+                await db.rollback()
+            except Exception:
+                pass
+            raise
     await cache.adelete(_custom_cmds_cache_key(guild_id))
     return lastrowid
 

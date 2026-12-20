@@ -122,6 +122,31 @@ def _require_channel_in_guild(guild_id: str, channel_id):
     return None
 
 
+def _discord_response_ok(resp) -> bool:
+    """True khi phản hồi Discord thành công (2xx). Chịu được mock không có .ok."""
+    status = getattr(resp, "status_code", None)
+    if isinstance(status, int):
+        return 200 <= status < 300
+    try:
+        return bool(resp.ok)
+    except Exception:
+        return False
+
+
+def _delete_discord_message(base_url: str, message_id: str) -> bool:
+    """Xoá tin Discord best-effort; không bao giờ ném lỗi ra ngoài."""
+    try:
+        resp = requests.delete(
+            f"{base_url}/{message_id}",
+            headers={"Authorization": f"Bot {config.TOKEN}"},
+            timeout=5,
+        )
+        return _discord_response_ok(resp)
+    except Exception as exc:
+        logger.warning("[API] Discord message cleanup failed: %s", exc)
+        return False
+
+
 # ─── Welcome / Goodbye settings ────────────────────────────────────────────────
 
 @api.route("/guild/<guild_id>/welcome", methods=["POST"])
@@ -188,17 +213,8 @@ def list_embeds(guild_id: str):
     return jsonify(embeds)
 
 
-@api.route("/guild/<guild_id>/embeds", methods=["POST"])
-def create_embed(guild_id: str):
-    err = _require_guild_access(guild_id)
-    if err:
-        return err
-    data = request.json or {}
-    name = str(data.get("name", "Embed không tên")).strip()[:100]
-    embed_data = data.get("embed", {})
-    if not isinstance(embed_data, dict):
-        return jsonify({"error": "Dữ liệu embed không hợp lệ"}), 400
-
+def _clean_saved_embed(embed_data: dict) -> dict:
+    """Chuẩn hoá payload embed đã lưu (dùng chung cho tạo mới và cập nhật)."""
     clean_embed = {
         "title": str(embed_data.get("title", ""))[:256],
         "description": str(embed_data.get("description", ""))[:4096],
@@ -238,6 +254,44 @@ def create_embed(guild_id: str):
                         "inline": bool(f.get("inline", False))
                     })
         clean_embed["fields"] = clean_fields
+    return clean_embed
+
+
+def _update_saved_embed(guild_id: str, embed_id: int, name: str, clean_embed: dict) -> bool:
+    """Cập nhật đúng một bản ghi embed trong phạm vi guild (không tạo bản mới)."""
+    with db._connect_sync() as conn:
+        cur = conn.execute(
+            "UPDATE saved_embeds SET name = ?, embed_json = ? WHERE id = ? AND guild_id = ?",
+            (name, json.dumps(clean_embed, ensure_ascii=False), int(embed_id), str(guild_id)),
+        )
+        conn.commit()
+        return cur.rowcount == 1
+
+
+@api.route("/guild/<guild_id>/embeds", methods=["POST"])
+def create_embed(guild_id: str):
+    err = _require_guild_access(guild_id)
+    if err:
+        return err
+    data = request.json or {}
+    name = str(data.get("name", "Embed không tên")).strip()[:100]
+    embed_data = data.get("embed", {})
+    if not isinstance(embed_data, dict):
+        return jsonify({"error": "Dữ liệu embed không hợp lệ"}), 400
+
+    clean_embed = _clean_saved_embed(embed_data)
+
+    raw_embed_id = data.get("id") or data.get("embed_id")
+    if raw_embed_id is not None:
+        try:
+            embed_id = int(raw_embed_id)
+        except (TypeError, ValueError):
+            return jsonify({"error": "ID embed không hợp lệ"}), 400
+        if embed_id <= 0:
+            return jsonify({"error": "ID embed không hợp lệ"}), 400
+        if not _update_saved_embed(guild_id, embed_id, name, clean_embed):
+            return jsonify({"error": "Không tìm thấy embed"}), 404
+        return jsonify({"ok": True, "id": embed_id, "updated": True})
 
     embed_id = db.save_embed(guild_id, name, clean_embed)
     return jsonify({"ok": True, "id": embed_id})
@@ -450,32 +504,79 @@ def send_ticket_panel(guild_id: str, panel_id: int):
     if not payload["embeds"] and not payload.get("components"):
         return jsonify({"error": "Nội dung panel trống!"}), 400
         
-    # Try deleting old message
+    # Prefer editing the existing message in place (same channel). Never delete
+    # the old panel before a replacement exists and is persisted.
     old_msg_id = panel.get("message_id")
+    base_url = f"https://discord.com/api/v10/channels/{panel['channel_id']}/messages"
+    headers_json = {"Authorization": f"Bot {config.TOKEN}", "Content-Type": "application/json"}
     if old_msg_id:
         try:
-            requests.delete(
-                f"https://discord.com/api/v10/channels/{panel['channel_id']}/messages/{old_msg_id}",
-                headers={"Authorization": f"Bot {config.TOKEN}"},
-                timeout=5
+            edit_resp = requests.patch(
+                f"{base_url}/{old_msg_id}",
+                headers=headers_json,
+                json=payload,
+                timeout=10,
             )
-        except Exception:
-            pass
-            
-    # Send new message
+            if _discord_response_ok(edit_resp):
+                return jsonify({"ok": True, "message_id": old_msg_id, "edited": True})
+        except Exception as exc:
+            logger.warning("[API] ticket in-place edit failed: %s", exc)
+
+    # Send the replacement first; only bind it when the panel snapshot is still
+    # current, then clean up the old message as a separate best-effort step.
     try:
         resp = requests.post(
-            f"https://discord.com/api/v10/channels/{panel['channel_id']}/messages",
-            headers={"Authorization": f"Bot {config.TOKEN}",
-                     "Content-Type": "application/json"},
+            base_url,
+            headers=headers_json,
             json=payload,
             timeout=10,
         )
         if resp.status_code in (200, 201):
-            new_msg_id = resp.json().get("id")
-            db.update_panel_message_id(panel_id, guild_id, new_msg_id)
-            return jsonify({"ok": True, "message_id": new_msg_id})
-            
+            try:
+                new_msg_id = str(resp.json().get("id") or "")
+            except Exception:
+                new_msg_id = ""
+            if not new_msg_id:
+                return jsonify({"error": "Discord không trả về ID tin nhắn"}), 502
+
+            current = db.get_ticket_panel(panel_id, guild_id)
+            if current != panel:
+                _delete_discord_message(base_url, new_msg_id)
+                return jsonify({
+                    "error": "Panel vừa được thay đổi. Tải lại trang rồi gửi lại panel.",
+                    "code": "ticket_panel_conflict",
+                }), 409
+
+            try:
+                bound = db.update_panel_message_id(panel_id, guild_id, new_msg_id)
+                confirmed = db.get_ticket_panel(panel_id, guild_id) if bound else None
+                if not bound or not confirmed or str(confirmed.get("message_id")) != new_msg_id:
+                    raise RuntimeError("Scoped ticket message binding was not confirmed")
+            except Exception:
+                _delete_discord_message(base_url, new_msg_id)
+                logger.warning("[API] ticket new-message binding failed")
+                return jsonify({"error": "Không lưu được ID tin nhắn panel"}), 500
+
+            cleanup_ok = True
+            if old_msg_id and str(old_msg_id) != new_msg_id:
+                try:
+                    del_resp = requests.delete(
+                        f"{base_url}/{old_msg_id}",
+                        headers={"Authorization": f"Bot {config.TOKEN}"},
+                        timeout=5,
+                    )
+                    if not _discord_response_ok(del_resp):
+                        cleanup_ok = False
+                except Exception:
+                    cleanup_ok = False
+                if not cleanup_ok:
+                    logger.warning("[API] ticket old-message cleanup failed")
+
+            result = {"ok": True, "message_id": new_msg_id, "replaced": bool(old_msg_id)}
+            if not cleanup_ok:
+                result["cleanup_error"] = "old_message_not_deleted"
+            return jsonify(result)
+
         try:
             err_msg = resp.json().get("message", resp.text)
         except Exception:
@@ -589,6 +690,54 @@ def send_reaction_role_panel(guild_id: str, panel_id: int):
         if resp.status_code in (200, 201):
             from reaction_role_components import numeric_id
             new_msg_id = numeric_id(resp.json().get("id"))
+            base_url = f"https://discord.com/api/v10/channels/{panel['channel_id']}/messages"
+            ui_lang = session.get("ui_lang", "vi")
+
+            # Legacy reaction panels must attach every emoji to the NEW message
+            # before it replaces the live old panel. Any rejected PUT keeps the
+            # old binding untouched and removes the incomplete new message.
+            items = panel.get("items", []) if panel.get("mode", "reaction") == "reaction" else []
+            failed_emoji = None
+            failed_emojis = []
+            failure_status = None
+            for index, item in enumerate(items):
+                emoji = item["emoji"]
+                # For custom emojis like <:name:id>, the API expects name:id
+                if emoji.startswith("<:") and emoji.endswith(">"):
+                    emoji_parsed = emoji.strip("<>").split(":", 1)[1]  # yields name:id
+                elif emoji.startswith("<a:") and emoji.endswith(">"):
+                    emoji_parsed = emoji.strip("<>").split(":", 1)[1]
+                else:
+                    emoji_parsed = emoji
+                emoji_encoded = urllib.parse.quote(emoji_parsed)
+                try:
+                    reaction_resp = requests.put(
+                        f"{base_url}/{new_msg_id}/reactions/{emoji_encoded}/@me",
+                        headers={"Authorization": f"Bot {config.TOKEN}"},
+                        timeout=5,
+                    )
+                    reaction_ok = _discord_response_ok(reaction_resp)
+                    status = getattr(reaction_resp, "status_code", None)
+                    if not reaction_ok and isinstance(status, int):
+                        failure_status = status
+                except Exception as exc:
+                    logger.warning("[API] add reaction failed for %r: %s", emoji, exc)
+                    reaction_ok = False
+                if not reaction_ok:
+                    failed_emoji = emoji
+                    failed_emojis = [str(it.get("emoji", "")) for it in items[index:]]
+                    break
+
+            if failed_emoji is not None:
+                _delete_discord_message(base_url, new_msg_id)
+                status = failure_status if isinstance(failure_status, int) and failure_status >= 400 else 502
+                return jsonify({
+                    "error": i18n_manager.translate(ui_lang, "reactionroles.reaction_add_failed"),
+                    "code": "reaction_add_failed",
+                    "emoji": failed_emoji,
+                    "failed_emojis": failed_emojis,
+                }), status
+
             binding_conflict = False
             try:
                 bound = db.update_reaction_roles_message_id(
@@ -599,49 +748,23 @@ def send_reaction_role_panel(guild_id: str, panel_id: int):
                     raise RuntimeError("Scoped message binding was not confirmed")
             except Exception:
                 # Never remove the working old panel if persistence failed.
-                try:
-                    requests.delete(
-                        f"https://discord.com/api/v10/channels/{panel['channel_id']}/messages/{new_msg_id}",
-                        headers={"Authorization": f"Bot {config.TOKEN}"}, timeout=5,
-                    )
-                except Exception:
+                if not _delete_discord_message(base_url, new_msg_id):
                     logger.warning("[API] reaction-role new-message compensation failed")
                 if binding_conflict:
-                    return jsonify({"error": i18n_manager.translate(session.get("ui_lang", "vi"), "reactionroles.panel_conflict"),
+                    return jsonify({"error": i18n_manager.translate(ui_lang, "reactionroles.panel_conflict"),
                                     "code": "reaction_role_panel_conflict"}), 409
                 raise
+
+            cleanup_ok = True
             if old_msg_id and str(old_msg_id) != new_msg_id:
-                try:
-                    requests.delete(
-                        f"https://discord.com/api/v10/channels/{panel['channel_id']}/messages/{old_msg_id}",
-                        headers={"Authorization": f"Bot {config.TOKEN}"}, timeout=5,
-                    )
-                except Exception:
-                    pass
-            # Legacy reaction panels retain their reaction transport.
-            items = panel.get("items", []) if panel.get("mode", "reaction") == "reaction" else []
-            for item in items:
-                emoji = item["emoji"]
-                # For custom emojis like <:name:id>, the API expects name:id
-                if emoji.startswith("<:") and emoji.endswith(">"):
-                    emoji_parsed = emoji.strip("<>").split(":", 1)[1] # yields name:id
-                elif emoji.startswith("<a:") and emoji.endswith(">"):
-                    emoji_parsed = emoji.strip("<>").split(":", 1)[1]
-                else:
-                    emoji_parsed = emoji
-                    
-                emoji_encoded = urllib.parse.quote(emoji_parsed)
-                
-                try:
-                    requests.put(
-                        f"https://discord.com/api/v10/channels/{panel['channel_id']}/messages/{new_msg_id}/reactions/{emoji_encoded}/@me",
-                        headers={"Authorization": f"Bot {config.TOKEN}"},
-                        timeout=5
-                    )
-                except Exception as e:
-                    print(f"Error adding reaction: {e}")
-                    
-            return jsonify({"ok": True, "message_id": new_msg_id})
+                cleanup_ok = _delete_discord_message(base_url, old_msg_id)
+                if not cleanup_ok:
+                    logger.warning("[API] reaction-role old-message cleanup failed")
+
+            result = {"ok": True, "message_id": new_msg_id}
+            if not cleanup_ok:
+                result["cleanup_error"] = "old_message_not_deleted"
+            return jsonify(result)
             
         try:
             err_msg = resp.json().get("message", resp.text)

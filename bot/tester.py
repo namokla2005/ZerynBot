@@ -310,7 +310,7 @@ def _db_health(db_path: str) -> dict:
     # đo qua chính helper mà mọi kết nối của app đi qua.
     try:
         from database.conn import _connect_sync
-        probe = _connect_sync(timeout=5.0)
+        probe = _connect_sync()  # đo đúng busy_timeout mặc định của app
         try:
             probe.execute("PRAGMA query_only=ON")
             health["app_foreign_keys"] = probe.execute("PRAGMA foreign_keys").fetchone()[0]

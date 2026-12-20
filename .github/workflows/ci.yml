@@ -39,8 +39,12 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt -r requirements-dev.txt
 
-      - name: Kiểm tra cú pháp shell
-        run: bash -n scripts/watchdog.sh scripts/termux_boot.sh
+      - name: Kiểm tra cú pháp shell (từng tệp)
+        # Kiểm tra riêng từng script để lỗi ở termux_boot.sh không bị bỏ qua.
+        # Trước đây dùng: bash -n scripts/watchdog.sh scripts/termux_boot.sh
+        run: |
+          bash -n scripts/watchdog.sh
+          bash -n scripts/termux_boot.sh
 
       - name: Kiểm tra cú pháp mọi file Python
         # py_compile chỉ chứng minh file PARSE được — nó không phát hiện tên hàm sai

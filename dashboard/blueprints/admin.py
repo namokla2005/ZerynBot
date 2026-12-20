@@ -29,6 +29,7 @@ from markupsafe import escape as _html_escape
 
 import config
 import database as db
+from ai_manager import DEFAULT_AI_MODEL
 from dashboard.extensions import _discord_api, limiter, logger
 
 bp = Blueprint("admin", __name__)
@@ -255,7 +256,7 @@ def admin_panel():
     blacklist = db.get_blacklist()
     blacklist_ids = {b["guild_id"] for b in blacklist}
     global_ai_key = db.get_global_setting("gemini_api_key") or config.GEMINI_API_KEY
-    global_ai_model = db.get_global_setting("global_ai_model") or "gemini-3.6-flash"
+    global_ai_model = db.get_global_setting("global_ai_model") or DEFAULT_AI_MODEL
     gemini_api_keys = db.get_global_setting("gemini_api_keys", "")
     groq_api_keys = db.get_global_setting("groq_api_keys", "")
     openrouter_api_keys = db.get_global_setting("openrouter_api_keys", "")
@@ -462,11 +463,21 @@ def api_admin_ai_activity_feed():
     try:
         from ai_logger import ai_logger
         data = ai_logger.get_snapshot(since_id=since_id)
-        cur_model = db.get_global_setting("global_ai_model") or "qwen/qwen3.8-27b"
+        cur_model = db.get_global_setting("global_ai_model") or DEFAULT_AI_MODEL
         cur_prov = db.get_global_setting("global_ai_provider") or "auto"
         if isinstance(data.get("models"), dict) and "model1" in data["models"]:
-            data["models"]["model1"]["model"] = cur_model
-            data["models"]["model1"]["provider"] = cur_prov
+            m1 = data["models"]["model1"]
+            # Tách cấu hình khỏi thực thi: model/provider trong m1 vẫn là model THỰC
+            # của lần gọi gần nhất (do ai_logger/ai_manager ghi), còn cấu hình nằm ở
+            # các trường configured_* riêng — không ghi đè ngược.
+            execution_model = m1.get("model")
+            execution_provider = m1.get("provider")
+            m1["configured_model"] = cur_model
+            m1["configured_provider"] = cur_prov
+            m1["model_configured"] = cur_model
+            m1["provider_configured"] = cur_prov
+            m1["actual_model"] = execution_model
+            m1["actual_provider"] = execution_provider
         return jsonify(data)
     except Exception as e:
         logger.error(f"Lỗi api_admin_ai_activity_feed: {e}")
@@ -483,7 +494,7 @@ def api_admin_test_ai_key():
     groq_raw = data.get("groq_keys")
     openrouter_raw = data.get("openrouter_keys")
     single_key = data.get("api_key", "").strip()
-    target_model = data.get("model") or db.get_global_setting("global_ai_model") or "gemini-3.6-flash"
+    target_model = data.get("model") or db.get_global_setting("global_ai_model") or DEFAULT_AI_MODEL
 
     # Single key check fallback (nếu người dùng bấm test nhanh 1 key cụ thể)
     if single_key and gemini_raw is None and groq_raw is None:

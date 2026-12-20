@@ -12,7 +12,7 @@ import sqlite3  # Core SQLite engine
 import logging
 import sys
 from contextlib import asynccontextmanager, contextmanager
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 import aiosqlite
 
@@ -37,7 +37,6 @@ DB_BUSY_TIMEOUT_MS = 15000
 VACUUM_FREELIST_THRESHOLD = 0.15    # chỉ VACUUM khi >= 15% page là rác
 
 _DB_PRAGMA_SCRIPT = (
-    f"PRAGMA busy_timeout={DB_BUSY_TIMEOUT_MS};"
     "PRAGMA foreign_keys=ON;"
     "PRAGMA synchronous=NORMAL;"
     f"PRAGMA cache_size={DB_CACHE_SIZE_KB};"
@@ -90,13 +89,19 @@ class _ClosingConnection(sqlite3.Connection):
                 pass
 
 
-def _connect_sync(timeout: float = 15.0):
+def _connect_sync(timeout: Optional[float] = None):
     """Mở kết nối SQLite (sync) đã áp PRAGMA tối ưu.
+
+    `timeout` là nguồn duy nhất quyết định busy_timeout (SQLite tự đặt
+    busy_timeout = timeout * 1000 khi connect); mặc định lấy DB_BUSY_TIMEOUT_MS
+    để caller truyền thời gian chờ riêng không bị PRAGMA cố định ghi đè.
 
     DB_PATH được đọc tại thời điểm gọi (không cache) để giữ nguyên khả năng
     monkeypatch database.DB_PATH trong test. Trả về `_ClosingConnection`: dùng trong
     `with` thì đóng fd ngay, gọi thô (tester.py) thì vẫn là connection bình thường.
     """
+    if timeout is None:
+        timeout = DB_BUSY_TIMEOUT_MS / 1000.0
     conn = sqlite3.connect(get_db_path(), timeout=timeout, factory=_ClosingConnection)
     try:
         conn.executescript(_DB_PRAGMA_SCRIPT)
@@ -105,11 +110,14 @@ def _connect_sync(timeout: float = 15.0):
     return conn
 
 @asynccontextmanager
-async def _connect_async(timeout: float = 15.0):
+async def _connect_async(timeout: Optional[float] = None):
     """Async context manager mở aiosqlite connection + áp PRAGMA tối ưu.
 
     Dùng executescript để chỉ tốn 1 lần chuyển thread của aiosqlite thay vì 5.
+    `timeout` có cùng semantics với _connect_sync.
     """
+    if timeout is None:
+        timeout = DB_BUSY_TIMEOUT_MS / 1000.0
     async with aiosqlite.connect(get_db_path(), timeout=timeout) as db:
         try:
             await db.executescript(_DB_PRAGMA_SCRIPT)

@@ -145,7 +145,8 @@ def test_deployment_restart_budget_covers_watchdog_grace(monkeypatch):
     assert restart and all(timeout >= 60 for timeout in restart)
     calls.clear()
     deploy._rollback_remote(executor, {'bot_dir': '~/ZerynBot'}, sha)
-    assert calls[-1][1] >= 60
+    rollback_restart = [timeout for command, timeout in calls if '--restart' in command]
+    assert rollback_restart and all(timeout >= 60 for timeout in rollback_restart)
 
 
 @pytest.mark.skipif(not BASH, reason='bash required')

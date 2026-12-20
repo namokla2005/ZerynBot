@@ -39,16 +39,17 @@ def calc_xp_for_level(level: int) -> int:
     return int((level / 0.1) ** 2)
 
 
-async def apply_level_roles(member, roles_to_add, roles_to_remove) -> None:
+async def apply_level_roles(member, roles_to_add, roles_to_remove) -> list:
     """Gán role mới TRƯỚC, chỉ gỡ role cũ khi đã gán được ít nhất một role mới.
 
     Bản cũ gỡ role cũ trước rồi `except: pass`, nên nếu role mới nằm trên top role
     của bot (hoặc bot thiếu Manage Roles) thì user mất role cũ mà không nhận được gì.
+    Trả về danh sách role đã gán thành công để nơi gọi biết có được phép gỡ role cũ.
     """
     me = getattr(member.guild, "me", None)
     if not me or not getattr(me.guild_permissions, "manage_roles", False):
         log.warning("[Leveling] Bỏ qua đổi role: bot thiếu Manage Roles tại %s", member.guild.id)
-        return
+        return []
 
     added = []
     add_attempted = bool(roles_to_add)
@@ -67,7 +68,7 @@ async def apply_level_roles(member, roles_to_add, roles_to_remove) -> None:
 
     if add_attempted and not added:
         log.warning("[Leveling] Không gán được role mới nào — giữ nguyên role cũ cho %s", member.id)
-        return
+        return []
 
     removable = [r for r in roles_to_remove if r < me.top_role]
     if removable:
@@ -75,6 +76,7 @@ async def apply_level_roles(member, roles_to_add, roles_to_remove) -> None:
             await member.remove_roles(*removable, reason="Level Up (remove old)")
         except Exception as exc:
             log.warning("[Leveling] Không gỡ được role cũ: %s", exc)
+    return added
 
 
 class Leveling(commands.Cog):
@@ -93,41 +95,55 @@ class Leveling(commands.Cog):
             
         guild = member.guild
         
-        # Level Roles
+        # Level Roles — only milestones whose role still exists on Discord count.
         level_roles = await async_get_level_roles(str(guild.id))
-        roles_to_add = []
-        roles_to_remove = []
-        
-        # Determine highest role level earned
-        highest_earned_lvl = 0
-        for lvl in level_roles.keys():
-            if int(lvl) <= new_level and int(lvl) > highest_earned_lvl:
-                highest_earned_lvl = int(lvl)
-                
-        stack_rewards = settings.get("stack_rewards", 0)
-        
+        valid_roles = {}
         for lvl, role_id_str in level_roles.items():
-            role = guild.get_role(int(role_id_str))
-            if not role:
+            try:
+                lvl_int = int(lvl)
+                role = guild.get_role(int(role_id_str))
+            except (TypeError, ValueError):
                 continue
-                
-            lvl_int = int(lvl)
-            if lvl_int <= new_level:
-                if stack_rewards == 1:
-                    # Keep all earned roles
-                    if role not in member.roles:
-                        roles_to_add.append(role)
-                else:
-                    # Only keep the highest earned role
-                    if lvl_int == highest_earned_lvl:
-                        if role not in member.roles:
-                            roles_to_add.append(role)
-                    else:
-                        if role in member.roles:
-                            roles_to_remove.append(role)
-        
-        if roles_to_remove or roles_to_add:
-            await apply_level_roles(member, roles_to_add, roles_to_remove)
+            if role is not None:
+                valid_roles[lvl_int] = role
+
+        earned_roles = {lvl: role for lvl, role in valid_roles.items() if lvl <= new_level}
+
+        def _has_role(role) -> bool:
+            rid = getattr(role, "id", None)
+            return any(
+                (getattr(r, "id", r) == rid) if rid is not None else (r == role)
+                for r in getattr(member, "roles", [])
+            )
+
+        stack_rewards = settings.get("stack_rewards", 0)
+        roles_to_add = []
+
+        if stack_rewards == 1:
+            for role in earned_roles.values():
+                if not _has_role(role):
+                    roles_to_add.append(role)
+            if roles_to_add:
+                await apply_level_roles(member, roles_to_add, [])
+        elif earned_roles:
+            highest_lvl = max(earned_roles)
+            target_role = earned_roles[highest_lvl]
+            lower_roles = [
+                role for lvl, role in earned_roles.items()
+                if lvl != highest_lvl and _has_role(role)
+            ]
+            if _has_role(target_role):
+                # Replacement already confirmed on the member; safe to drop lower tiers.
+                if lower_roles:
+                    await apply_level_roles(member, [], lower_roles)
+            else:
+                added = await apply_level_roles(member, [target_role], [])
+                replacement_ready = any(
+                    (getattr(r, "id", r) == getattr(target_role, "id", None)) if getattr(target_role, "id", None) is not None else (r == target_role)
+                    for r in added
+                )
+                if replacement_ready and lower_roles:
+                    await apply_level_roles(member, [], lower_roles)
                 
         # Announcement
         channel_id = settings.get("announce_channel_id")

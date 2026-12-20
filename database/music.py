@@ -19,6 +19,20 @@ from .conn import _connect_async, _connect_sync, _row_to_dict, get_db_connection
 
 logger = logging.getLogger("ZerynBot.Database")
 
+
+def normalize_playlist_name(name: str) -> str:
+    """Quy tắc chuẩn hóa tên playlist dùng chung cho bot và dashboard.
+
+    Chuẩn hóa khoảng trắng đầu/cuối + gộp khoảng trắng giữa + casefold Unicode
+    để "Mix", " mix " và "mix" được coi là cùng một playlist.
+    """
+    return " ".join(str(name or "").split()).casefold()
+
+
+def _playlist_name_matches(stored_name: str, wanted: str) -> bool:
+    return normalize_playlist_name(stored_name) == normalize_playlist_name(wanted)
+
+
 def get_playlists(guild_id: str) -> List[Dict]:
     with _connect_sync() as conn:
         conn.row_factory = sqlite3.Row
@@ -43,7 +57,11 @@ def get_playlist(playlist_id: int) -> Optional[Dict]:
 def get_playlist_by_name(guild_id: str, name: str) -> Optional[Dict]:
     with _connect_sync() as conn:
         conn.row_factory = sqlite3.Row
-        row = conn.execute("SELECT * FROM music_playlists WHERE guild_id = ? AND LOWER(name) = LOWER(?)", (guild_id, name)).fetchone()
+        rows = conn.execute(
+            "SELECT * FROM music_playlists WHERE guild_id = ? ORDER BY id ASC",
+            (guild_id,),
+        ).fetchall()
+        row = next((r for r in rows if _playlist_name_matches(r["name"], name)), None)
         if row:
             d = dict(row)
             d["tracks"] = get_playlist_tracks(d["id"])
@@ -133,8 +151,12 @@ async def async_get_playlists(guild_id: str) -> List[Dict]:
 async def async_get_playlist_by_name(guild_id: str, name: str) -> Optional[Dict]:
     async with _connect_async() as db:
         db.row_factory = aiosqlite.Row
-        async with db.execute("SELECT * FROM music_playlists WHERE guild_id = ? AND LOWER(name) = LOWER(?)", (guild_id, name)) as cur:
-            row = await cur.fetchone()
+        async with db.execute(
+            "SELECT * FROM music_playlists WHERE guild_id = ? ORDER BY id ASC",
+            (guild_id,),
+        ) as cur:
+            rows = await cur.fetchall()
+        row = next((r for r in rows if _playlist_name_matches(r["name"], name)), None)
         if row:
             d = dict(row)
             d["tracks"] = await async_get_playlist_tracks(d["id"])

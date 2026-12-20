@@ -20,7 +20,7 @@ import discord
 from discord.ext import commands
 
 from cache import cache
-from database import async_get_guild_settings
+from database import async_get_guild_settings, async_is_module_enabled
 from i18n import t, tr
 
 try:
@@ -388,6 +388,12 @@ class SearchSelect(discord.ui.Select):
             return "music.same_voice_err"
         return None
 
+    async def _module_enabled(self) -> bool:
+        try:
+            return bool(await async_is_module_enabled(str(self.player.guild.id), "music"))
+        except Exception:
+            return True
+
     async def callback(self, interaction: discord.Interaction):
         if interaction.user.id != self.requester.id:
             return await interaction.response.send_message(tr(self.settings, "common.no_permission"), ephemeral=True)
@@ -413,12 +419,16 @@ class SearchSelect(discord.ui.Select):
             error = self._selection_error(interaction)
             if error:
                 return await interaction.followup.send(tr(self.settings, error), ephemeral=True)
+            if not await self._module_enabled():
+                return await interaction.followup.send(tr(self.settings, "music.module_disabled"), ephemeral=True)
             info = await extract_info(query)
             if not info:
                 return await interaction.followup.send(tr(self.settings, "music.not_found", query=query), ephemeral=True)
             error = self._selection_error(interaction)
             if error:
                 return await interaction.followup.send(tr(self.settings, error), ephemeral=True)
+            if not await self._module_enabled():
+                return await interaction.followup.send(tr(self.settings, "music.module_disabled"), ephemeral=True)
             if len(self.player.queue) >= MAX_QUEUE_SIZE:
                 return await interaction.followup.send(tr(self.settings, "music.queue_full", max=MAX_QUEUE_SIZE), ephemeral=True)
 

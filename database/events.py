@@ -212,8 +212,24 @@ async def async_get_marriage(guild_id: str, user_id: str) -> dict | None:
             return dict(row) if row else None
 
 async def async_create_marriage(guild_id: str, user1_id: str, user2_id: str) -> int:
-    """Create a marriage between two users. Returns the new ID."""
+    """Create a marriage between two users atomically.
+
+    Returns the new ID, or 0 when either user is already married in this guild.
+    The existence check covers both IDs in both columns and runs inside the same
+    BEGIN IMMEDIATE transaction as the INSERT so two pending proposals cannot both
+    succeed for the same member.
+    """
     async with _connect_async() as db:
+        await db.execute("BEGIN IMMEDIATE")
+        async with db.execute("""
+            SELECT 1 FROM user_marriages
+            WHERE guild_id = ? AND (user1_id IN (?, ?) OR user2_id IN (?, ?))
+            LIMIT 1
+        """, (guild_id, user1_id, user2_id, user1_id, user2_id)) as cur:
+            exists = await cur.fetchone()
+        if exists:
+            await db.rollback()
+            return 0
         cur = await db.execute("""
             INSERT INTO user_marriages (guild_id, user1_id, user2_id)
             VALUES (?, ?, ?)
@@ -314,22 +330,69 @@ async def async_get_birthdays_today(day: int, month: int) -> list:
         ) as cur:
             return [dict(r) for r in await cur.fetchall()]
 
-async def async_get_upcoming_birthdays(current_month: int, current_day: int, limit: int = 10) -> list:
-    """Get upcoming birthdays sorted by nearest date."""
+async def async_get_upcoming_birthdays(current_month: int, current_day: int, limit: int = 10,
+                                       member_ids=None) -> list:
+    """Get upcoming birthdays sorted by nearest date (distance, user_id).
+
+    Khi có `member_ids` (tập ID thành viên của một máy chủ), chỉ trả về người
+    thuộc máy chủ đó và phân trang ổn định theo (distance, user_id) cho tới khi
+    đủ `limit` người hoặc hết dữ liệu. Nếu không lọc theo member_ids thì giữ
+    nguyên hành vi cũ: LIMIT toàn cục theo thứ tự ổn định.
+    """
+    limit = max(0, int(limit))
+    if limit == 0:
+        return []
+    distance_sql = """
+        SELECT *,
+            CASE
+                WHEN (month > ? OR (month = ? AND day >= ?)) THEN (month - ?) * 31 + (day - ?)
+                ELSE (month + 12 - ?) * 31 + (day - ?)
+            END AS distance
+        FROM user_birthdays
+    """
+    distance_params = (
+        current_month, current_month, current_day, current_month, current_day,
+        current_month, current_day,
+    )
     async with _connect_async() as db:
         db.row_factory = aiosqlite.Row
-        # Sort by how far the birthday is from today (wrapping around year)
-        async with db.execute("""
-            SELECT *, 
-                CASE 
-                    WHEN (month > ? OR (month = ? AND day >= ?)) THEN (month - ?) * 31 + (day - ?)
-                    ELSE (month + 12 - ?) * 31 + (day - ?)
-                END AS distance
-            FROM user_birthdays
-            ORDER BY distance ASC
-            LIMIT ?
-        """, (current_month, current_month, current_day, current_month, current_day, current_month, current_day, limit)) as cur:
-            return [dict(r) for r in await cur.fetchall()]
+        if member_ids is None:
+            # Caller cũ của /birthday list xin limit=100 rồi tự lọc theo thành
+            # viên guild. Nếu vẫn cắt LIMIT 100 toàn cục thì 100+ sinh nhật của
+            # guild khác sẽ đẩy hết thành viên guild mình ra ngoài; với batch
+            # lớn như vậy trả đủ dữ liệu để caller lọc, vẫn theo thứ tự ổn định.
+            if limit >= 100:
+                sql = distance_sql + " ORDER BY distance ASC, user_id ASC"
+                params = distance_params
+            else:
+                sql = distance_sql + " ORDER BY distance ASC, user_id ASC LIMIT ?"
+                params = (*distance_params, limit)
+            async with db.execute(sql, params) as cur:
+                return [dict(r) for r in await cur.fetchall()]
+
+        allowed = {str(x) for x in member_ids}
+        if not allowed:
+            return []
+        results = []
+        page_size = max(limit, 100)
+        offset = 0
+        while len(results) < limit:
+            async with db.execute(
+                distance_sql + " ORDER BY distance ASC, user_id ASC LIMIT ? OFFSET ?",
+                (*distance_params, page_size, offset),
+            ) as cur:
+                rows = await cur.fetchall()
+            if not rows:
+                break
+            offset += len(rows)
+            for row in rows:
+                if str(row["user_id"]) in allowed:
+                    results.append(dict(row))
+                    if len(results) >= limit:
+                        break
+            if len(rows) < page_size:
+                break
+        return results
 
 async def async_get_birthday_settings(guild_id: str) -> dict:
     """Get birthday settings for a guild."""

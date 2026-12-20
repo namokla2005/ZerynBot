@@ -397,14 +397,64 @@ def get_avatar_url(user: dict) -> str:
 
 # ─── Guild channel ownership guard (chống IDOR cross-server, P0.4) ─────────────
 
-def get_guild_channel_ids(guild_id: str) -> set:
+def _local_guild_channel_snapshot(guild_id: str) -> dict | None:
+    """Đọc toàn bộ kênh đã cache cục bộ kèm loại kênh (voice/category/text).
+
+    Bảng ``guild_channels`` do bot đồng bộ có đủ mọi loại kênh; KHÔNG dùng
+    ``db.get_guild_channels`` ở đây vì hàm đó chỉ trả kênh chữ (type=0) — dùng
+    nó làm fallback sẽ biến Hub voice/danh mục thành "không hợp lệ" và xóa mất
+    lựa chọn đang lưu khi Discord gián đoạn.
+    """
+    try:
+        import database as db
+
+        with db._connect_sync() as conn:
+            rows = conn.execute(
+                "SELECT channel_id, channel_type FROM guild_channels WHERE guild_id = ?",
+                (str(guild_id),),
+            ).fetchall()
+    except Exception:
+        return None
+
+    snapshot: dict[str, int] = {}
+    for row in rows:
+        try:
+            channel_id = str(row[0])
+            channel_type = int(row[1]) if row[1] is not None else None
+        except (TypeError, ValueError):
+            continue
+        if channel_id and channel_type is not None:
+            snapshot[channel_id] = channel_type
+    return snapshot
+
+
+def _local_channel_fallback(guild_id: str, now: float) -> set | None:
+    """Fallback cục bộ chỉ khi dữ liệu đủ loại kênh cần thiết.
+
+    Nếu cache cục bộ thiếu hẳn một loại (text/voice/category), coi như KHÔNG
+    xác minh được (trả None → _safe_channel ném VerificationUnavailable và
+    dừng lưu) thay vì để lựa chọn hợp lệ bị coi là ID lạ rồi ghi đè thành rỗng.
+    """
+    local = _local_guild_channel_snapshot(guild_id)
+    if not local:
+        return None
+    types = set(local.values())
+    if not {0, 2, 4}.issubset(types):
+        return None
+    ids = set(local)
+    _channel_cache[guild_id] = (now, ids)
+    return ids
+
+
+def get_guild_channel_ids(guild_id: str) -> set | None:
     """
     Lấy tập hợp channel_id HỢP LỆ của một guild (kênh text/voice/category),
     xác thực trực tiếp qua Discord REST bằng bot token (authoritative),
     cache ngắn 5 phút để không spam API.
 
-    Trả về None nếu không gọi được Discord API (mạng/token lỗi) — caller nên
-    fail-closed (từ chối) trong trường hợp đó cho các hành động nhạy cảm.
+    Trả về None nếu không gọi được Discord API (mạng/token lỗi) hoặc dữ liệu
+    dự phòng cục bộ thiếu loại kênh — caller nên fail-closed (từ chối) trong
+    trường hợp đó cho các hành động nhạy cảm.
     """
     now = time.time()
     cached = _channel_cache.get(guild_id)
@@ -418,26 +468,12 @@ def get_guild_channel_ids(guild_id: str) -> set:
             timeout=10,
         )
         if not resp.ok:
-            # Fallback: dữ liệu cache nội bộ do bot đồng bộ (guild_channels table)
-            import database as db
-            local = {str(c.get("channel_id")) for c in db.get_guild_channels(guild_id)}
-            if local:
-                _channel_cache[guild_id] = (now, local)
-                return local
-            return None
+            return _local_channel_fallback(guild_id, now)
         ids = {str(c["id"]) for c in resp.json()}
         _channel_cache[guild_id] = (now, ids)
         return ids
     except Exception:
-        import database as db
-        try:
-            local = {str(c.get("channel_id")) for c in db.get_guild_channels(guild_id)}
-            if local:
-                _channel_cache[guild_id] = (now, local)
-                return local
-        except Exception:
-            pass
-        return None
+        return _local_channel_fallback(guild_id, now)
 
 
 def channel_belongs_to_guild(guild_id: str, channel_id) -> bool:

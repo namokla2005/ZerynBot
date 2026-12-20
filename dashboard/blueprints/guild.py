@@ -17,6 +17,7 @@ from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
 from flask import Blueprint, flash, jsonify, redirect, render_template, request, session, url_for
+import requests
 
 import config
 import database as db
@@ -205,15 +206,31 @@ def server_leveling(guild_id: str):
                 raise ValueError
         except (ValueError, TypeError):
             return jsonify({"ok": False, "error": "invalid_xp_bounds"}), 400
-        _assignment_roles(guild_id, [value for key, value in form.items() if key.startswith("level_role_") and value])
+        # Read every submitted value per level (getlist) so duplicate selects for
+        # the same milestone are all authorized/validated instead of silently
+        # dropping every value after the first one from the MultiDict.
+        raw_by_level = {}
+        for key in dict.fromkeys(k for k in form.keys() if k.startswith("level_role_")):
+            values = []
+            for value in form.getlist(key):
+                if value and value not in values:
+                    values.append(value)
+            if not values:
+                continue
+            if len(values) > 1:
+                # One level cannot be stored with two different roles without
+                # losing one of them; refuse the whole save instead of dropping it.
+                return jsonify({"ok": False, "error": "duplicate_level_role"}), 400
+            raw_by_level[key.removeprefix("level_role_")] = values[0]
+
+        _assignment_roles(guild_id, list(raw_by_level.values()))
 
         # Resolve every reward before saving either half of the configuration.
         roles = {}
-        for key, value in form.items():
-            if key.startswith("level_role_") and value:
-                safe_role = _safe_role(guild_id, value)
-                if safe_role:
-                    roles[key.removeprefix("level_role_")] = safe_role
+        for level_key, value in raw_by_level.items():
+            safe_role = _safe_role(guild_id, value)
+            if safe_role:
+                roles[level_key] = safe_role
 
         # Save Leveling Settings
         channel = form.get("announce_channel_id")
@@ -284,11 +301,46 @@ def server_automod(guild_id: str):
         form = request.form
         
         import json
+        old = db.get_automod_settings(guild_id)
+
+        def _pick_single(field, saved, validator):
+            """Explicit change only: clear marker, or a submitted value that
+            validates. A missing/empty field (e.g. saved ID not present in the
+            local picker list) keeps the previous server-side value."""
+            if form.get(field + "__clear"):
+                return None
+            raw = form.get(field)
+            if not raw:
+                return saved
+            try:
+                validated = validator(guild_id, raw)
+            except Exception:
+                validated = None
+            return validated or saved
+
+        def _pick_multi(field, saved, validator):
+            if form.get(field + "__clear"):
+                return []
+            raw = form.getlist(field)
+            if not raw:
+                return saved
+            validated = []
+            for rid in raw:
+                try:
+                    value = validator(rid)
+                except Exception:
+                    value = None
+                if value and value not in validated:
+                    validated.append(value)
+            return validated or saved
+
         bad_words = [w.strip() for w in form.get("bad_words", "").split(",") if w.strip()]
         blacklist_links = [l.strip() for l in form.get("blacklist_links", "").split(",") if l.strip()]
         whitelist_links = [l.strip() for l in form.get("whitelist_links", "").split(",") if l.strip()]
-        immune_roles = [r for r in (_safe_role(guild_id, rid) for rid in form.getlist("immune_roles")) if r]
-        spam_allowed_channels = [c for c in (_safe_channel(guild_id, cid) for cid in form.getlist("spam_allowed_channels")) if c]
+        immune_roles = _pick_multi("immune_roles", old.get("immune_roles", []),
+                                   lambda rid: _safe_role(guild_id, rid))
+        spam_allowed_channels = _pick_multi("spam_allowed_channels", old.get("spam_allowed_channels", []),
+                                            lambda cid: _safe_channel(guild_id, cid))
         
         fields = {
             "spam_enabled": 1 if form.get("spam_enabled") else 0,
@@ -304,8 +356,8 @@ def server_automod(guild_id: str):
             "whitelist_links": json.dumps(whitelist_links),
             "immune_roles": immune_roles,
             "spam_allowed_channels": spam_allowed_channels,
-            "notify_role_id": _safe_role(guild_id, form.get("notify_role_id") or None),
-            "log_channel_id": _safe_channel(guild_id, form.get("log_channel_id") or None),
+            "notify_role_id": _pick_single("notify_role_id", old.get("notify_role_id"), _safe_role),
+            "log_channel_id": _pick_single("log_channel_id", old.get("log_channel_id"), _safe_channel),
             # Anti-Raid / Anti-Nuke
             "anti_raid_enabled": 1 if form.get("anti_raid_enabled") else 0,
             "raid_join_per_window": _to_int(form.get("raid_join_per_window"), 5),
@@ -350,15 +402,35 @@ def server_automod(guild_id: str):
 def server_verify(guild_id: str):
     if request.method == "POST":
         form = request.form
+        old = db.get_verify_settings(guild_id)
         _assignment_roles(guild_id, [form.get("verified_role_id"), form.get("pending_role_id")])
+
+        def _pick_single(field, saved, validator):
+            """Keep the saved value unless there is an explicit change/clear.
+
+            A saved ID that is valid on Discord but missing from the local picker
+            is simply not submitted, or fails validation; neither case may erase
+            it. Clearing uses a separate `<field>__clear` marker.
+            """
+            if form.get(field + "__clear"):
+                return None
+            raw = form.get(field)
+            if not raw:
+                return saved
+            try:
+                validated = validator(guild_id, raw)
+            except Exception:
+                validated = None
+            return validated or saved
+
         enabled = 1 if form.get("enabled") else 0
         fields = {
             "enabled": enabled,
             "hide_channels": 1 if form.get("hide_channels") else 0,
-            "channel_id": _safe_channel(guild_id, form.get("channel_id") or None),
-            "verified_role_id": form.get("verified_role_id") or None,
-            "pending_role_id": form.get("pending_role_id") or None,
-            "log_channel_id": _safe_channel(guild_id, form.get("log_channel_id") or None),
+            "channel_id": _pick_single("channel_id", old.get("channel_id"), _safe_channel),
+            "verified_role_id": _pick_single("verified_role_id", old.get("verified_role_id"), _safe_role),
+            "pending_role_id": _pick_single("pending_role_id", old.get("pending_role_id"), _safe_role),
+            "log_channel_id": _pick_single("log_channel_id", old.get("log_channel_id"), _safe_channel),
             "verify_text": form.get("verify_text", "").strip(),
             "button_label": form.get("button_label", "").strip() or "Tôi đã đọc nội quy & Xác thực",
         }
@@ -529,6 +601,16 @@ def server_reactionroles(guild_id: str):
         emojis=get_guild_emojis(guild_id),
     ))
 
+def _total_circulating(guild_id: str) -> int:
+    """Tổng tiền lưu thông của toàn bộ tài khoản trong guild (không giới hạn top)."""
+    with db.get_db_connection() as conn:
+        row = conn.execute(
+            "SELECT COALESCE(SUM(wallet + bank), 0) FROM economy_users WHERE guild_id = ?",
+            (guild_id,),
+        ).fetchone()
+    return int(row[0]) if row and row[0] else 0
+
+
 @bp.route("/dashboard/<guild_id>/economy", methods=["GET", "POST"])
 @guild_access_required
 def server_economy(guild_id: str):
@@ -548,10 +630,9 @@ def server_economy(guild_id: str):
     roles = db.get_guild_roles(guild_id)
     top_users = db.get_top_economy_users(guild_id, limit=1)
     richest_user = top_users[0] if top_users else None
-    
-    # Calculate total circulating currency
-    all_users = db.get_top_economy_users(guild_id, limit=1000)
-    total_circulating = sum(u.get("total", 0) for u in all_users)
+
+    # Tổng tiền lưu thông: cộng toàn bộ tài khoản của server (không cap top 1000).
+    total_circulating = _total_circulating(guild_id)
 
     return render_template(
         "server_economy.html",
@@ -617,13 +698,52 @@ def server_tempvoice(guild_id: str):
         categories=categories
     )
 
+def _request_bot_delete_voice_channel(channel_id: str) -> str:
+    """Yêu cầu bot xóa kênh voice trên Discord.
+
+    Trả về "deleted" (200/204), "missing" (404 — phòng đã mất) hoặc "failed".
+    Chỉ coi là thành công khi Discord xác nhận; mọi lỗi khác giữ bản ghi để thử lại.
+    """
+    try:
+        resp = requests.delete(
+            f"https://discord.com/api/v10/channels/{channel_id}",
+            headers={"Authorization": f"Bot {config.TOKEN}"},
+            timeout=10,
+        )
+    except Exception as exc:
+        logger.warning("[TempVoice] Yêu cầu xóa kênh %s thất bại: %s", channel_id, exc)
+        return "failed"
+    if resp.status_code in (200, 204):
+        return "deleted"
+    if resp.status_code == 404:
+        return "missing"
+    logger.warning(
+        "[TempVoice] Discord từ chối xóa kênh %s: HTTP %s", channel_id, resp.status_code
+    )
+    return "failed"
+
+
 @bp.route("/dashboard/<guild_id>/tempvoice/delete_channel/<channel_id>", methods=["POST"])
 @guild_access_required
 def server_tempvoice_delete_channel(guild_id: str, channel_id: str):
-    # Đi qua helper của database/ để giữ PRAGMA (busy_timeout, cache_size...) và
-    # scope theo guild_id — chặn xóa phòng voice tạm của server khác.
-    db.delete_tempvoice_channel(guild_id, channel_id)
-    flash("✅ Đã xóa phòng voice tạm thời!", "success")
+    lang = session.get("ui_lang", "vi")
+    # Chỉ thao tác trên phòng đang được theo dõi trong đúng guild này.
+    tracked = {
+        str(row.get("channel_id"))
+        for row in (db.get_active_temp_channels(guild_id) or [])
+    }
+    if str(channel_id) not in tracked:
+        flash(tr(lang, "tempvoice.delete_not_found"), "error")
+        return redirect(url_for("guild.server_tempvoice", guild_id=guild_id))
+
+    outcome = _request_bot_delete_voice_channel(str(channel_id))
+    if outcome in ("deleted", "missing"):
+        # Chỉ gỡ theo dõi sau khi phòng đã thực sự bị xóa (hoặc không còn trên Discord).
+        db.delete_tempvoice_channel(guild_id, channel_id)
+        flash(tr(lang, "tempvoice.delete_success"), "success")
+    else:
+        # Giữ nguyên bản ghi để bot/dashboard có thể thử lại sau.
+        flash(tr(lang, "tempvoice.delete_failed"), "error")
     return redirect(url_for("guild.server_tempvoice", guild_id=guild_id))
 
 @bp.route("/dashboard/<guild_id>/customcommands", methods=["GET"])
@@ -692,6 +812,15 @@ def server_customcommands_delete(guild_id: str, cmd_id: int):
 @guild_access_required
 def server_ai(guild_id: str):
     if request.method == "POST":
+        # Module enable/disable is an explicit separate action: the channel
+        # auto-reply switch only controls ai_settings.enabled and must never
+        # disable the AI slash commands behind guild_modules.
+        module_action = request.form.get("module_action")
+        if module_action in ("enable", "disable"):
+            db.set_module_enabled(guild_id, "ai", module_action == "enable")
+            flash("✅ Đã cập nhật trạng thái module AI!", "success")
+            return redirect(url_for("guild.server_ai", guild_id=guild_id))
+
         enabled = 1 if request.form.get("enabled") == "1" else 0
         ai_channel_id = _safe_channel(guild_id, request.form.get("ai_channel_id", "").strip())
         personality_preset = request.form.get("personality_preset", "friendly")
@@ -702,7 +831,6 @@ def server_ai(guild_id: str):
 
         old_s = db.get_ai_settings(guild_id)
         db.update_ai_settings(guild_id, enabled, ai_channel_id, personality_preset, custom_prompt, allow_ask, allow_summarize, rate_limit, old_s.get("api_key", ""))
-        db.set_module_enabled(guild_id, "ai", bool(enabled))
         flash("✅ Đã lưu cấu hình AI Assistant thành công!", "success")
         return redirect(url_for("guild.server_ai", guild_id=guild_id))
 

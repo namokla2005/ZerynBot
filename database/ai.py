@@ -6,6 +6,7 @@ Tách từ `database.py` (Giai đoạn 3.3).
 
 import json
 import logging
+import os
 import sqlite3
 import time
 import uuid
@@ -339,3 +340,91 @@ def get_ai_activity_snapshot(since_id: int = 0) -> Dict[str, Any]:
             },
             "logs": logs
         }
+
+
+# ─── Hạn mức AI theo ngày UTC (CORE-3) ─────────────────────────────────────────
+# Bộ đếm nằm trong SQLite để restart bot không đặt lại hạn mức trong ngày.
+_ai_daily_last_prune_day: Optional[str] = None
+_ai_daily_calls_since_prune: int = 0
+
+
+def consume_ai_daily_budget(
+    day: str, guild_id: str, user_id: str,
+    user_limit: int, guild_limit: int,
+) -> Optional[bool]:
+    """Trừ 1 lượt trong hạn mức ngày UTC cho cả user và guild trong CÙNG giao dịch.
+
+    Trả True nếu được phép (đã tăng cả hai bộ đếm), False nếu chạm một trong hai
+    trần (không tăng bộ đếm nào), None nếu DB/schema chưa sẵn sàng để caller fallback.
+    """
+    global _ai_daily_last_prune_day, _ai_daily_calls_since_prune
+    path = get_db_path()
+    if str(path) != ":memory:" and not str(path).startswith("file:") and not os.path.exists(str(path)):
+        return None
+    conn = None
+    try:
+        conn = _connect_sync()
+        conn.execute("BEGIN IMMEDIATE")
+        today = str(day)
+        do_prune = (
+            _ai_daily_last_prune_day != today
+            or _ai_daily_calls_since_prune >= 500
+        )
+        if do_prune:
+            conn.execute("DELETE FROM ai_daily_usage WHERE day < ?", (today,))
+        gid, uid = str(guild_id), str(user_id)
+        row_u = conn.execute(
+            "SELECT count FROM ai_daily_usage "
+            "WHERE day = ? AND guild_id = ? AND scope = 'user' AND target_id = ?",
+            (today, gid, uid),
+        ).fetchone()
+        row_g = conn.execute(
+            "SELECT count FROM ai_daily_usage "
+            "WHERE day = ? AND guild_id = ? AND scope = 'guild' AND target_id = ?",
+            (today, gid, gid),
+        ).fetchone()
+        u_count = int(row_u[0]) if row_u else 0
+        g_count = int(row_g[0]) if row_g else 0
+        if user_limit and u_count >= int(user_limit):
+            conn.rollback()
+            return False
+        if guild_limit and g_count >= int(guild_limit):
+            conn.rollback()
+            return False
+        for scope, target in (("user", uid), ("guild", gid)):
+            conn.execute(
+                "INSERT INTO ai_daily_usage (day, guild_id, scope, target_id, count) "
+                "VALUES (?, ?, ?, ?, 1) "
+                "ON CONFLICT(day, guild_id, scope, target_id) "
+                "DO UPDATE SET count = count + 1, updated_at = CURRENT_TIMESTAMP",
+                (today, gid, scope, target),
+            )
+        conn.commit()
+        if do_prune:
+            _ai_daily_last_prune_day = today
+            _ai_daily_calls_since_prune = 0
+        else:
+            _ai_daily_calls_since_prune += 1
+        return True
+    except sqlite3.Error as exc:
+        try:
+            if conn:
+                conn.rollback()
+        except Exception:
+            pass
+        logger.debug("[AiDailyBudget] SQLite unavailable: %s", exc)
+        return None
+    except Exception as exc:
+        try:
+            if conn:
+                conn.rollback()
+        except Exception:
+            pass
+        logger.debug("[AiDailyBudget] error: %s", exc)
+        return None
+    finally:
+        try:
+            if conn:
+                conn.close()
+        except Exception:
+            pass

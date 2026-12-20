@@ -105,8 +105,11 @@
         <input id="eb-name" type="text" class="form-control" placeholder="...">
       </div>
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
-        <button type="button" class="btn btn-primary" onclick="saveEmbed()">
+        <button type="button" class="btn btn-primary" id="eb-save-btn" onclick="saveEmbed()">
           <i class="bi bi-floppy-fill"></i> {{ t('embeds.save_button') }}
+        </button>
+        <button type="button" class="btn btn-secondary" id="eb-save-copy-btn" onclick="saveEmbed(true)">
+          <i class="bi bi-copy"></i> {{ t('embeds.save_copy_button') }}
         </button>
         <button type="button" class="btn btn-secondary" onclick="clearBuilder()">
           <i class="bi bi-trash3"></i> {{ t('embeds.clear_button') }}
@@ -198,7 +201,7 @@
       <div class="embed-item-actions">
         <script type="application/json" id="embed-payload-{{ embed.id }}">{{ embed.embed_data | tojson | safe }}</script>
         <button class="btn btn-secondary btn-sm"
-                onclick='loadEmbedFromScript("embed-payload-{{ embed.id }}", "{{ embed.name }}")'>
+                onclick='loadEmbedFromScript("embed-payload-{{ embed.id }}", "{{ embed.name }}", {{ embed.id }})'>
           <i class="bi bi-pencil"></i> {{ t('common.edit') }}
         </button>
         <button class="btn btn-danger btn-sm"
@@ -223,4 +226,73 @@
 
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/embed_builder.js') }}?v=14.0"></script>
+<script>
+/* WEBX2-4: remember the saved embed being edited so Save updates the same row.
+   Duplicate is an explicit separate action. */
+var currentEditEmbedId = null;
+
+function loadEmbedFromScript(scriptId, embedName = '', embedId = null) {
+  const el = document.getElementById(scriptId);
+  if (!el) return;
+  currentEditEmbedId = (embedId === null || embedId === undefined || embedId === '')
+    ? null : Number(embedId);
+  if (currentEditEmbedId === null || Number.isNaN(currentEditEmbedId)) currentEditEmbedId = null;
+  try {
+    const data = JSON.parse(el.textContent);
+    if (embedName && refs.embedName()) refs.embedName().value = embedName;
+    loadEmbed(data);
+    const saveBtn = document.getElementById('eb-save-btn');
+    if (saveBtn && currentEditEmbedId) {
+      saveBtn.dataset.editId = String(currentEditEmbedId);
+    }
+  } catch {
+    showToast('❌ Lỗi khi đọc dữ liệu embed', 'error');
+  }
+}
+
+async function saveEmbed(asCopy = false) {
+  const name = refs.embedName()?.value?.trim();
+  if (!name) {
+    showToast('⚠️ Vui lòng nhập tên cho embed!', 'error');
+    refs.embedName()?.focus();
+    return;
+  }
+  const editId = (asCopy === true) ? null : currentEditEmbedId;
+  const payload = { name, embed: getEmbedData() };
+  if (editId) payload.id = editId;
+  try {
+    const res = await fetch(`/api/guild/${GUILD_ID}/embeds`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const result = await res.json().catch(() => ({}));
+    if (!res.ok || !result.ok) {
+      throw new Error(result.error || 'Failed');
+    }
+    showToast((editId ? '✅ Đã cập nhật embed: ' : '✅ Đã lưu embed: ') + name, 'success');
+    if (editId) currentEditEmbedId = editId;
+    setTimeout(() => window.location.reload(), 800);
+  } catch (err) {
+    showToast('❌ ' + (err?.message || 'Lỗi khi lưu embed'), 'error');
+  }
+}
+
+var _baseClearBuilder = clearBuilder;
+clearBuilder = function () {
+  _baseClearBuilder();
+  // Xóa trắng trình sửa => lần Lưu sau phải tạo bản mới, không ghi đè bản cũ.
+  currentEditEmbedId = null;
+  const saveBtn = document.getElementById('eb-save-btn');
+  if (saveBtn) delete saveBtn.dataset.editId;
+};
+
+var _baseDeleteEmbed = deleteEmbed;
+deleteEmbed = async function (embedId) {
+  await _baseDeleteEmbed(embedId);
+  if (currentEditEmbedId !== null && String(currentEditEmbedId) === String(embedId)) {
+    currentEditEmbedId = null;
+  }
+};
+</script>
 {% endblock %}

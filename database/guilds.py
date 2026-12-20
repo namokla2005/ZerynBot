@@ -402,9 +402,13 @@ def get_global_setting(key: str, default: str = "") -> str:
         return cached
     with _connect_sync() as conn:
         row = conn.execute("SELECT value FROM bot_global_settings WHERE key = ?", (key,)).fetchone()
-        val = str(row[0]) if row and row[0] is not None else default
-        cache.set(cache_key, val, ttl=GLOBAL_SETTINGS_TTL)
-        return val
+    # Chỉ cache giá trị THẬT (có dòng và khác NULL). Cache giá trị mặc định của
+    # nơi đọc đầu tiên sẽ làm các nơi đọc sau nhận nhầm default khác với DB trống.
+    if row is None or row[0] is None:
+        return default
+    val = str(row[0])
+    cache.set(cache_key, val, ttl=GLOBAL_SETTINGS_TTL)
+    return val
 
 def set_global_setting(key: str, value: str) -> None:
     """Sync — Save a global bot configuration setting."""
@@ -425,9 +429,11 @@ async def async_get_global_setting(key: str, default: str = "") -> str:
     async with _connect_async() as db:
         async with db.execute("SELECT value FROM bot_global_settings WHERE key = ?", (key,)) as cur:
             row = await cur.fetchone()
-            val = str(row[0]) if row and row[0] is not None else default
-            await cache.aset(cache_key, val, ttl=GLOBAL_SETTINGS_TTL)
-            return val
+    if row is None or row[0] is None:
+        return default
+    val = str(row[0])
+    await cache.aset(cache_key, val, ttl=GLOBAL_SETTINGS_TTL)
+    return val
 
 def get_blacklist() -> List[Dict]:
     """Return all blacklisted guilds."""

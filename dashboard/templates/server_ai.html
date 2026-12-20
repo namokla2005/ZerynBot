@@ -31,6 +31,7 @@
         <div class="toggle-info">
           <div class="toggle-label">{{ t('ai.enable_label') | default('Kích hoạt Kênh Chat AI') }}</div>
           <div class="toggle-sublabel">{{ t('ai.enable_sublabel') | default('Bot sẽ tự động trả lời khi thành viên nhắn tin trong kênh chỉ định') }}</div>
+          <div class="toggle-sublabel" style="margin-top:4px;">{{ t('ai.channel_switch_note') | default('Công tắc này chỉ điều khiển trả lời tự động trong kênh, không tắt module AI (/ask, /summarize).') }}</div>
         </div>
         <label class="switch">
           <input type="checkbox" name="enabled" value="1" {% if ai_settings.enabled %}checked{% endif %}>
@@ -126,6 +127,35 @@
   </section>
 
   <aside class="cr-side">
+    <!-- Module AI management: controls guild_modules, independent from channel auto-reply -->
+    <div class="card" style="margin-bottom:24px;" id="ai-module-card" data-module-enabled="{{ '1' if modules.get('ai', True) else '0' }}">
+      <div class="card-title">
+        <i class="bi bi-toggles" style="color:var(--accent);"></i> {{ t('ai.module_title') | default('Module AI') }}
+      </div>
+      {% if not modules.get('ai', True) %}
+      <div class="warning-box" style="margin-bottom:14px; padding:12px; border:1px solid var(--warning, #f59e0b); border-radius:var(--radius-md); color:var(--warning, #f59e0b); font-size:0.85rem;">
+        <i class="bi bi-exclamation-triangle-fill"></i>
+        {{ t('ai.module_off_warning') | default('Module AI đang tắt. Lệnh /ask, /summarize và trả lời tự động trong kênh sẽ không hoạt động cho tới khi bật lại.') }}
+      </div>
+      {% endif %}
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px;">
+        <span style="font-size:0.85rem; color:var(--text-secondary);">{{ t('common.status') | default('Trạng thái') }}</span>
+        <span style="font-weight:700; font-size:0.85rem; color:{{ 'var(--success)' if modules.get('ai', True) else 'var(--danger)' }};">
+          {{ t('common.active') if modules.get('ai', True) else t('common.disabled') }}
+        </span>
+      </div>
+      <form method="POST" action="{{ url_for('guild.server_ai', guild_id=guild_id) }}">
+        {% if modules.get('ai', True) %}
+        <button type="submit" name="module_action" value="disable" class="btn btn-secondary btn-sm" style="width:100%;">
+          <i class="bi bi-power"></i> {{ t('ai.disable_module') | default('Tắt module AI') }}
+        </button>
+        {% else %}
+        <button type="submit" name="module_action" value="enable" class="btn btn-primary btn-sm" style="width:100%;">
+          <i class="bi bi-power"></i> {{ t('ai.enable_module') | default('Bật module AI') }}
+        </button>
+        {% endif %}
+      </form>
+    </div>
     <!-- Global AI Security & Status Banner -->
     <div style="background:linear-gradient(135deg, var(--accent-light) 0%, var(--glass-2, var(--bg-card2)) 100%); border:1px solid var(--border-hover); border-radius:var(--radius-lg); padding:16px 20px; margin-bottom:24px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:14px;">
       <div style="display:flex; align-items:center; gap:14px;">
@@ -141,10 +171,17 @@
           </div>
         </div>
       </div>
+      {% if modules.get('ai', True) %}
       <div style="display:flex; align-items:center; gap:6px; background:var(--success-bg); border:1px solid color-mix(in srgb, var(--success) 35%, transparent); padding:6px 12px; border-radius:20px; font-size:0.8rem; font-weight:700; color:var(--success);">
         <span style="width:8px; height:8px; border-radius:50%; background:var(--success); box-shadow:0 0 8px var(--success);"></span>
         {{ t('ai.badge_active') | default('AI Active') }}
       </div>
+      {% else %}
+      <div style="display:flex; align-items:center; gap:6px; background:var(--danger-bg); border:1px solid color-mix(in srgb, var(--danger) 35%, transparent); padding:6px 12px; border-radius:20px; font-size:0.8rem; font-weight:700; color:var(--danger);">
+        <span style="width:8px; height:8px; border-radius:50%; background:var(--danger);"></span>
+        {{ t('common.disabled') }}
+      </div>
+      {% endif %}
     </div>
   </aside>
 </div>

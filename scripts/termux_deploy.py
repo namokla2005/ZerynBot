@@ -14,6 +14,8 @@ Sử dụng (không tham số = deploy, giữ nguyên hành vi cũ):
     python scripts/termux_deploy.py cleanup --local     # dọn dẹp trên máy hiện tại
 """
 import os
+import re
+import shlex
 import sys
 import time
 import json
@@ -179,24 +181,86 @@ def _wait_deploy_ready(executor, cfg, *, timeout=120.0, poll_interval=3.0):
     return status, health
 
 
-def _rollback_remote(executor, cfg, prev_head: str) -> None:
-    import re
+def _quoted_bot_dir(cfg) -> str:
+    directory = str(cfg.get("bot_dir") or "")
+    if directory.startswith("~/"):
+        return '"$HOME"/' + shlex.quote(directory[2:])
+    return shlex.quote(directory)
+
+
+def _is_zerynbot_repo_dir(cfg) -> bool:
+    directory = str(cfg.get("bot_dir") or "").rstrip("/\\")
+    return bool(directory) and os.path.basename(directory) == "ZerynBot"
+
+
+def _rollback_remote(executor, cfg, prev_head: str) -> dict:
+    """Rollback an already-deployed commit safely and report its own result.
+
+    Returns a result dict: {"ok": bool, "reason": str, "sha": str|None, "ready": bool}.
+    Refuses to act if Git inspection fails, the working tree is dirty, the target
+    directory is not the ZerynBot repo, or SHA/readiness verification fails.
+    """
+    def _fail(reason: str, *, sha: str | None = None, ready: bool = False) -> dict:
+        print(f"⚠️ Rollback thất bại: {reason}")
+        return {"ok": False, "reason": reason, "sha": sha, "ready": ready}
 
     if not prev_head or not re.fullmatch(r"[0-9a-f]{7,40}", prev_head):
-        print("⚠️ Không có SHA hợp lệ để rollback.")
-        return
-    out, _, _ = executor.exec(
-        f"cd {cfg['bot_dir']} && git status --porcelain --untracked-files=no",
+        return _fail("Không có SHA hợp lệ để rollback.")
+    if not _is_zerynbot_repo_dir(cfg):
+        return _fail("Chỉ cho phép thao tác rollback trong repo ZerynBot.")
+    quoted_dir = _quoted_bot_dir(cfg)
+
+    out, err, code = executor.exec(
+        f"cd -- {quoted_dir} && git status --porcelain --untracked-files=no",
         timeout=10.0,
     )
+    if code != 0:
+        return _fail(f"Kiểm tra trạng thái Git lỗi (mã {code}): {err or out or 'không có thông tin'}")
     if out.strip():
-        print("⚠️ Không rollback: repo Termux có thay đổi chưa commit (tránh mất việc).")
-        return
+        return _fail("repo Termux có thay đổi chưa commit (tránh mất việc).")
+
     print(f"↩️ Rollback về {prev_head[:8]} và restart...")
-    executor.exec(
-        f"cd {cfg['bot_dir']} && git reset --hard {prev_head} && python main.py --restart",
+    out_reset, err_reset, code_reset = executor.exec(
+        f"cd -- {quoted_dir} && git reset --hard {prev_head}",
+        timeout=60.0,
+    )
+    if code_reset != 0:
+        return _fail(f"git reset thất bại (mã {code_reset}): {err_reset or out_reset or 'không có thông tin'}")
+
+    out_head, err_head, code_head = executor.exec(
+        f"cd -- {quoted_dir} && git rev-parse HEAD",
+        timeout=10.0,
+    )
+    verified_sha = (out_head or "").strip()
+    if code_head != 0 or not verified_sha:
+        return _fail(f"Không đọc lại được SHA sau rollback: {err_head or 'không có thông tin'}")
+    if not (verified_sha == prev_head or verified_sha.startswith(prev_head) or prev_head.startswith(verified_sha)):
+        return _fail(f"SHA sau rollback không khớp: muốn {prev_head[:8]} nhưng nhận {verified_sha[:8]}", sha=verified_sha)
+
+    out_restart, err_restart, code_restart = executor.exec(
+        f"cd -- {quoted_dir} && python main.py --restart",
         timeout=90.0,
     )
+    if code_restart != 0:
+        return _fail(
+            f"restart sau rollback thất bại (mã {code_restart}): {err_restart or out_restart or 'không có thông tin'}",
+            sha=verified_sha,
+        )
+
+    status, health = _wait_deploy_ready(executor, cfg)
+    if "Bot:       RUNNING" not in status or "Dashboard: RUNNING" not in status:
+        return _fail("Bot/Dashboard chưa RUNNING sau rollback.", sha=verified_sha)
+    if not _deploy_health_ok(health, True):
+        return _fail("Health endpoint chưa sẵn sàng sau rollback.", sha=verified_sha)
+
+    print(f"✅ Đã rollback về {verified_sha[:8]} và xác nhận bot sẵn sàng.")
+    return {"ok": True, "reason": "", "sha": verified_sha, "ready": True}
+
+
+def _report_rollback(result: dict) -> None:
+    if not isinstance(result, dict) or not result.get("ok"):
+        reason = result.get("reason") if isinstance(result, dict) else "không rõ nguyên nhân"
+        print(f"❗ Rollback không hoàn tất: {reason}")
 
 
 def run_remote_deploy():
@@ -232,7 +296,7 @@ def run_remote_deploy():
     local_head = _local_git_head()
     if local_head and remote_head != local_head:
         print(f"❌ SHA lệch: local={local_head[:8]} remote={remote_head[:8]} — rollback.")
-        _rollback_remote(executor, cfg, prev_head)
+        _report_rollback(_rollback_remote(executor, cfg, prev_head))
         executor.close()
         return False
 
@@ -251,7 +315,7 @@ def run_remote_deploy():
         print(f"⚠️ prepare stderr: {err_prep[-400:]}")
     if code_prep != 0:
         print("❌ Backup/pip install thất bại — không restart, rollback code.")
-        _rollback_remote(executor, cfg, prev_head)
+        _report_rollback(_rollback_remote(executor, cfg, prev_head))
         executor.close()
         return False
 
@@ -265,7 +329,7 @@ def run_remote_deploy():
         print(f"⚠️ Restart stderr: {err_restart}")
     if code_restart != 0:
         print("❌ restart thất bại — rollback về bản trước.")
-        _rollback_remote(executor, cfg, prev_head)
+        _report_rollback(_rollback_remote(executor, cfg, prev_head))
         executor.close()
         return False
 
@@ -319,7 +383,7 @@ def run_remote_deploy():
     if not (bot_running and dash_running and dash_healthy) or has_traceback or not test_passed:
         print("\n❌ CẢNH BÁO: Phát hiện lỗi logic hoặc chức năng chưa đạt chuẩn 100% trên Termux!")
         print("👉 AI BẮT BUỘC PHẢI TIẾP TỤC SỬA LỖI, KHÔNG ĐƯỢC BÁO HOÀN TẤT CHO NGƯỜI DÙNG.")
-        _rollback_remote(executor, cfg, prev_head)
+        _report_rollback(_rollback_remote(executor, cfg, prev_head))
         executor.close()
         return False
 

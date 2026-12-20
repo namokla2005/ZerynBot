@@ -299,6 +299,31 @@ def cat_name(settings: dict, stored: str) -> str:
     return stored if txt == key else txt
 
 
+def _normalize_item_text(text) -> str:
+    return "".join(ch for ch in str(text or "").strip().casefold() if ch.isalnum())
+
+
+def _match_inventory_items(items: list[dict], query: str, settings: dict) -> list[dict]:
+    """Match inventory items by item_id, stored name or translated display name."""
+    raw = str(query or "").strip().casefold()
+    norm = _normalize_item_text(query)
+    if not raw:
+        return []
+    matches = []
+    for it in items:
+        candidates = (
+            it.get("item_id", ""),
+            it.get("item_name", ""),
+            cat_name(settings, it.get("item_name", "")),
+        )
+        for cand in candidates:
+            c_raw = str(cand or "").strip().casefold()
+            if raw == c_raw or (norm and norm == _normalize_item_text(cand)):
+                matches.append(it)
+                break
+    return matches
+
+
 
 class InventoryView(discord.ui.View):
     def __init__(self, cog, user_id: str, guild_id: str, settings: dict, eco_s: dict, author_name: str, author_avatar: str):
@@ -1035,8 +1060,20 @@ class Economy(commands.Cog):
             await ctx.send(tr(s, "economy.sell_invalid_qty"), ephemeral=True)
             return
 
+        # Resolve item_id / original name / translated name against the caller's
+        # inventory before selling; ambiguous names require an explicit choice.
+        items = await async_get_inventory(str(ctx.guild.id), str(ctx.author.id))
+        matches = _match_inventory_items(items, item_id, s)
+        if not matches:
+            await ctx.send(tr(s, "economy.sell_item_not_found"), ephemeral=True)
+            return
+        if len(matches) > 1:
+            await ctx.send(tr(s, "economy.sell_ambiguous_item"), ephemeral=True)
+            return
+        resolved_item_id = matches[0]["item_id"]
+
         success, earned, item_name = await async_sell_inventory_item(
-            str(ctx.guild.id), str(ctx.author.id), item_id, quantity
+            str(ctx.guild.id), str(ctx.author.id), resolved_item_id, quantity
         )
 
         if not success:
@@ -1061,10 +1098,10 @@ class Economy(commands.Cog):
         # → dict rong de tr() tu roi ve ngon ngu nen, khong NameError.
         s = await async_get_guild_settings(str(interaction.guild.id)) if interaction.guild else {}
         choices = []
-        for it in items:
+        matched_items = items if not current else _match_inventory_items(items, current, s)
+        for it in matched_items:
             label = f"{cat_name(s, it['item_name'])} (x{it['quantity']} — {it['sell_price']}🪙)"
-            if not current or current.lower() in it["item_name"].lower() or current.lower() in it["item_id"].lower():
-                choices.append(app_commands.Choice(name=label[:100], value=it["item_id"]))
+            choices.append(app_commands.Choice(name=label[:100], value=it["item_id"]))
             if len(choices) >= 25:
                 break
         return choices

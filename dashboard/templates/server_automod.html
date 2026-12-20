@@ -213,6 +213,16 @@
     color: var(--danger);
   }
 
+  .chip.chip-unsynced {
+    border-color: var(--warning, #f59e0b);
+    color: var(--text-secondary);
+  }
+
+  .chip .chip-status {
+    font-size: 0.75rem;
+    color: var(--warning, #f59e0b);
+  }
+
   .custom-select-arrow {
     margin-left: auto;
     color: var(--text-muted);
@@ -554,6 +564,8 @@
   }));
 
   const settingsData = {{ settings | tojson | safe }} || {};
+  const UNSYNCED_TEXT = {{ t('common.unsynced_saved_value') | tojson }};
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
   let selectedRole = settingsData.notify_role_id || null;
   let selectedChannel = settingsData.log_channel_id || null;
@@ -568,19 +580,43 @@
     const chipsContainer = wrapper.querySelector('.chips-container');
     const placeholder = wrapper.querySelector('.placeholder-text');
     const hiddenContainer = document.getElementById(hiddenContainerId);
+    let touched = false;
+    let cleared = false;
+
+    function hasUnsynced() {
+      return selectedList.some(id => !optionsList.find(r => r.id === id));
+    }
+
+    function addMarker(name) {
+      const input = document.createElement('input');
+      input.type = 'hidden';
+      input.name = name;
+      input.value = '1';
+      hiddenContainer.appendChild(input);
+    }
 
     function renderChips() {
       chipsContainer.innerHTML = '';
       hiddenContainer.innerHTML = '';
+      const locked = hasUnsynced();
 
       let renderedCount = 0;
       selectedList.forEach(id => {
         const optData = optionsList.find(r => r.id === id);
-        if (!optData) return;
-
         renderedCount++;
         const chip = document.createElement('div');
         chip.className = 'chip';
+        if (!optData) {
+          // Saved ID missing from synced list: show status, never offer a
+          // per-chip delete; the whole selector is locked until reload so the
+          // server keeps the stored list untouched.
+          chip.className = 'chip chip-unsynced';
+          chip.dataset.unsynced = '1';
+          chip.innerHTML = `<i class="bi bi-exclamation-triangle"></i> <span>ID: ${esc(id)}</span> <span class="chip-status">${esc(UNSYNCED_TEXT)}</span>`;
+          chip.title = UNSYNCED_TEXT;
+          chipsContainer.appendChild(chip);
+          return;
+        }
 
         let prefix = '';
         if (isChannel) {
@@ -589,23 +625,29 @@
           prefix = `<span class="role-color" style="background-color: ${optData.color !== '#000000' && optData.color ? optData.color : 'var(--text-muted)'}"></span> `;
         }
 
-        chip.innerHTML = `
-          ${prefix}${optData.name}
-          <i class="bi bi-x chip-remove" data-id="${optData.id}"></i>
-        `;
+        chip.innerHTML = locked
+          ? `${prefix}${esc(optData.name)}`
+          : `${prefix}${esc(optData.name)} <i class="bi bi-x chip-remove" data-id="${esc(optData.id)}"></i>`;
         chipsContainer.appendChild(chip);
 
-        const hiddenInput = document.createElement('input');
-        hiddenInput.type = 'hidden';
-        hiddenInput.name = inputName;
-        hiddenInput.value = optData.id;
-        hiddenContainer.appendChild(hiddenInput);
+        if (!locked) {
+          const hiddenInput = document.createElement('input');
+          hiddenInput.type = 'hidden';
+          hiddenInput.name = inputName;
+          hiddenInput.value = optData.id;
+          hiddenContainer.appendChild(hiddenInput);
+        }
       });
 
       if (renderedCount === 0) {
         placeholder.style.display = 'block';
       } else {
         placeholder.style.display = 'none';
+      }
+
+      if (!locked) {
+        if (touched) addMarker(inputName + '__touched');
+        if (cleared) addMarker(inputName + '__clear');
       }
 
       const options = dropdown.querySelectorAll('.custom-option');
@@ -634,16 +676,20 @@
           prefix = `<span class="role-color" style="background-color: ${optData.color !== '#000000' && optData.color ? optData.color : 'var(--text-muted)'}"></span> `;
         }
 
-        option.innerHTML = `${prefix}${optData.name}`;
+        option.innerHTML = `${prefix}${esc(optData.name)}`;
 
         option.addEventListener('click', (e) => {
           e.stopPropagation();
+          if (hasUnsynced()) return;
+          touched = true;
+          cleared = false;
           const idx = selectedList.indexOf(optData.id);
           if (idx > -1) {
             selectedList.splice(idx, 1);
           } else {
             selectedList.push(optData.id);
           }
+          if (selectedList.length === 0) cleared = true;
           renderChips();
         });
 
@@ -652,6 +698,7 @@
     }
 
     display.addEventListener('click', () => {
+      if (hasUnsynced()) return;
       document.querySelectorAll('.custom-select-wrapper').forEach(w => {
         if (w !== wrapper) w.classList.remove('open');
       });
@@ -661,10 +708,13 @@
     chipsContainer.addEventListener('click', (e) => {
       if (e.target.classList.contains('chip-remove')) {
         e.stopPropagation();
+        if (hasUnsynced()) return;
         const roleId = e.target.dataset.id;
         const idx = selectedList.indexOf(roleId);
         if (idx > -1) {
           selectedList.splice(idx, 1);
+          touched = true;
+          cleared = selectedList.length === 0;
           renderChips();
         }
       }
@@ -682,14 +732,36 @@
     const placeholder = wrapper.querySelector('.placeholder-text');
     const hiddenContainer = document.getElementById(hiddenContainerId);
 
-    let currentSelectedId = selectedId;
+    let currentSelectedId = selectedId || null;
+    let touched = false;
+    let cleared = false;
+
+    function isUnsynced() {
+      return !!(currentSelectedId && !optionsList.find(r => r.id === currentSelectedId));
+    }
+
+    function addMarker(name) {
+      const input = document.createElement('input');
+      input.type = 'hidden';
+      input.name = name;
+      input.value = '1';
+      hiddenContainer.appendChild(input);
+    }
 
     function renderChips() {
       chipsContainer.innerHTML = '';
       hiddenContainer.innerHTML = '';
 
       const optData = currentSelectedId ? optionsList.find(r => r.id === currentSelectedId) : null;
-      if (!optData) {
+      if (currentSelectedId && !optData) {
+        placeholder.style.display = 'none';
+        const chip = document.createElement('div');
+        chip.className = 'chip chip-unsynced';
+        chip.dataset.unsynced = '1';
+        chip.innerHTML = `<i class="bi bi-exclamation-triangle"></i> <span>ID: ${esc(currentSelectedId)}</span> <span class="chip-status">${esc(UNSYNCED_TEXT)}</span>`;
+        chip.title = UNSYNCED_TEXT;
+        chipsContainer.appendChild(chip);
+      } else if (!optData) {
         placeholder.style.display = 'block';
       } else {
         placeholder.style.display = 'none';
@@ -703,10 +775,7 @@
           prefix = `<span class="role-color" style="background-color: ${optData.color !== '#000000' && optData.color ? optData.color : 'var(--text-muted)'}"></span> `;
         }
 
-        chip.innerHTML = `
-          ${prefix}${optData.name}
-          <i class="bi bi-x chip-remove" data-id="${optData.id}"></i>
-        `;
+        chip.innerHTML = `${prefix}${esc(optData.name)} <i class="bi bi-x chip-remove" data-id="${esc(optData.id)}"></i>`;
         chipsContainer.appendChild(chip);
 
         const hiddenInput = document.createElement('input');
@@ -715,6 +784,9 @@
         hiddenInput.value = optData.id;
         hiddenContainer.appendChild(hiddenInput);
       }
+
+      if (touched) addMarker(inputName + '__touched');
+      if (cleared) addMarker(inputName + '__clear');
 
       const options = dropdown.querySelectorAll('.custom-option');
       options.forEach(opt => {
@@ -742,12 +814,16 @@
           prefix = `<span class="role-color" style="background-color: ${optData.color !== '#000000' && optData.color ? optData.color : 'var(--text-muted)'}"></span> `;
         }
 
-        option.innerHTML = `${prefix}${optData.name}`;
+        option.innerHTML = `${prefix}${esc(optData.name)}`;
 
         option.addEventListener('click', (e) => {
           e.stopPropagation();
+          if (isUnsynced()) return;
+          touched = true;
+          cleared = false;
           if (currentSelectedId === optData.id) {
             currentSelectedId = null;
+            cleared = true;
           } else {
             currentSelectedId = optData.id;
           }
@@ -760,6 +836,7 @@
     }
 
     display.addEventListener('click', () => {
+      if (isUnsynced()) return;
       document.querySelectorAll('.custom-select-wrapper').forEach(w => {
         if (w !== wrapper) w.classList.remove('open');
       });
@@ -769,7 +846,10 @@
     chipsContainer.addEventListener('click', (e) => {
       if (e.target.classList.contains('chip-remove')) {
         e.stopPropagation();
+        if (isUnsynced()) return;
         currentSelectedId = null;
+        touched = true;
+        cleared = true;
         renderChips();
       }
     });

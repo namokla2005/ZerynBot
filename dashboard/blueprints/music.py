@@ -54,10 +54,16 @@ def server_music(guild_id: str):
 @bp.route("/dashboard/<guild_id>/music/playlist/create", methods=["POST"])
 @guild_access_required
 def create_playlist_route(guild_id: str):
-    name = request.form.get("playlist_name", "").strip()
-    if not name:
+    from database.music import normalize_playlist_name
+    raw_name = request.form.get("playlist_name", "").strip()
+    key = normalize_playlist_name(raw_name)
+    if not key:
         flash("❌ Tên playlist không được để trống!", "error")
+    elif db.get_playlist_by_name(guild_id, raw_name):
+        # Cùng quy tắc chuẩn hóa với slash command để "Mix" và "mix" không tạo trùng.
+        flash(f"❌ Bạn đã có playlist trùng tên **{raw_name}**!", "error")
     else:
+        name = " ".join(raw_name.split())
         user = session.get("user", {})
         creator_id = user.get("id", "")
         creator_name = user.get("global_name") or user.get("username", "Unknown")

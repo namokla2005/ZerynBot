@@ -363,14 +363,24 @@ class BotV2(commands.Bot):
             need_sync = force_sync or stored != fingerprint
 
             # Dev guild luôn sync tức thì (không tốn rate-limit) để test nhanh.
+            # Lỗi sync dev guild (bot đã rời guild thử nghiệm, DEV_GUILD_ID cũ...)
+            # phải được xử lý RIÊNG, không được chặn nhánh sync toàn cục bên dưới.
             if config.DEV_GUILD_ID:
-                guild_obj = discord.Object(id=config.DEV_GUILD_ID)
-                self.tree.copy_global_to(guild=guild_obj)
-                synced_dev = await self.tree.sync(guild=guild_obj)
-                logger.info(f"⚡  Synced {len(synced_dev)} commands to dev guild (instant)")
+                try:
+                    guild_obj = discord.Object(id=config.DEV_GUILD_ID)
+                    self.tree.copy_global_to(guild=guild_obj)
+                    synced_dev = await self.tree.sync(guild=guild_obj)
+                    logger.info(f"⚡  Synced {len(synced_dev)} commands to dev guild (instant)")
+                except Exception as exc:
+                    logger.warning(
+                        f"⚠️  Dev guild sync failed (DEV_GUILD_ID={config.DEV_GUILD_ID}); "
+                        f"continuing with global sync: {exc}"
+                    )
 
             if need_sync:
                 synced_global = await self.tree.sync()
+                # Chỉ lưu fingerprint sau khi sync toàn cục thành công, để lần khởi
+                # động sau vẫn thử lại nếu Discord từ chối.
                 await self._store_sync_fingerprint(fingerprint)
                 reason = "ép buộc (--sync)" if force_sync else "phát hiện lệnh thay đổi"
                 logger.info(

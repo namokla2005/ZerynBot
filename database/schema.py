@@ -420,6 +420,18 @@ def init_db():
                 api_key             TEXT DEFAULT ''
             );
 
+            CREATE TABLE IF NOT EXISTS ai_daily_usage (
+                day         TEXT NOT NULL,
+                guild_id    TEXT NOT NULL,
+                scope       TEXT NOT NULL,
+                target_id   TEXT NOT NULL,
+                count       INTEGER NOT NULL DEFAULT 0,
+                updated_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (day, guild_id, scope, target_id)
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_ai_daily_usage_day ON ai_daily_usage (day);
+
             CREATE TABLE IF NOT EXISTS bot_global_settings (
                 key   TEXT PRIMARY KEY,
                 value TEXT
