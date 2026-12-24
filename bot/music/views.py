@@ -167,7 +167,7 @@ class QueueSelectView(discord.ui.View):
 
 
 class FavoritePlaylistSelect(discord.ui.Select):
-    def __init__(self, playlists: list, track, guild_id, settings: dict | None = None):
+    def __init__(self, playlists: list, track, guild_id, settings: dict | None = None, owner_id=None):
         options = []
         for i, pl in enumerate(playlists[:25]):
             name = str(pl.get("name", "Playlist") or "Playlist")[:100]
@@ -179,6 +179,7 @@ class FavoritePlaylistSelect(discord.ui.Select):
         self.playlists = [dict(pl) for pl in playlists[:25]]
         self.track = track
         self.guild_id = guild_id
+        self.owner_id = str(owner_id) if owner_id is not None else None
         self.settings = settings or {}
         self._claimed = False
 
@@ -191,8 +192,13 @@ class FavoritePlaylistSelect(discord.ui.Select):
             return await interaction.response.defer()
         if index < 0 or index >= len(self.playlists):
             return await interaction.response.defer()
-        self._claimed = True
         pl = self.playlists[index]
+        creator = str(pl.get("creator_id") or "")
+        if self.owner_id is not None and creator and creator != self.owner_id:
+            return await interaction.response.send_message(
+                tr(self.settings, "music.favorite_error"), ephemeral=True
+            )
+        self._claimed = True
         track = self.track
         track_dict = {
             "title": getattr(track, "title", "Unknown"),
@@ -226,17 +232,38 @@ class FavoritePlaylistSelect(discord.ui.Select):
 
 
 class FavoritePlaylistView(discord.ui.View):
-    def __init__(self, playlists: list, track, guild_id, settings: dict | None = None, cog=None):
+    def __init__(self, playlists: list, track, guild_id, settings: dict | None = None, cog=None, owner_id=None):
         super().__init__(timeout=60)
         self.settings = settings or {}
         self.cog = cog
+        self.owner_id = str(owner_id) if owner_id is not None else None
         if playlists:
-            self.add_item(FavoritePlaylistSelect(playlists[:25], track, guild_id, self.settings))
+            self.add_item(FavoritePlaylistSelect(playlists[:25], track, guild_id, self.settings, owner_id=owner_id))
 
 
 class MusicControlView(discord.ui.View):
     def __init__(self, player: MusicPlayer | None = None, settings: dict | None = None, cog=None):
         super().__init__(timeout=None)
+        # Thu tu hien thi co dinh: 5 nut/hang theo hang doi dieu khien.
+        _order = (
+            "music_autoplay", "music_prev", "music_pause", "music_skip", "music_stop",
+            "music_loop", "music_shuffle", "music_queue", "music_vol_down", "music_vol_up",
+            "music_lyrics", "music_seek_back", "music_seek_forward", "music_favorite",
+        )
+        _original = [(ch, ch.row) for ch in self.children]
+        _by_id = {getattr(ch, "custom_id", None): ch for ch, _ in _original}
+        if len(_original) == len(_order) and all(cid in _by_id for cid in _order):
+            try:
+                self.clear_items()
+                for _index, _cid in enumerate(_order):
+                    _child = _by_id[_cid]
+                    _child.row = _index // 5
+                    self.add_item(_child)
+            except Exception:
+                self.clear_items()
+                for _child, _row in _original:
+                    _child.row = _row
+                    self.add_item(_child)
         # Label cua nut bi Discord luu vin vien trong payload tin nhan, nen phai gan
         # theo ngon ngu cua server DUNG LUC dung view (khong the doi ve sau).
         if settings:
@@ -626,10 +653,12 @@ class MusicControlView(discord.ui.View):
         if playlists is None:
             await interaction.followup.send(tr(settings, "music.favorite_error"), ephemeral=True)
             return
+        owner_id = str(getattr(interaction.user, "id", ""))
+        playlists = [pl for pl in playlists if str(pl.get("creator_id") or "") == owner_id]
         if not playlists:
             await interaction.followup.send(tr(settings, "music.no_playlists"), ephemeral=True)
             return
-        view = FavoritePlaylistView(playlists[:25], track, interaction.guild.id, settings, cog=self.cog)
+        view = FavoritePlaylistView(playlists[:25], track, interaction.guild.id, settings, cog=self.cog, owner_id=owner_id)
         await interaction.followup.send(
             tr(settings, "music.favorite_title"), view=view, ephemeral=True
         )

@@ -695,7 +695,7 @@ def test_favorite_button_saves_track_to_selected_playlist(monkeypatch):
         track.uploader = "Uploader"
         track.thumbnail = "https://img/x.jpg"
         player.current = track
-        playlists = [{"id": 7, "name": "Mix"}]
+        playlists = [{"id": 7, "name": "Mix", "creator_id": "10"}]
         monkeypatch.setattr(views, "async_get_playlists", AsyncMock(return_value=playlists))
         saved = AsyncMock(return_value=1)
         monkeypatch.setattr(views, "async_add_track_to_playlist", saved)

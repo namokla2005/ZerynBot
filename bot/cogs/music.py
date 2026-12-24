@@ -124,6 +124,44 @@ async def lofi_autocomplete(
         choices = [c for c in choices if current.lower() in c.value.lower() or current.lower() in c.name.lower()]
     return choices[:25]
 
+PLAYLIST_AUTOCOMPLETE_CACHE_TTL = 10
+
+
+async def _owned_playlist_choices(
+    interaction: discord.Interaction,
+    current: str,
+) -> list[app_commands.Choice[str]]:
+    """Gợi ý tên playlist do chính người dùng tạo (dùng cho autocomplete /playlist)."""
+    guild = getattr(interaction, "guild", None)
+    user = getattr(interaction, "user", None)
+    if guild is None or user is None:
+        return []
+    cache_key = f"music:pl_auto:{guild.id}:{user.id}"
+    playlists = cache.get(cache_key)
+    if playlists is None:
+        try:
+            import database as db
+            playlists = await db.async_get_playlists_by_creator(str(guild.id), str(user.id))
+        except Exception as exc:
+            log.debug(f"[Music] playlist autocomplete error: {exc}")
+            return []
+        cache.set(cache_key, playlists, ttl=PLAYLIST_AUTOCOMPLETE_CACHE_TTL)
+    owner_id = str(user.id)
+    query = (current or "").strip().casefold()
+    choices: list[app_commands.Choice[str]] = []
+    for pl in playlists:
+        creator = str(pl.get("creator_id") or "")
+        if creator and creator != owner_id:
+            continue
+        name = str(pl.get("name") or "").strip()
+        if not name or (query and query not in name.casefold()):
+            continue
+        choices.append(app_commands.Choice(name=name[:100], value=name[:100]))
+        if len(choices) >= 25:
+            break
+    return choices
+
+
 class Music(VoiceLifecycleMixin, commands.Cog, name="Music"):
     def __init__(self, bot: commands.Bot):
         self.bot     = bot
@@ -902,6 +940,10 @@ class Music(VoiceLifecycleMixin, commands.Cog, name="Music"):
         }, str(ctx.guild.id))
         await ctx.send(tr(s, "music.pl_added_song", title=song_title, name=name))
 
+    @playlist_add.autocomplete("name")
+    async def playlist_add_autocomplete(self, interaction: discord.Interaction, current: str):
+        return await _owned_playlist_choices(interaction, current)
+
     @staticmethod
     def _saved_playlist_track(data, requester):
         # Persisted stream URLs may already be expired. Resolve at playback only.
@@ -1041,6 +1083,10 @@ class Music(VoiceLifecycleMixin, commands.Cog, name="Music"):
         else:
             await msg.edit(content=tr(s, "music.pl_fail_first", name=name))
 
+    @playlist_play.autocomplete("name")
+    async def playlist_play_autocomplete(self, interaction: discord.Interaction, current: str):
+        return await _owned_playlist_choices(interaction, current)
+
     @playlist_group.command(name="show", description="Xem danh sách bài trong playlist")
     @app_commands.describe(name="Tên của playlist")
     async def playlist_show(self, ctx: commands.Context, *, name: str):
@@ -1065,6 +1111,10 @@ class Music(VoiceLifecycleMixin, commands.Cog, name="Music"):
             embed.set_footer(text=tr(s, "music.pl_footer", user=pl['creator_name'], cnt=len(pl['tracks'])))
         await ctx.send(embed=embed)
 
+    @playlist_show.autocomplete("name")
+    async def playlist_show_autocomplete(self, interaction: discord.Interaction, current: str):
+        return await _owned_playlist_choices(interaction, current)
+
     @playlist_group.command(name="remove", description="Xóa playlist do bạn tạo")
     @app_commands.describe(name="Tên của playlist")
     async def playlist_remove(self, ctx: commands.Context, *, name: str):
@@ -1079,6 +1129,10 @@ class Music(VoiceLifecycleMixin, commands.Cog, name="Music"):
             return
         await db.async_delete_playlist(pl["id"], str(ctx.guild.id))
         await ctx.send(tr(s, "music.pl_deleted", name=name))
+
+    @playlist_remove.autocomplete("name")
+    async def playlist_remove_autocomplete(self, interaction: discord.Interaction, current: str):
+        return await _owned_playlist_choices(interaction, current)
 
     @playlist_group.command(name="removesong", description="Xóa một bài hát khỏi playlist")
     @app_commands.describe(name="Tên của playlist")
@@ -1113,6 +1167,10 @@ class Music(VoiceLifecycleMixin, commands.Cog, name="Music"):
         embed.set_footer(text=tr(s, "music.pl_del_footer"))
         view = RemoveSongView(ctx, pl, pl["tracks"], s)
         view.message = await ctx.send(embed=embed, view=view)
+
+    @playlist_removesong.autocomplete("name")
+    async def playlist_removesong_autocomplete(self, interaction: discord.Interaction, current: str):
+        return await _owned_playlist_choices(interaction, current)
 
     @playlist_group.command(name="loop", description="Đổi chế độ lặp lại hàng chờ")
     async def playlist_loop(self, ctx: commands.Context):

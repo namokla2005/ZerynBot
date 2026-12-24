@@ -119,13 +119,12 @@ def test_persistent_shell_has_stable_button_ids_and_rows():
     }
     rows = {}
     for child in shell.children:
-        rows.setdefault(child.row, []).append(child)
+        rows.setdefault(child.row, []).append(child.custom_id)
     assert all(len(items) <= 5 for items in rows.values())
-    assert {c.custom_id for c in rows[1]} == {
-        "music_vol_down", "music_vol_up", "music_shuffle", "music_lyrics", "music_queue",
-    }
-    assert {c.custom_id for c in rows[2]} == {
-        "music_prev", "music_seek_back", "music_seek_forward", "music_favorite",
+    assert rows == {
+        0: ["music_autoplay", "music_prev", "music_pause", "music_skip", "music_stop"],
+        1: ["music_loop", "music_shuffle", "music_queue", "music_vol_down", "music_vol_up"],
+        2: ["music_lyrics", "music_seek_back", "music_seek_forward", "music_favorite"],
     }
 
 

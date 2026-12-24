@@ -112,6 +112,7 @@ from .music import (
     get_playlist_of_track,
     get_playlist_tracks,
     async_get_playlists,
+    async_get_playlists_by_creator,
     async_get_playlist_by_name,
     async_get_song_cache,
     async_set_song_cache,

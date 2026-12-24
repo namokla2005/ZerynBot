@@ -756,6 +756,10 @@ def init_db():
             conn.execute("ALTER TABLE music_playlists ADD COLUMN creator_id TEXT")
         if "creator_name" not in pl_cols:
             conn.execute("ALTER TABLE music_playlists ADD COLUMN creator_name TEXT")
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_playlists_guild_creator "
+            "ON music_playlists (guild_id, creator_id)"
+        )
             
         cursor.execute("PRAGMA table_info(ai_settings)")
         ai_cols = [row[1] for row in cursor.fetchall()]

@@ -148,6 +148,19 @@ async def async_get_playlists(guild_id: str) -> List[Dict]:
             result.append(d)
         return result
 
+async def async_get_playlists_by_creator(guild_id: str, creator_id: str) -> List[Dict]:
+    """Playlist của một người trong guild (không nạp tracks — dùng cho autocomplete)."""
+    async with _connect_async() as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute(
+            "SELECT id, guild_id, name, creator_id FROM music_playlists "
+            "WHERE guild_id = ? AND creator_id = ? ORDER BY id DESC LIMIT 200",
+            (guild_id, str(creator_id)),
+        ) as cur:
+            rows = await cur.fetchall()
+        return [dict(r) for r in rows]
+
+
 async def async_get_playlist_by_name(guild_id: str, name: str) -> Optional[Dict]:
     async with _connect_async() as db:
         db.row_factory = aiosqlite.Row
