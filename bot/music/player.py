@@ -14,6 +14,7 @@ import logging
 import random
 import re
 import time
+from collections import deque
 
 import discord
 
@@ -65,32 +66,71 @@ EMBED_UPDATE_DEBOUNCE_SECONDS = 0.35
 PROGRESS_REFRESH_SECONDS = 15.0
 
 
-def persist_music_state(guild_id, *, loop_mode=0, autoplay=False, shuffle=False):
-    """Ghi trạng thái phát (loop/autoplay/shuffle) vào DB ở task nền.
+_music_state_pending = {}
+_music_state_workers = {}
 
-    Lỗi DB (cột chưa tồn tại, SQLite bận...) chỉ ghi log debug, không được làm
-    hỏng lệnh/nút nhạc của người dùng.
-    """
+
+def persist_music_state(guild_id, *, loop_mode=0, autoplay=False, shuffle=False):
+    """Serialize background writes per guild in the order they were requested."""
     if guild_id is None:
         return
+    guild_key = str(guild_id)
+    fields = {
+        "music_loop_mode": int(loop_mode or 0) % 3,
+        "music_autoplay": int(bool(autoplay)),
+        "music_shuffle": int(bool(shuffle)),
+    }
+    pending = _music_state_pending.get(guild_key)
+    worker = _music_state_workers.get(guild_key)
+    if pending is not None and worker is not None and not worker.done():
+        pending.append(fields)
+        return
+    pending = deque([fields])
+    _music_state_pending[guild_key] = pending
 
     async def _write():
         try:
             import database
-            await asyncio.to_thread(
-                database.upsert_guild,
-                str(guild_id),
-                music_loop_mode=int(loop_mode or 0) % 3,
-                music_autoplay=int(bool(autoplay)),
-                music_shuffle=int(bool(shuffle)),
-            )
-        except Exception as exc:
-            log.debug("[Music] persist_music_state failed guild=%s: %s", guild_id, exc)
+            while pending:
+                next_fields = pending.popleft()
+                try:
+                    write_task = asyncio.get_running_loop().run_in_executor(
+                        None, functools.partial(database.upsert_guild, guild_key, **next_fields)
+                    )
+                    # Cancelling to_thread does not stop its thread. Wait for the
+                    # actual write before allowing the next snapshot to commit.
+                    while True:
+                        try:
+                            await asyncio.shield(write_task)
+                            break
+                        except asyncio.CancelledError:
+                            if write_task.cancelled():
+                                raise
+                            continue
+                except Exception as exc:
+                    log.warning("[Music] persist_music_state failed guild=%s: %s", guild_key, exc)
+        finally:
+            if _music_state_pending.get(guild_key) is pending:
+                del _music_state_pending[guild_key]
 
     try:
-        taskbag.spawn(_write())
+        worker = taskbag.spawn(_write())
+        if worker is None:
+            del _music_state_pending[guild_key]
+            return
+        _music_state_workers[guild_key] = worker
+
+        def _cleanup(completed):
+            if _music_state_workers.get(guild_key) is completed:
+                _music_state_workers.pop(guild_key, None)
+                if _music_state_pending.get(guild_key) is pending:
+                    _music_state_pending.pop(guild_key, None)
+
+        worker.add_done_callback(_cleanup)
     except Exception as exc:
-        log.debug("[Music] persist_music_state spawn failed guild=%s: %s", guild_id, exc)
+        _music_state_pending.pop(guild_key, None)
+        _music_state_workers.pop(guild_key, None)
+        log.debug("[Music] persist_music_state spawn failed guild=%s: %s", guild_key, exc)
 
 
 class Track:
