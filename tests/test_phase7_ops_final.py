@@ -71,5 +71,5 @@ def test_deploy_backups_db_and_installs_requirements():
 
 def test_ci_matrix_and_shell_syntax_gate():
     src = _read(".github/workflows/ci.yml")
-    assert 'python-version: ["3.10", "3.12"]' in src
+    assert 'python-version: ["3.11", "3.12", "3.14"]' in src
     assert "bash -n scripts/watchdog.sh scripts/termux_boot.sh" in src

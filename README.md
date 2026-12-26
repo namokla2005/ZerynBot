@@ -1,10 +1,10 @@
 # 🤖 Zeryn (ZerynBot V2) — Discord Bot & Web Dashboard
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Python-3.10%2B-blue?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.10+">
+  <img src="https://img.shields.io/badge/Python-3.11%2B-blue?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.11+">
   <img src="https://img.shields.io/badge/Discord.py-2.3%2B-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Discord.py">
   <img src="https://img.shields.io/badge/Flask-Web%20Dashboard-black?style=for-the-badge&logo=flask&logoColor=white" alt="Flask">
-  <img src="https://img.shields.io/badge/i18n-6%20Languages%20(2212%20Keys)-orange?style=for-the-badge&logo=translate&logoColor=white" alt="i18n 6 Languages">
+  <img src="https://img.shields.io/badge/i18n-6%20Languages%20(2280%20Keys)-orange?style=for-the-badge&logo=translate&logoColor=white" alt="i18n 6 Languages">
   <img src="https://img.shields.io/badge/Modules-20%20Active%20Modules-57F287?style=for-the-badge&logo=probot&logoColor=white" alt="20 Modules">
   <img src="https://img.shields.io/badge/Commands-128%20Slash%20Commands-blueviolet?style=for-the-badge&logo=discord&logoColor=white" alt="128 Commands">
   <img src="https://img.shields.io/badge/Cache-In--Memory%20RAM-purple?style=for-the-badge&logo=fastapi&logoColor=white" alt="Pure Python In-Memory Cache">
@@ -164,7 +164,7 @@
 
 ## 🛠️ Công Nghệ Sử Dụng
 
-- **Ngôn ngữ**: Python 3.10+
+- **Ngôn ngữ**: Python 3.11+
 - **Bot Engine**: `discord.py` 2.3+ (App Commands / Slash Commands)
 - **Web Framework & WSGI**: Flask + Waitress WSGI
 - **Cơ sở dữ liệu**: SQLite (`aiosqlite` async cho Bot, `sqlite3` sync cho Dashboard, WAL mode, timeout=15s)

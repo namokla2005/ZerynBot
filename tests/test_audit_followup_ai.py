@@ -134,7 +134,7 @@ def test_daily_budget_survives_restart_and_is_pruned(temp_db, monkeypatch):
 
 # ─── CORE-4: /summarize keeps newest messages and reports selected count ───────
 
-async def test_summarize_selects_newest_before_reversing(monkeypatch):
+async def test_summarize_selects_newest_before_reversing(monkeypatch, temp_db):
     captured = {}
 
     async def fake_ai(prompt, *a, **kw):

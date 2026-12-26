@@ -13,7 +13,7 @@ MANAGE_ROLES = 1 << 28
 
 
 @pytest.fixture
-def role_env(monkeypatch):
+def role_env(monkeypatch, temp_db):
     app = Flask(__name__)
     app.secret_key = 'offline-test-only'
     app.register_blueprint(routes.bp)
