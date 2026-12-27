@@ -175,6 +175,33 @@ async def test_guild_openrouter_key_respects_global_selected_model(monkeypatch):
     assert calls[0]['exact_model'] is True
 
 
+def test_guild_key_ignores_binding_for_a_different_model(temp_db):
+    import json
+    import ai_manager
+    import database
+    database.set_global_setting('global_ai_model', 'new-model')
+    database.set_global_setting('global_ai_model_provider', 'openrouter')
+    database.set_global_setting('global_ai_model_binding', json.dumps({'model': 'old-model', 'provider': 'openrouter'}))
+    assert ai_manager.AIProviderManager().load_pools()['model_provider'] == ''
+
+
+async def test_direct_provider_uses_exact_model_for_selected_provider(monkeypatch):
+    import ai_manager
+    mgr = ai_manager.AIProviderManager()
+    monkeypatch.setattr(mgr, 'load_pools', lambda: {
+        'model': 'anthropic/model', 'model_provider': 'openrouter',
+    })
+    calls = []
+    async def call(*args, **kwargs):
+        calls.append(kwargs)
+        return True, 'ok'
+    monkeypatch.setattr(mgr, '_call_openrouter_async', call)
+    result = await mgr.call_provider_async('openrouter', 'fake-key', 'hello', preferred_model='anthropic/model')
+    assert result[0] is True
+    assert calls[0]['model'] == 'anthropic/model'
+    assert calls[0]['exact_model'] is True
+
+
 def test_model_binding_is_ignored_if_it_belongs_to_another_model(temp_db):
     import json
     import ai_manager

@@ -228,12 +228,16 @@ def _gemini_fetch(
     key: str,
     http_get: Callable[..., requests.Response],
     deadline: float,
+    capabilities: Optional[Dict[str, Any]] = None,
 ) -> Tuple[Optional[List[Dict[str, Any]]], str, Optional[int]]:
     """Gemini hỗ trợ trang; giới hạn 5 trang để endpoint không treo.
 
     Trả (models, error_code, http_status). models=None nghĩa là không lấy được
     danh mục hợp lệ; error_code được map để provider khác không bị nhiễu.
     """
+    caps = capabilities or {}
+    if caps.get("listModels") is False:
+        return None, "capability_not_configured", None
     token: Optional[str] = None
     models: List[Dict[str, Any]] = []
     url = CATALOG_ENDPOINTS[provider]
@@ -421,6 +425,7 @@ def get_ai_catalog(
     except Exception:
         logger.warning("[AICatalog] không đọc được pool key")
         keys_map = {p: [] for p in PROVIDERS}
+    results: Dict[str, Dict[str, Any]] = {}
 
     with ThreadPoolExecutor(max_workers=len(PROVIDERS)) as executor:
         futures = {
