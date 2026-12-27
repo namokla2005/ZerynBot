@@ -1156,7 +1156,7 @@ class AIProviderManager:
         # Đọc binding ngoài event loop; chỉ áp dụng cho đúng model/provider toàn cục.
         cfg = await asyncio.to_thread(self.load_pools)
         model = (preferred_model or cfg.get("model") or "").strip()
-        exact = bool(model and provider == cfg.get("model_provider") and preferred_model)
+        exact = bool(model and provider == cfg.get("model_provider"))
 
         _LAST_ACTUAL_MODEL.set(None)
         async with aiohttp.ClientSession() as session:
