@@ -13,6 +13,7 @@
   <script>(function(){try{var m=localStorage.getItem('zeryn-theme');if(m!=='light'&&m!=='dark'){m=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}document.documentElement.setAttribute('data-theme',m);}catch(e){}})();</script>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20.3">
   <style>
+    body{margin:0;}
     .admin-wrapper{display:flex;flex-direction:column;min-height:100vh;width:100%;}
     .admin-topbar{display:flex;align-items:center;gap:16px;padding:0 32px;height:60px;background:var(--bg-sidebar);border-bottom:1px solid var(--border);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);position:sticky;top:0;z-index:50;}
     .admin-topbar-brand{font-family:var(--font-display);font-weight:800;font-size:1.05rem;color:var(--text-primary);display:flex;align-items:center;gap:10px;}
@@ -147,7 +148,110 @@
       .admin-banner{flex-wrap:wrap;}
       .admin-banner .bn-right{margin-left:0;}
     }
-  </style>
+
+      /* ─── Host health (Termux) — styles ─────────────────────────────────────── */
+      .admin-shell:has(#panel-host_health.active) .telemetry-grid{display:none;}
+      .health-wrap{display:grid;gap:16px;min-width:0;}
+      .health-banner{display:flex;align-items:center;gap:14px;padding:18px 20px;border-radius:var(--radius-xl);background:linear-gradient(100deg, rgba(124,108,240,.14), rgba(255,138,155,.10) 55%, rgba(127,224,195,.10));border:1px solid var(--border-hover);box-shadow:var(--shadow);min-width:0;}
+      .health-banner-icon{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;font-size:23px;flex:none;background:var(--accent-light);color:var(--accent);border:1px solid var(--border-subtle);}
+      .health-banner-main{min-width:0;flex:1;}
+      .health-banner-title{font-family:var(--font-display);font-size:1.16rem;font-weight:800;color:var(--text-primary);line-height:1.25;overflow-wrap:anywhere;}
+      .health-banner-sub{font-size:.84rem;color:var(--text-secondary);margin-top:4px;line-height:1.45;overflow-wrap:anywhere;}
+      .health-banner-meta{display:flex;flex-direction:column;align-items:flex-end;gap:8px;flex:none;}
+      .health-pill{display:inline-flex;align-items:center;gap:7px;padding:5px 11px;border-radius:var(--radius-pill);font-size:.74rem;font-weight:700;white-space:nowrap;background:var(--success-bg);color:var(--success);border:1px solid color-mix(in srgb, var(--success) 35%, transparent);}
+      .health-pill.is-warn{background:var(--warning-bg);color:var(--warning);border-color:color-mix(in srgb, var(--warning) 40%, transparent);}
+      .health-pill.is-error{background:var(--danger-bg);color:var(--danger);border-color:color-mix(in srgb, var(--danger) 40%, transparent);}
+      .health-dot{width:8px;height:8px;border-radius:50%;background:currentColor;box-shadow:0 0 10px currentColor;flex:none;}
+      .health-updated{font-size:.72rem;color:var(--text-muted);text-align:right;overflow-wrap:anywhere;max-width:240px;}
+      .health-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;}
+      .health-toolbar-left{display:flex;align-items:center;gap:8px;font-size:.78rem;color:var(--text-muted);min-width:0;}
+      .health-live{width:8px;height:8px;border-radius:50%;background:var(--success);box-shadow:0 0 9px var(--success);flex:none;animation:healthPulse 2s ease-in-out infinite;}
+      .health-live.is-paused{background:var(--text-muted);box-shadow:none;animation:none;}
+      @keyframes healthPulse{0%,100%{opacity:.45;}50%{opacity:1;}}
+      .health-refresh{display:inline-flex;align-items:center;gap:7px;padding:8px 14px;border-radius:var(--radius-pill);background:var(--accent);color:#fff;border:1px solid transparent;font-size:.8rem;font-weight:700;cursor:pointer;transition:var(--transition);font-family:inherit;}
+      .health-refresh:hover{background:var(--accent-hover);}
+      .health-refresh:disabled{opacity:.65;cursor:progress;}
+      .health-refresh:focus-visible,.health-error:focus-within{outline:2px solid var(--border-focus);outline-offset:2px;}
+      .health-error{display:flex;align-items:flex-start;gap:9px;padding:11px 14px;border-radius:var(--radius-md);background:var(--danger-bg);border:1px solid color-mix(in srgb, var(--danger) 38%, transparent);color:var(--danger);font-size:.84rem;line-height:1.45;}
+      .health-error[hidden]{display:none;}
+      .health-battery-strip{display:grid;grid-template-columns:minmax(220px,1.05fr) minmax(0,2fr);gap:14px 18px;padding:14px 16px;background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-lg);box-shadow:var(--shadow-sm);min-width:0;}
+      .health-battery-main{display:flex;align-items:center;gap:14px;min-width:0;}
+      .health-battery-pct{font-family:var(--font-display);font-size:1.7rem;font-weight:800;line-height:1;color:var(--text-primary);flex:none;min-width:74px;text-align:right;font-variant-numeric:tabular-nums;}
+      .health-battery-bar{flex:1;min-width:0;}
+      .health-battery-bar-track{height:9px;border-radius:var(--radius-pill);background:var(--bg-hover);overflow:hidden;}
+      .health-battery-bar-fill{height:100%;width:0;border-radius:var(--radius-pill);background:linear-gradient(90deg, var(--success), #3ddc84);transition:width .4s ease, background .2s ease;}
+      .health-battery-bar-fill.is-warning{background:linear-gradient(90deg, var(--warning), #f59e0b);}
+      .health-battery-bar-fill.is-danger{background:linear-gradient(90deg, var(--danger), #dc2626);}
+      .health-battery-bar-track.is-unknown{background:repeating-linear-gradient(45deg, var(--bg-hover) 0 6px, transparent 6px 12px);}
+      .health-battery-caption{font-size:.74rem;color:var(--text-muted);margin-top:6px;min-height:1.1em;}
+      .health-battery-fields{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px 14px;min-width:0;}
+      .health-battery-field{min-width:0;}
+      .health-battery-field .k{font-size:.66rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--text-muted);}
+      .health-battery-field .v{font-size:.84rem;font-weight:700;color:var(--text-primary);margin-top:2px;overflow-wrap:anywhere;}
+      .health-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;min-width:0;}
+      .health-card{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-lg);padding:16px 18px;box-shadow:var(--shadow-sm);min-width:0;transition:border-color .18s ease, transform .18s ease;}
+      .health-card:hover{border-color:var(--border-hover);}
+      .health-card-head{display:flex;align-items:center;gap:9px;margin-bottom:11px;}
+      .health-card-icon{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-size:16px;flex:none;background:var(--accent-light);color:var(--accent);border:1px solid var(--border-subtle);}
+      .health-card-title{font-size:.78rem;font-weight:800;text-transform:uppercase;letter-spacing:.07em;color:var(--text-muted);}
+      .health-card-value{font-family:var(--font-display);font-size:1.32rem;font-weight:800;line-height:1.15;color:var(--text-primary);overflow-wrap:anywhere;font-variant-numeric:tabular-nums;}
+      .health-card-sub{font-size:.78rem;color:var(--text-secondary);margin-top:4px;line-height:1.4;overflow-wrap:anywhere;}
+      .health-card-sub.is-on{color:var(--success);}
+      .health-card-sub.is-warn{color:var(--warning);}
+      .health-card-sub.is-off{color:var(--danger);}
+      .health-card-sub.is-unknown{color:var(--text-muted);}
+      .health-meter{margin-top:11px;}
+      .health-meter-head{display:flex;justify-content:space-between;gap:10px;font-size:.71rem;color:var(--text-muted);margin-bottom:5px;}
+      .health-meter-track{height:7px;border-radius:var(--radius-pill);background:var(--bg-hover);overflow:hidden;}
+      .health-meter-fill{height:100%;width:0;border-radius:var(--radius-pill);background:var(--success);transition:width .4s ease, background .2s ease;}
+      .health-meter-fill.is-warning{background:var(--warning);}
+      .health-meter-fill.is-danger{background:var(--danger);}
+      .health-meter-track.is-unknown{background:repeating-linear-gradient(45deg, var(--bg-hover) 0 6px, transparent 6px 12px);}
+      .health-kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 12px;margin-top:12px;}
+      .health-kv .k{font-size:.7rem;color:var(--text-muted);}
+      .health-kv .v{font-size:.82rem;font-weight:700;color:var(--text-primary);margin-top:1px;overflow-wrap:anywhere;}
+      .health-services{display:grid;gap:9px;margin-top:2px;}
+      .health-service{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;border-radius:var(--radius-md);background:var(--bg-hover);min-width:0;}
+      .health-service-name{font-size:.8rem;font-weight:600;color:var(--text-secondary);display:flex;align-items:center;gap:6px;min-width:0;overflow-wrap:anywhere;}
+      .health-service-name i{color:var(--accent);flex:none;}
+      .health-service-state{font-size:.74rem;font-weight:700;white-space:nowrap;flex:none;}
+      .health-service-state.is-on{color:var(--success);}
+      .health-service-state.is-off{color:var(--danger);}
+      .health-service-state.is-unknown{color:var(--warning);}
+      .health-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:.71rem;color:var(--text-muted);padding:0 4px;}
+      .health-footer code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.95em;}
+      @media (max-width:980px){
+        .health-banner{flex-wrap:wrap;}
+        .health-banner-meta{flex-direction:row;align-items:center;justify-content:space-between;width:100%;}
+        .health-updated{text-align:left;max-width:none;}
+        .health-battery-strip{grid-template-columns:1fr;}
+        .health-battery-fields{grid-template-columns:repeat(2,minmax(0,1fr));}
+      }
+      @media (max-width:600px){
+        .admin-topbar{padding:0 12px;gap:8px;}
+        .admin-topbar>span,.admin-topbar .topbar-user-mini{display:none;}
+        .admin-topbar-right{gap:8px;min-width:0;}
+        .health-wrap{gap:12px;}
+        .health-banner{padding:14px;}
+        .health-banner-icon{width:42px;height:42px;font-size:20px;}
+        .health-banner-title{font-size:1rem;}
+        .health-banner-sub{font-size:.78rem;}
+        .health-toolbar{align-items:flex-start;}
+        .health-refresh{width:100%;justify-content:center;}
+        .health-battery-pct{font-size:1.45rem;min-width:64px;}
+        .health-grid{grid-template-columns:1fr;}
+        .health-card{padding:14px;}
+        .health-footer{flex-direction:column;align-items:flex-start;gap:4px;}
+      }
+      @media (max-width:420px){
+        .health-battery-fields{grid-template-columns:1fr;}
+        .health-kv{grid-template-columns:1fr;}
+      }
+      @media (prefers-reduced-motion:reduce){
+        .health-live{animation:none;}
+        .health-meter-fill,.health-battery-bar-fill{transition:none;}
+      }
+        </style>
 </head>
 <body>
 <div class="iridescent-blob" aria-hidden="true"></div>
@@ -180,6 +284,7 @@
     <button class="side-item" type="button" onclick="switchTab('activity',this)"><i class="bi bi-activity"></i><span>Hoạt động</span></button>
     <button class="side-item" type="button" onclick="switchTab('ai_settings',this)"><i class="bi bi-cpu-fill"></i><span>Cấu hình AI</span></button>
     <button class="side-item" type="button" onclick="switchTab('terminal',this)"><i class="bi bi-terminal-fill"></i><span>Terminal</span></button>
+    <button class="side-item" type="button" onclick="switchTab('host_health',this)"><i class="bi bi-heart-pulse-fill"></i><span>Sức khỏe host</span></button>
     <div class="side-cap">Liên kết</div>
     <a class="side-item" href="{{ url_for('admin.admin_support_center') }}"><i class="bi bi-chat-dots-fill"></i><span>Hỗ trợ 24/7</span></a>
     <a class="side-item" href="{{ url_for('guild.home') }}"><i class="bi bi-grid-fill"></i><span>Về Dashboard</span></a>
@@ -542,6 +647,135 @@
           </div>
         </div>
       </div>
+    </div>
+
+    <!-- Panel: Sức khỏe host Termux -->
+    <div class="tab-panel" id="panel-host_health">
+      <section class="health-wrap" aria-label="Sức khỏe host Termux">
+        <div class="health-banner" id="healthBanner">
+          <div class="health-banner-icon" aria-hidden="true"><i class="bi bi-phone"></i></div>
+          <div class="health-banner-main">
+            <div class="health-banner-title" id="healthHostModel">Đang tải thông tin host...</div>
+            <div class="health-banner-sub" id="healthHostSub">Đang kết nối tới API /api/admin/system/health...</div>
+          </div>
+          <div class="health-banner-meta">
+            <span class="health-pill" id="healthStatusPill"><span class="health-dot" aria-hidden="true"></span><span id="healthStatusText">Đang tải</span></span>
+            <span class="health-updated" id="healthUpdated">Chưa có thời điểm cập nhật</span>
+          </div>
+        </div>
+
+        <div class="health-toolbar">
+          <div class="health-toolbar-left">
+            <span class="health-live" id="healthLiveDot" aria-hidden="true"></span>
+            <span id="healthAutoHint">Tự động cập nhật mỗi 15 giây · chỉ khi tab đang mở và hiển thị</span>
+          </div>
+          <button type="button" class="health-refresh" id="healthRefreshBtn">
+            <i class="bi bi-arrow-clockwise" id="healthRefreshIcon" aria-hidden="true"></i>
+            <span id="healthRefreshText">Làm mới</span>
+          </button>
+        </div>
+
+        <div class="health-error" id="healthError" role="alert" hidden></div>
+
+        <div class="health-battery-strip" aria-label="Thông tin pin">
+          <div class="health-battery-main">
+            <div class="health-battery-pct" id="healthBatteryPct">—</div>
+            <div class="health-battery-bar">
+              <div class="health-battery-bar-track" id="healthBatteryTrack">
+                <div class="health-battery-bar-fill" id="healthBatteryFill"></div>
+              </div>
+              <div class="health-battery-caption" id="healthBatteryCaption">Đang tải dữ liệu pin...</div>
+            </div>
+          </div>
+          <div class="health-battery-fields">
+            <div class="health-battery-field"><div class="k">Trạng thái</div><div class="v" id="healthBatteryStatus">—</div></div>
+            <div class="health-battery-field"><div class="k">Sức khỏe pin</div><div class="v" id="healthBatteryHealth">—</div></div>
+            <div class="health-battery-field"><div class="k">Nhiệt độ</div><div class="v" id="healthBatteryTemp">—</div></div>
+            <div class="health-battery-field"><div class="k">Điện áp</div><div class="v" id="healthBatteryVoltage">—</div></div>
+            <div class="health-battery-field"><div class="k">Dòng điện</div><div class="v" id="healthBatteryCurrent">—</div></div>
+          </div>
+        </div>
+
+        <div class="health-grid">
+          <article class="health-card">
+            <div class="health-card-head"><span class="health-card-icon" aria-hidden="true"><i class="bi bi-cpu"></i></span><span class="health-card-title">CPU</span></div>
+            <div class="health-card-value" id="cpuCores">—</div>
+            <div class="health-card-sub" id="cpuFreq">Tần số —</div>
+            <div class="health-meter">
+              <div class="health-meter-head"><span>Sử dụng CPU hệ thống</span><span id="cpuSystem">—</span></div>
+              <div class="health-meter-track"><div class="health-meter-fill" id="cpuMeterFill"></div></div>
+            </div>
+          </article>
+
+          <article class="health-card">
+            <div class="health-card-head"><span class="health-card-icon" aria-hidden="true"><i class="bi bi-memory"></i></span><span class="health-card-title">RAM</span></div>
+            <div class="health-card-value" id="ramUsed">— / —</div>
+            <div class="health-card-sub" id="ramDetail">Không có dữ liệu bộ nhớ</div>
+            <div class="health-meter">
+              <div class="health-meter-head"><span>Đã dùng</span><span id="ramPercent">—</span></div>
+              <div class="health-meter-track"><div class="health-meter-fill" id="ramMeterFill"></div></div>
+            </div>
+            <div class="health-kv">
+              <div><div class="k">Khả dụng</div><div class="v" id="ramAvailable">—</div></div>
+              <div><div class="k">Swap</div><div class="v" id="ramSwap">—</div></div>
+            </div>
+          </article>
+
+          <article class="health-card">
+            <div class="health-card-head"><span class="health-card-icon" aria-hidden="true"><i class="bi bi-hdd-network"></i></span><span class="health-card-title">Lưu trữ</span></div>
+            <div class="health-card-value" id="storageUsed">— / —</div>
+            <div class="health-card-sub" id="storageDetail">Không có dữ liệu lưu trữ</div>
+            <div class="health-meter">
+              <div class="health-meter-head"><span>Đã dùng</span><span id="storagePercent">—</span></div>
+              <div class="health-meter-track"><div class="health-meter-fill" id="storageMeterFill"></div></div>
+            </div>
+          </article>
+
+          <article class="health-card">
+            <div class="health-card-head"><span class="health-card-icon" aria-hidden="true"><i class="bi bi-thermometer-half"></i></span><span class="health-card-title">Nhiệt độ</span></div>
+            <div class="health-card-value" id="tempValue">—</div>
+            <div class="health-card-sub" id="tempState">Không có dữ liệu nhiệt độ</div>
+            <div class="health-meter">
+              <div class="health-meter-head"><span>Theo dõi</span><span id="tempMeterLabel">—</span></div>
+              <div class="health-meter-track"><div class="health-meter-fill" id="tempMeterFill"></div></div>
+            </div>
+          </article>
+
+          <article class="health-card">
+            <div class="health-card-head"><span class="health-card-icon" aria-hidden="true"><i class="bi bi-wifi"></i></span><span class="health-card-title">WiFi</span></div>
+            <div class="health-card-value" id="wifiRssi">—</div>
+            <div class="health-card-sub" id="wifiFreq">Không có dữ liệu WiFi</div>
+            <div class="health-kv">
+              <div><div class="k">Tốc độ liên kết</div><div class="v" id="wifiSpeed">—</div></div>
+              <div><div class="k">Chất lượng tín hiệu</div><div class="v" id="wifiSignal">—</div></div>
+            </div>
+            <div class="health-meter">
+              <div class="health-meter-head"><span>Sức mạnh sóng</span><span id="wifiSignalLabel">—</span></div>
+              <div class="health-meter-track"><div class="health-meter-fill" id="wifiMeterFill"></div></div>
+            </div>
+          </article>
+
+          <article class="health-card">
+            <div class="health-card-head"><span class="health-card-icon" aria-hidden="true"><i class="bi bi-activity"></i></span><span class="health-card-title">Dịch vụ</span></div>
+            <div class="health-services">
+              <div class="health-service">
+                <span class="health-service-name"><i class="bi bi-robot" aria-hidden="true"></i> Bot Discord</span>
+                <span class="health-service-state" id="serviceBot">—</span>
+              </div>
+              <div class="health-service">
+                <span class="health-service-name"><i class="bi bi-window-stack" aria-hidden="true"></i> Dashboard</span>
+                <span class="health-service-state" id="serviceDashboard">—</span>
+              </div>
+            </div>
+            <div class="health-card-sub" id="servicesNote" style="margin-top:10px;">bot_online đọc từ health.json mới nhất; dashboard_online là chính endpoint này.</div>
+          </article>
+        </div>
+
+        <div class="health-footer">
+          <span>Nguồn: GET /api/admin/system/health</span>
+          <span id="healthFooterMeta">Chưa tải dữ liệu</span>
+        </div>
+      </section>
     </div>
 
     <!-- Panel: Global AI Settings -->
@@ -999,6 +1233,431 @@
     document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
     if (el) el.classList.add('active');
     document.getElementById('panel-' + tab).classList.add('active');
+  }
+
+// ─── Host health (Termux) — polling + textContent-only rendering ───────────
+  window.HOST_HEALTH_I18N = {
+    loading: "Đang tải dữ liệu host...",
+    connecting: "Đang kết nối tới API /api/admin/system/health...",
+    refreshing: "Đang làm mới...",
+    refresh: "Làm mới",
+    refreshed: "Đã cập nhật",
+    noData: "Không có dữ liệu",
+    noDataAt: "Chưa có dữ liệu",
+    errorNetwork: "Không thể kết nối tới máy chủ. Kiểm tra dashboard và thử lại.",
+    errorAuth: "Phiên làm việc admin đã hết hạn hoặc bạn không có quyền. Đăng nhập lại bằng chủ sở hữu.",
+    errorHttp: "Máy chủ trả về HTTP {status}. Vui lòng thử lại.",
+    invalid: "Phản hồi API không hợp lệ.",
+    autoOn: "Tự động cập nhật mỗi 15 giây · chỉ khi tab đang mở và hiển thị",
+    autoPaused: "Tự động cập nhật đã tạm dừng (tab ẩn hoặc không đang chọn tab này)."
+  };
+
+  const HOST_HEALTH_POLL_MS = 15000;
+  let hostHealthInFlight = false;
+  let hostHealthAbort = null;
+  let hostHealthLastSuccess = 0;
+
+  function hostHealthEl(id) { return document.getElementById(id); }
+
+  function hostHealthSet(id, value, fallback) {
+    const el = hostHealthEl(id);
+    if (!el) return;
+    el.textContent = (value === null || value === undefined || value === '') ? (fallback || '—') : String(value);
+  }
+
+  function hostHealthIsNum(value) {
+    return typeof value === 'number' && isFinite(value);
+  }
+
+  function hostHealthHasValue(value) {
+    if (value === null || value === undefined) return false;
+    if (typeof value === 'string') return value.trim() !== '';
+    return true;
+  }
+
+  function hostHealthClamp01(value) {
+    if (!hostHealthIsNum(value)) return null;
+    return Math.max(0, Math.min(100, value));
+  }
+
+  function hostHealthFormatBytes(bytes) {
+    if (!hostHealthIsNum(bytes) || bytes < 0) return null;
+    const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+    let value = bytes;
+    let unit = 0;
+    while (value >= 1024 && unit < units.length - 1) {
+      value /= 1024;
+      unit++;
+    }
+    const digits = unit === 0 || value >= 100 ? 0 : 1;
+    return value.toFixed(digits) + ' ' + units[unit];
+  }
+
+  function hostHealthFormatBytesPair(used, total) {
+    const usedText = hostHealthFormatBytes(used);
+    const totalText = hostHealthFormatBytes(total);
+    if (usedText && totalText) return usedText + ' / ' + totalText;
+    return usedText || totalText || null;
+  }
+
+  function hostHealthFormatUptime(seconds) {
+    if (!hostHealthIsNum(seconds) || seconds < 0) return null;
+    const total = Math.floor(seconds);
+    const days = Math.floor(total / 86400);
+    const hours = Math.floor((total % 86400) / 3600);
+    const minutes = Math.floor((total % 3600) / 60);
+    const secs = total % 60;
+    if (days > 0) return days + ' ngày ' + hours + ' giờ ' + minutes + ' phút';
+    if (hours > 0) return hours + ' giờ ' + minutes + ' phút ' + secs + ' giây';
+    if (minutes > 0) return minutes + ' phút ' + secs + ' giây';
+    return secs + ' giây';
+  }
+
+  function hostHealthFormatTimestamp(value) {
+    if (!value) return null;
+    const date = new Date(value);
+    if (isNaN(date.getTime())) return null;
+    return date.toLocaleString();
+  }
+
+  function hostHealthFormatVoltage(mv) {
+    if (!hostHealthIsNum(mv) || mv < 0) return null;
+    if (mv >= 1000) return (mv / 1000).toFixed(2) + ' V';
+    return Math.round(mv) + ' mV';
+  }
+
+  function hostHealthFormatCurrent(ua) {
+    if (!hostHealthIsNum(ua)) return null;
+    if (Math.abs(ua) >= 1000000) return (ua / 1000000).toFixed(2) + ' A';
+    if (Math.abs(ua) >= 1000) return (ua / 1000).toFixed(1) + ' mA';
+    return Math.round(ua) + ' µA';
+  }
+
+  function hostHealthBatteryStatus(status) {
+    if (!status) return null;
+    const map = {
+      CHARGING: 'Đang sạc',
+      FULL: 'Đã đầy',
+      DISCHARGING: 'Đang xả',
+      NOT_CHARGING: 'Không sạc',
+      UNKNOWN: 'Không rõ'
+    };
+    return map[status] || String(status);
+  }
+
+  function hostHealthBatteryHealth(health) {
+    if (!health) return null;
+    const map = {
+      GOOD: 'Tốt',
+      OVERHEAT: 'Nóng',
+      DEGRADED: 'Su giảm',
+      OVER_VOLTAGE: 'Điện áp cao',
+      CELL_FAILURE: 'Cell lỗi',
+      UNKNOWN: 'Không rõ'
+    };
+    return map[health] || String(health);
+  }
+
+  function hostHealthSetMeter(fillId, labelId, percent) {
+    const fill = hostHealthEl(fillId);
+    const track = fill ? fill.parentElement : null;
+    if (fill) {
+      fill.style.width = percent === null ? '0%' : percent.toFixed(1) + '%';
+      fill.classList.toggle('is-warning', fillId === 'healthBatteryFill' && percent !== null && percent <= 20);
+      fill.classList.toggle('is-danger', fillId === 'healthBatteryFill' && percent !== null && percent <= 10);
+    }
+    if (track) track.classList.toggle('is-unknown', percent === null);
+    if (labelId) hostHealthSet(labelId, percent === null ? '—' : percent.toFixed(0) + '%');
+  }
+
+  function hostHealthSetService(id, value) {
+    const el = hostHealthEl(id);
+    if (!el) return;
+    el.classList.remove('is-on', 'is-off', 'is-unknown');
+    if (value === true) {
+      el.textContent = '● Đang chạy';
+      el.classList.add('is-on');
+    } else if (value === false) {
+      el.textContent = '● Dừng';
+      el.classList.add('is-off');
+    } else {
+      el.textContent = '● Không xác định';
+      el.classList.add('is-unknown');
+    }
+  }
+
+  function hostHealthSetStatus(kind, text) {
+    const pill = hostHealthEl('healthStatusPill');
+    const label = hostHealthEl('healthStatusText');
+    if (!pill || !label) return;
+    pill.classList.remove('is-warn', 'is-error');
+    if (kind === 'warn') pill.classList.add('is-warn');
+    if (kind === 'error') pill.classList.add('is-error');
+    label.textContent = text;
+  }
+
+  function hostHealthShowError(message) {
+    const box = hostHealthEl('healthError');
+    if (box) {
+      box.textContent = message;
+      box.hidden = false;
+    }
+    hostHealthSetStatus('error', 'Không tải được');
+    const live = hostHealthEl('healthLiveDot');
+    if (live) live.classList.add('is-paused');
+  }
+
+  function hostHealthHideError() {
+    const box = hostHealthEl('healthError');
+    if (box) {
+      box.textContent = '';
+      box.hidden = true;
+    }
+    const live = hostHealthEl('healthLiveDot');
+    if (live) live.classList.remove('is-paused');
+  }
+
+  function hostHealthSetLoading(isLoading) {
+    const btn = hostHealthEl('healthRefreshBtn');
+    const icon = hostHealthEl('healthRefreshIcon');
+    const text = hostHealthEl('healthRefreshText');
+    if (btn) btn.disabled = isLoading;
+    if (icon) icon.classList.toggle('spin-anim', isLoading);
+    if (text) text.textContent = isLoading ? HOST_HEALTH_I18N.refreshing : HOST_HEALTH_I18N.refresh;
+  }
+
+  function hostHealthUpdateHint() {
+    const el = hostHealthEl('healthAutoHint');
+    if (!el) return;
+    const panel = hostHealthEl('panel-host_health');
+    const active = !!(panel && panel.classList.contains('active'));
+    el.textContent = active && document.visibilityState === 'visible' ? HOST_HEALTH_I18N.autoOn : HOST_HEALTH_I18N.autoPaused;
+  }
+
+  function hostHealthRender(data) {
+    const host = data.host || {};
+    const battery = data.battery || {};
+    const memory = data.memory || {};
+    const storage = data.storage || {};
+    const cpu = data.cpu || {};
+    const wifi = data.wifi || {};
+    const services = data.services || {};
+
+    // Host banner: model / Android / architecture / uptime
+    const model = host.model || 'Host Termux (không đọc được model)';
+    hostHealthSet('healthHostModel', model);
+    const bannerParts = [];
+    if (host.android) bannerParts.push('Android ' + host.android);
+    if (host.architecture) bannerParts.push(String(host.architecture));
+    if (host.uptime_seconds !== null && host.uptime_seconds !== undefined) {
+      const uptime = hostHealthFormatUptime(host.uptime_seconds);
+      if (uptime) bannerParts.push('Uptime ' + uptime);
+    }
+    hostHealthSet('healthHostSub', bannerParts.length ? bannerParts.join(' · ') : HOST_HEALTH_I18N.noData);
+
+    const updated = hostHealthFormatTimestamp(data.updated_at);
+    hostHealthSet('healthUpdated', updated ? 'Cập nhật: ' + updated : HOST_HEALTH_I18N.noDataAt);
+
+    // Battery strip
+    const percent = hostHealthIsNum(battery.percent) ? hostHealthClamp01(battery.percent) : null;
+    hostHealthSet('healthBatteryPct', percent === null ? '—' : Math.round(percent) + '%');
+    hostHealthSetMeter('healthBatteryFill', null, percent);
+    hostHealthSet('healthBatteryCaption', percent === null ? HOST_HEALTH_I18N.noData : (percent <= 20 ? 'Pin sắp hết' : 'Mức pin hiện tại'));
+    hostHealthSet('healthBatteryStatus', hostHealthBatteryStatus(battery.status) || '—');
+    hostHealthSet('healthBatteryHealth', hostHealthBatteryHealth(battery.health) || '—');
+    hostHealthSet('healthBatteryTemp', hostHealthIsNum(battery.temperature_c) ? battery.temperature_c.toFixed(1) + ' °C' : '—');
+    hostHealthSet('healthBatteryVoltage', hostHealthFormatVoltage(battery.voltage_mv) || '—');
+    hostHealthSet('healthBatteryCurrent', hostHealthFormatCurrent(battery.current_ua) || '—');
+
+    // CPU
+    hostHealthSet('cpuCores', hostHealthIsNum(cpu.cores) ? cpu.cores + ' lõi' : '—');
+    hostHealthSet('cpuFreq', hostHealthIsNum(cpu.frequency_mhz) ? Math.round(cpu.frequency_mhz) + ' MHz' : 'Tần số —');
+    const cpuPercent = hostHealthIsNum(cpu.system_percent) ? hostHealthClamp01(cpu.system_percent) : null;
+    hostHealthSet('cpuSystem', cpuPercent === null ? '—' : cpuPercent.toFixed(1) + '%');
+    hostHealthSetMeter('cpuMeterFill', null, cpuPercent);
+
+    // RAM
+    const ramTotal = hostHealthIsNum(memory.total_bytes) ? memory.total_bytes : null;
+    const ramUsed = hostHealthIsNum(memory.used_bytes) ? memory.used_bytes : null;
+    const ramAvailable = hostHealthIsNum(memory.available_bytes) ? memory.available_bytes : null;
+    const ramPercent = hostHealthIsNum(memory.percent) ? hostHealthClamp01(memory.percent) : null;
+    hostHealthSet('ramUsed', hostHealthFormatBytesPair(ramUsed, ramTotal) || '— / —');
+    const ramFree = ramTotal !== null && ramUsed !== null ? Math.max(0, ramTotal - ramUsed) : null;
+    hostHealthSet('ramDetail', ramFree !== null ? 'Còn trống ' + (hostHealthFormatBytes(ramFree) || '—') : HOST_HEALTH_I18N.noData);
+    hostHealthSet('ramAvailable', hostHealthFormatBytes(ramAvailable) || '—');
+    const swapTotal = hostHealthIsNum(memory.swap_total_bytes) ? memory.swap_total_bytes : null;
+    const swapUsed = hostHealthIsNum(memory.swap_used_bytes) ? memory.swap_used_bytes : null;
+    hostHealthSet('ramSwap', hostHealthFormatBytesPair(swapUsed, swapTotal) || '—');
+    hostHealthSet('ramPercent', ramPercent === null ? '—' : ramPercent.toFixed(1) + '%');
+    hostHealthSetMeter('ramMeterFill', null, ramPercent);
+
+    // Storage
+    const storageTotal = hostHealthIsNum(storage.total_bytes) ? storage.total_bytes : null;
+    const storageUsed = hostHealthIsNum(storage.used_bytes) ? storage.used_bytes : null;
+    const storagePercent = hostHealthIsNum(storage.percent) ? hostHealthClamp01(storage.percent) : null;
+    hostHealthSet('storageUsed', hostHealthFormatBytesPair(storageUsed, storageTotal) || '— / —');
+    const storageFree = hostHealthIsNum(storage.free_bytes)
+      ? storage.free_bytes
+      : (storageTotal !== null && storageUsed !== null ? Math.max(0, storageTotal - storageUsed) : null);
+    hostHealthSet('storageDetail', storageFree !== null ? 'Còn trống ' + (hostHealthFormatBytes(storageFree) || '—') : HOST_HEALTH_I18N.noData);
+    hostHealthSet('storagePercent', storagePercent === null ? '—' : storagePercent.toFixed(1) + '%');
+    hostHealthSetMeter('storageMeterFill', null, storagePercent);
+
+    // Temperature (battery temp is the only thermals source in the contract)
+    const temperature = hostHealthIsNum(battery.temperature_c) ? battery.temperature_c : null;
+    hostHealthSet('tempValue', temperature === null ? '—' : temperature.toFixed(1) + ' °C');
+    const tempState = temperature === null ? HOST_HEALTH_I18N.noData : 'Nhiệt độ pin (không phải CPU)';
+    hostHealthSet('tempState', tempState);
+    hostHealthSet('tempMeterLabel', temperature === null ? '—' : temperature.toFixed(1) + ' °C');
+    hostHealthSetMeter('tempMeterFill', null, null);
+
+    // WiFi
+    const rssi = hostHealthIsNum(wifi.rssi) ? wifi.rssi : null;
+    hostHealthSet('wifiRssi', rssi === null ? '—' : rssi.toFixed(0) + ' dBm');
+    const wifiFreqBits = [];
+    if (hostHealthIsNum(wifi.frequency_mhz)) wifiFreqBits.push(Math.round(wifi.frequency_mhz) + ' MHz');
+    if (hostHealthIsNum(wifi.frequency_mhz)) {
+      if (wifi.frequency_mhz >= 5925) wifiFreqBits.push('6 GHz');
+      else if (wifi.frequency_mhz >= 4900) wifiFreqBits.push('5 GHz');
+      else if (wifi.frequency_mhz >= 2400) wifiFreqBits.push('2.4 GHz');
+    }
+    hostHealthSet('wifiFreq', wifiFreqBits.length ? wifiFreqBits.join(' · ') : 'Không có dữ liệu WiFi');
+    hostHealthSet('wifiSpeed', hostHealthIsNum(wifi.link_speed_mbps) ? Math.round(wifi.link_speed_mbps) + ' Mbps' : '—');
+    let signalPercent = null;
+    let signalLabel = '—';
+    if (rssi !== null) {
+      if (rssi >= -50) {
+        signalPercent = 100;
+        signalLabel = 'Rất mạnh';
+      } else if (rssi >= -60) {
+        signalPercent = 80;
+        signalLabel = 'Mạnh';
+      } else if (rssi >= -70) {
+        signalPercent = 60;
+        signalLabel = 'Bình thường';
+      } else if (rssi >= -80) {
+        signalPercent = 40;
+        signalLabel = 'Yếu';
+      } else {
+        signalPercent = 20;
+        signalLabel = 'Rất yếu';
+      }
+    }
+    hostHealthSet('wifiSignal', signalLabel);
+    hostHealthSet('wifiSignalLabel', signalLabel);
+    hostHealthSetMeter('wifiMeterFill', null, signalPercent);
+
+    // Services
+    hostHealthSetService('serviceBot', services.bot_online);
+    hostHealthSetService('serviceDashboard', services.dashboard_online);
+
+    // Overall status: never pretend null metrics are healthy.
+    const hasAnyMetric = [host.model, host.android, host.architecture, battery.percent, memory.total_bytes, storage.total_bytes, cpu.cores, wifi.rssi, services.bot_online, services.dashboard_online]
+      .some(function (value) { return hostHealthHasValue(value); });
+    hostHealthSetStatus(hasAnyMetric ? 'ok' : 'warn', hasAnyMetric ? 'Đã nhận dữ liệu' : 'Chưa có dữ liệu');
+    hostHealthHideError();
+    hostHealthLastSuccess = Date.now();
+
+    const footerMeta = hostHealthEl('healthFooterMeta');
+    if (footerMeta) footerMeta.textContent = 'Đã tải lúc ' + new Date(hostHealthLastSuccess).toLocaleTimeString();
+  }
+
+  async function hostHealthFetch(manual) {
+    if (hostHealthInFlight) return;
+    const panel = hostHealthEl('panel-host_health');
+    if (!panel || !panel.classList.contains('active')) return;
+    if (document.visibilityState !== 'visible') return;
+    hostHealthInFlight = true;
+    if (manual) hostHealthSetLoading(true);
+    const controller = new AbortController();
+    hostHealthAbort = controller;
+    try {
+      const res = await fetch('/api/admin/system/health', {
+        method: 'GET',
+        cache: 'no-store',
+        headers: { 'Accept': 'application/json' },
+        signal: controller.signal
+      });
+      if (res.status === 401 || res.status === 403) {
+        hostHealthShowError(HOST_HEALTH_I18N.errorAuth);
+        return;
+      }
+      if (!res.ok) {
+        if (res.redirected) {
+          hostHealthShowError(HOST_HEALTH_I18N.errorAuth);
+        } else {
+          hostHealthShowError(HOST_HEALTH_I18N.errorHttp.replace('{status}', String(res.status)));
+        }
+        return;
+      }
+      const contentType = res.headers.get('content-type') || '';
+      if (contentType.indexOf('application/json') === -1) {
+        hostHealthShowError(HOST_HEALTH_I18N.errorAuth);
+        return;
+      }
+      const data = await res.json();
+      if (!data || data.ok !== true) {
+        hostHealthShowError(HOST_HEALTH_I18N.invalid);
+        return;
+      }
+      hostHealthRender(data);
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+      hostHealthShowError(HOST_HEALTH_I18N.errorNetwork);
+    } finally {
+      hostHealthInFlight = false;
+      hostHealthAbort = null;
+      if (manual) hostHealthSetLoading(false);
+    }
+  }
+
+  function hostHealthMaybeFetch(manual) {
+    const panel = hostHealthEl('panel-host_health');
+    if (!panel || !panel.classList.contains('active')) return;
+    if (document.visibilityState !== 'visible') return;
+    hostHealthFetch(manual);
+  }
+
+  function hostHealthInit() {
+    const refresh = hostHealthEl('healthRefreshBtn');
+    if (refresh) {
+      refresh.addEventListener('click', function () { hostHealthFetch(true); });
+    }
+
+    document.addEventListener('visibilitychange', function () {
+      hostHealthUpdateHint();
+      if (document.visibilityState === 'visible') hostHealthMaybeFetch(true);
+    });
+
+    setInterval(function () {
+      const panel = hostHealthEl('panel-host_health');
+      if (panel && panel.classList.contains('active') && document.visibilityState === 'visible') {
+        hostHealthFetch(false);
+      }
+    }, HOST_HEALTH_POLL_MS);
+
+    if (window.location.hash.replace('#', '') === 'host_health') {
+      const btn = document.querySelector('button[onclick*="host_health"]');
+      if (btn) switchTab('host_health', btn);
+    }
+
+    hostHealthUpdateHint();
+  }
+
+  // Hook the existing tab switcher so opening this tab refreshes immediately.
+  const _hostHealthSwitchTab = window.switchTab;
+  window.switchTab = function (tab, el) {
+    _hostHealthSwitchTab(tab, el);
+    hostHealthUpdateHint();
+    if (tab === 'host_health') {
+      setTimeout(function () { hostHealthMaybeFetch(true); }, 80);
+    }
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', hostHealthInit);
+  } else {
+    hostHealthInit();
   }
 
   function filterServers() {
