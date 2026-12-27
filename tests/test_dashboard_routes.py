@@ -37,6 +37,7 @@ BASELINE_ROUTES = [
     "GET /api/admin/ai/activity-feed",
     "GET /api/admin/support/thread/<thread_id>/messages",
     "GET /api/admin/telemetry",
+    "GET /api/admin/system/health",
     "GET /api/guild/<guild_id>/channels",
     "GET /api/guild/<guild_id>/embed-image-preview",
     "GET /api/guild/<guild_id>/embeds",

@@ -297,6 +297,17 @@ def admin_panel():
         admin_password_set=_admin_password_ready(),
     )
 
+@bp.route("/api/admin/system/health")
+@owner_required
+@limiter.limit("30 per minute")
+def api_admin_system_health():
+    """Owner-only, read-only metrics; never cache on browsers or proxies."""
+    from dashboard.host_health import cached_host_health
+    response = jsonify(cached_host_health())
+    response.headers['Cache-Control'] = 'no-store'
+    return response
+
+
 @bp.route("/api/admin/telemetry")
 @owner_required
 def api_admin_telemetry():
