@@ -28,3 +28,13 @@ def test_database_counts_use_columns_and_keep_every_row():
     for name, count in rows.items():
         assert f'`{name}` = {count:,}' in output
     assert all(0 < len(field['value']) <= 1024 for field in fields)
+
+
+def test_database_formatter_never_emits_empty_column():
+    rows = {"pad_" + "x" * 1200: 1}
+    fields = tester._format_database_columns(rows)
+    assert all(field['value'].strip() for field in fields)
+    output = "\n".join(field['value'] for field in fields)
+    assert "`pad_" in output
+    assert "` = 1" in output
+    assert all(len(line) <= 1000 for line in output.splitlines())

@@ -346,8 +346,14 @@ def _format_database_columns(rows):
         return []
     per_column = (len(ordered) + 2) // 3
     columns = []
+
+    def split_line(line: str, width: int = 1000) -> list[str]:
+        return [line[start:start + width] for start in range(0, len(line), width)]
+
     for start in range(0, len(ordered), per_column):
-        lines = [f"`{name}` = {count:,}" for name, count in ordered[start:start + per_column]]
+        lines = []
+        for name, count in ordered[start:start + per_column]:
+            lines.extend(split_line(f"`{name}` = {count:,}"))
         while lines:
             chunk, length = [], 0
             while lines and length + len(lines[0]) + 1 <= 1000:
@@ -358,8 +364,6 @@ def _format_database_columns(rows):
                 chunk.append(_clamp(lines.pop(0), 1000))
             columns.append({"name": "📊 Số hàng theo bảng", "value": "\n".join(chunk), "inline": True})
     for index, field in enumerate(columns, 1):
-        if not field['value'].strip():
-            continue
         field['name'] = f"📊 Số hàng ({index}/{len(columns)})"
     return columns
 
