@@ -91,6 +91,13 @@ def _bot_online():
         return None
 
 
+def _display_device_model(value):
+    """Keep Android's model identifier visible alongside its known retail name."""
+    if value and value.strip().upper() == 'TECNO LE7':
+        return 'Tecno Pova 2 (TECNO LE7)'
+    return value
+
+
 def collect_host_health():
     battery = _json_command(['termux-battery-status'])
     wifi = _json_command(['termux-wifi-connectioninfo'])
@@ -120,7 +127,7 @@ def collect_host_health():
     return {
         'ok': True,
         'updated_at': datetime.datetime.now(datetime.timezone.utc).isoformat(),
-        'host': {'model': safe_string(model), 'android': safe_string(android),
+        'host': {'model': _display_device_model(safe_string(model)), 'android': safe_string(android),
                  'architecture': platform.machine() or None, 'uptime_seconds': uptime},
         'battery': {'percent': percent, 'status': safe_string(battery.get('status')),
                     'health': safe_string(battery.get('health')),

@@ -336,7 +336,7 @@ async def _call_groq_api(prompt: str, system_instruction: str = None, api_key: s
     return f"❌ Không thể kết nối tới Groq Cloud API ({res or 'không rõ lỗi'}). Vui lòng kiểm tra lại Key."
 
 
-async def _call_openrouter_api(prompt: str, system_instruction: str = None, api_key: str = "", image_url: str = None) -> str:
+async def _call_openrouter_api(prompt: str, system_instruction: str = None, api_key: str = "", image_url: str = None, preferred_model: str = None) -> str:
     """
     Gọi OpenRouter Free bằng key RIÊNG của guild (uỷ quyền cho ai_manager).
 
@@ -351,6 +351,7 @@ async def _call_openrouter_api(prompt: str, system_instruction: str = None, api_
         prompt=prompt,
         system_instruction=system_instruction or "",
         image_url=image_url,
+        preferred_model=preferred_model,
     )
     ok, res = result[0], result[1]
     if ok and res:
@@ -424,7 +425,7 @@ async def call_ai_api(prompt: str, system_instruction: str = None, api_key: str 
         res = await _call_groq_api(prompt, system_instruction, key, image_url=image_url, preferred_model=preferred_model)
     elif key.startswith("sk-or-"):
         prov = "openrouter"
-        res = await _call_openrouter_api(prompt, system_instruction, key, image_url=image_url)
+        res = await _call_openrouter_api(prompt, system_instruction, key, image_url=image_url, preferred_model=preferred_model)
     else:
         prov = "gemini"
         res = await _call_gemini_direct(prompt, system_instruction, key, image_url=image_url, preferred_model=preferred_model)

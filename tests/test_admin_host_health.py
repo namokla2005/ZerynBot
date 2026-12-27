@@ -4,6 +4,14 @@ import json
 from conftest import MOCK_USER_ID, login
 
 
+def test_known_model_shows_marketing_name_without_changing_other_devices():
+    import dashboard.host_health as health
+
+    assert health._display_device_model('TECNO LE7') == 'Tecno Pova 2 (TECNO LE7)'
+    assert health._display_device_model('Another Model') == 'Another Model'
+    assert health._display_device_model(None) is None
+
+
 def test_host_health_requires_owner(client, monkeypatch):
     import config
     import dashboard.host_health as health

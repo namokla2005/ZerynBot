@@ -147,7 +147,7 @@
     "dashboard/static/js/server_builder.js": "61e98874e39c53a128ded6c7ecfa0e7253d2d63b0458a65608dd032a1eb56c9a",
     "dashboard/static/js/theme.js": "be69e99b58d3952ccc83f93905165615618d670ebf8828f3cae83f731c0a43a8",
     "dashboard/templates/_csrf_bootstrap.html": "89d4b35b88034564d762a270372269af3f6f587579a8b20f165544509afe45f6",
-    "dashboard/templates/admin.html": "62a486be71f74981094154a0d0d13a774fa9b7fe060d0fd5334c51f2e40b57a9",
+    "dashboard/templates/admin.html": "4a713b0006a2bfd9e434b010110f4fa2213c0b9056aa09c51f4875cb4e58e961",
     "dashboard/templates/admin_support.html": "5641ee3fc002618ebec364326dd0beefb47a366fdf9ddca5bdea57efc75ac19a",
     "dashboard/templates/base_server.html": "6126dab80d2a19235d5ed8a6ff7ef8c1e32cb294219e9665345ee51a789a6c26",
     "dashboard/templates/commands.html": "58633f329c54a4b80456fc551a0b21222ff65ba44335e58dcd906afa220bfcb0",

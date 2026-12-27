@@ -16,6 +16,7 @@ sys.path.insert(0, _V2_DIR)
 sys.path.insert(0, os.path.join(_V2_DIR, "bot"))  # cho commands_data, card_generator, checks...
 
 import json
+import re
 import secrets
 import shlex
 import shutil
@@ -257,6 +258,7 @@ def admin_panel():
     blacklist_ids = {b["guild_id"] for b in blacklist}
     global_ai_key = db.get_global_setting("gemini_api_key") or config.GEMINI_API_KEY
     global_ai_model = db.get_global_setting("global_ai_model") or DEFAULT_AI_MODEL
+    global_ai_model_provider = db.get_global_setting("global_ai_model_provider", "")
     gemini_api_keys = db.get_global_setting("gemini_api_keys", "")
     groq_api_keys = db.get_global_setting("groq_api_keys", "")
     openrouter_api_keys = db.get_global_setting("openrouter_api_keys", "")
@@ -288,6 +290,7 @@ def admin_panel():
         total_members=sum(int(g.get("member_count") or 0) for g in guilds),
         global_ai_key="",
         global_ai_model=global_ai_model,
+        global_ai_model_provider=global_ai_model_provider,
         gemini_api_keys=_pool_summary(gemini_api_keys),
         groq_api_keys=_pool_summary(groq_api_keys),
         openrouter_api_keys=_pool_summary(openrouter_api_keys),
@@ -417,6 +420,13 @@ def admin_save_ai_key():
     custom_model = request.form.get("custom_ai_model", "").strip()
     if model == "custom" and custom_model:
         model = custom_model
+    model_provider = request.form.get("global_ai_model_provider", "").strip().lower()
+    if model_provider and model_provider not in ("groq", "gemini", "openrouter"):
+        return "Invalid provider", 400
+    if model_provider:
+        pattern = r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}" if model_provider == "gemini" else r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,255}"
+        if not re.fullmatch(pattern, model) or ".." in model:
+            return "Invalid model", 400
 
     # Backward compatibility with single-key field if user pasted in legacy field
     legacy_key = request.form.get("global_ai_key", "").strip()
@@ -434,6 +444,8 @@ def admin_save_ai_key():
     db.set_global_setting("global_ai_provider", provider)
     if model:
         db.set_global_setting("global_ai_model", model)
+        db.set_global_setting("global_ai_model_provider", model_provider)
+        db.set_global_setting("global_ai_model_binding", json.dumps({"model": model, "provider": model_provider}))
 
     # Sync primary key to legacy setting for backwards compatibility
     from ai_manager import parse_key_pool
@@ -460,6 +472,19 @@ def admin_save_ai_key():
 
     flash("✅ Đã lưu cấu hình Multi-Provider AI API Key Pools & Model toàn cục thành công!", "success")
     return redirect(url_for("admin.admin_panel") + "#ai_settings")
+
+@bp.route("/api/admin/ai/models", methods=["GET"])
+@limiter.limit("30/minute")
+@owner_required
+def api_admin_ai_models():
+    """Danh mục model trực tiếp, chỉ dành cho chủ bot."""
+    from ai_catalog import get_ai_catalog
+
+    result = get_ai_catalog(force=True) if request.args.get("refresh") == "1" else get_ai_catalog()
+    response = jsonify(result)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
 
 @bp.route("/api/admin/ai/activity-feed", methods=["GET"])
 @limiter.limit("60/minute")

@@ -13,6 +13,7 @@
   <script>(function(){try{var m=localStorage.getItem('zeryn-theme');if(m!=='light'&&m!=='dark'){m=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}document.documentElement.setAttribute('data-theme',m);}catch(e){}})();</script>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20.3">
   <style>
+    html,body{overflow-x:clip;}
     body{margin:0;}
     .admin-wrapper{display:flex;flex-direction:column;min-height:100vh;width:100%;}
     .admin-topbar{display:flex;align-items:center;gap:16px;padding:0 32px;height:60px;background:var(--bg-sidebar);border-bottom:1px solid var(--border);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);position:sticky;top:0;z-index:50;}
@@ -894,7 +895,7 @@
                 <option value="gemini" {% if global_ai_provider == 'gemini' %}selected{% endif %}>🌟 Ưu Tiên Google Gemini (Xoay vòng pool Gemini)</option>
               </select>
               <div style="font-size:0.78rem; color:var(--text-muted); margin-top:6px;">
-                Chế độ Tự Động ưu tiên theo Model đã chọn (Groq siêu tốc ~0.2s, OpenRouter), và đưa toàn bộ model Google AI Studio về tầng fallback cuối cùng.
+                Model đã chọn được thử trước trên nhà cung cấp tương ứng. Nếu không thành công, hệ thống tiếp tục thử các nhà cung cấp dự phòng theo chế độ điều hướng.
               </div>
             </div>
 
@@ -903,31 +904,14 @@
               <label style="display:block; font-size:0.88rem; font-weight:700; margin-bottom:8px; color:var(--text-primary);">
                 <i class="bi bi-robot" style="color:var(--accent);"></i> Mô Hình AI Ưu Tiên (Preferred Model)
               </label>
-              <select name="global_ai_model" id="globalAiModelSelect" class="modal-input" style="width:100%; font-size:0.9rem; background:var(--bg-input); color:var(--text-primary);" onchange="toggleCustomModelInput(this.value)">
-                <optgroup label="⚡ Groq Cloud LPU Models (Khuyên dùng số 1 — ~0.2s)">
-                  <option value="qwen/qwen3.8-27b" {% if global_ai_model in ['qwen/qwen3.8-27b', 'groq/qwen/qwen3.8-27b'] %}selected{% endif %}>💬 Qwen 3.8 27B — Tiếng Việt tự nhiên & Mượt mà (~300 tps)</option>
-                  <option value="openai/gpt-oss-20b" {% if global_ai_model in ['openai/gpt-oss-20b', 'groq/openai/gpt-oss-20b'] %}selected{% endif %}>⚡ GPT-OSS 20B — Nhẹ và siêu nhanh (~1000 tps)</option>
-                  <option value="openai/gpt-oss-120b" {% if global_ai_model in ['openai/gpt-oss-120b', 'groq/openai/gpt-oss-120b'] %}selected{% endif %}>🧠 GPT-OSS 120B — Mô hình mã nguồn mở siêu lớn & sâu sắc</option>
-                  <option value="groq/compound" {% if global_ai_model in ['groq/compound', 'groq/groq/compound'] %}selected{% endif %}>🌐 Groq Compound — Hỗ trợ tự động duyệt web</option>
-                </optgroup>
-                <optgroup label="🌐 OpenRouter Models (Khuyên dùng số 2 — Miễn phí)">
-                  <option value="nvidia/nemotron-3-ultra-550b-a55b:free" {% if global_ai_model == 'nvidia/nemotron-3-ultra-550b-a55b:free' %}selected{% endif %}>💎 NVIDIA: Nemotron 3 Ultra 550B (free) — Phản biện & Deep Reasoning</option>
-                  <option value="openrouter/free" {% if global_ai_model == 'openrouter/free' %}selected{% endif %}>🔄 OpenRouter Free Auto-Router — Tự động chuyển model free khả dụng</option>
-                  <option value="nvidia/nemotron-3.5-lightning:free" {% if global_ai_model == 'nvidia/nemotron-3.5-lightning:free' %}selected{% endif %}>⚡ NVIDIA Nemotron 3.5 Lightning (free) — Siêu nhẹ, siêu nhanh</option>
-                  <option value="qwen/qwen3.8-27b:free" {% if global_ai_model == 'qwen/qwen3.8-27b:free' %}selected{% endif %}>💬 Qwen 3.8 27B (free) — Miễn phí qua OpenRouter</option>
-                </optgroup>
-                <optgroup label="🌟 Google AI Studio — Fallback Cuối (⚠️ Chậm ~60s, chỉ dùng khi Groq/OpenRouter thất bại)">
-                  <option value="gemini-3.6-flash" {% if global_ai_model in ['gemini-3.6-flash', 'gemini-2.0-flash'] or not global_ai_model %}selected{% endif %}>🌟 Gemini 3.6 Flash — Mới nhất & thông minh (Fallback cuối)</option>
-                  <option value="gemini-3.5-flash" {% if global_ai_model == 'gemini-3.5-flash' %}selected{% endif %}>🎯 Gemini 3.5 Flash — Ổn định & 15 RPM Free (Fallback cuối)</option>
-                  <option value="gemini-3.1-flash-lite" {% if global_ai_model == 'gemini-3.1-flash-lite' %}selected{% endif %}>⚡ Gemini 3.1 Flash-Lite — Siêu nhẹ (Fallback cuối)</option>
-                  <option value="gemini-3.1-pro-preview" {% if global_ai_model == 'gemini-3.1-pro-preview' %}selected{% endif %}>🔬 Gemini 3.1 Pro Preview — Suy luận sâu (Cần billing, Fallback cuối)</option>
-                </optgroup>
-                <optgroup label="✍️ Khác">
-                  <option value="custom" {% if global_ai_model not in ['gemini-3.6-flash','gemini-3.5-flash','gemini-3.1-flash-lite','gemini-3.1-pro-preview','gemini-2.0-flash','qwen/qwen3.8-27b','groq/qwen/qwen3.8-27b','openai/gpt-oss-120b','groq/openai/gpt-oss-120b','openai/gpt-oss-20b','groq/openai/gpt-oss-20b','groq/compound','nvidia/nemotron-3-ultra-550b-a55b:free','openrouter/free','nvidia/nemotron-3.5-lightning:free','qwen/qwen3.8-27b:free'] %}selected{% endif %}>✍️ Tùy chỉnh model ID khác...</option>
-                </optgroup>
+              <select name="global_ai_model" id="globalAiModelSelect" class="modal-input" style="width:100%; font-size:0.9rem; background:var(--bg-input); color:var(--text-primary);" data-current="{{ global_ai_model }}" data-provider="{{ global_ai_model_provider or '' }}">
+                <option value="{{ global_ai_model }}">{{ global_ai_model }} (hiện tại)</option>
               </select>
-              <div id="customModelWrap" style="margin-top:8px; display:{% if global_ai_model not in ['gemini-3.6-flash','gemini-3.5-flash','gemini-3.1-flash-lite','gemini-3.1-pro-preview','gemini-2.0-flash','qwen/qwen3.8-27b','groq/qwen/qwen3.8-27b','openai/gpt-oss-120b','groq/openai/gpt-oss-120b','openai/gpt-oss-20b','groq/openai/gpt-oss-20b','groq/compound','nvidia/nemotron-3-ultra-550b-a55b:free','openrouter/free','nvidia/nemotron-3.5-lightning:free','qwen/qwen3.8-27b:free'] %}block{% else %}none{% endif %};">
-                <input type="text" name="custom_ai_model" id="customAiModelInput" class="modal-input" value="{{ global_ai_model if global_ai_model not in ['gemini-3.6-flash','gemini-3.5-flash','gemini-3.1-flash-lite','gemini-3.1-pro-preview','gemini-2.0-flash','qwen/qwen3.8-27b','groq/qwen/qwen3.8-27b','openai/gpt-oss-120b','groq/openai/gpt-oss-120b','openai/gpt-oss-20b','groq/openai/gpt-oss-20b','groq/compound','nvidia/nemotron-3-ultra-550b-a55b:free','openrouter/free','nvidia/nemotron-3.5-lightning:free','qwen/qwen3.8-27b:free'] else '' }}" placeholder="Nhập model ID tùy chỉnh (ví dụ: gemini-3.6-flash)" style="width:100%; font-size:0.85rem; font-family:monospace;">
+              <input type="hidden" id="globalAiModelProvider" name="global_ai_model_provider" value="{{ global_ai_model_provider or '' }}">
+                <div style="font-size:0.75rem;color:var(--text-muted);margin-top:5px;">Model trả phí có thể phát sinh chi phí theo nhà cung cấp; hãy kiểm tra giá trước khi chọn.</div>
+              <div style="display:flex;align-items:center;gap:10px;margin-top:8px;">
+                <button type="button" id="refreshAiModels" class="btn-icon broadcast">Làm mới danh sách</button>
+                <span id="aiModelCatalogStatus" role="status" style="font-size:0.78rem;color:var(--text-muted);">Chưa tải danh sách.</span>
               </div>
             </div>
 
@@ -2005,6 +1989,71 @@
       sendTerminalCommand('python main.py --restart');
     }
   }
+
+  function initAiModelCatalog() {
+    const select = document.getElementById('globalAiModelSelect');
+    const provider = document.getElementById('globalAiModelProvider');
+    const status = document.getElementById('aiModelCatalogStatus');
+    const refresh = document.getElementById('refreshAiModels');
+    if (!select || !provider || !status || !refresh) return;
+    let requestPending = false;
+    select.addEventListener('change', () => {
+      provider.value = select.selectedOptions[0]?.dataset.provider || '';
+    });
+    async function load(force = false) {
+      if (requestPending) return;
+      requestPending = true;
+      refresh.disabled = true;
+      status.textContent = 'Đang tải danh sách từ nhà cung cấp…';
+      try {
+        const res = await fetch('/api/admin/ai/models' + (force ? '?refresh=1' : ''), {headers: {'Accept': 'application/json'}, cache: 'no-store'});
+        if (!res.ok) throw new Error('http');
+        const data = await res.json();
+        if (!data.providers || typeof data.providers !== 'object') throw new Error('invalid');
+        const current = select.value;
+        const selectedProvider = provider.value;
+        const fragment = document.createDocumentFragment();
+        let selected = null;
+        const errors = [];
+        for (const [key, title] of [['groq', 'Groq Cloud'], ['openrouter', 'OpenRouter'], ['gemini', 'Google Gemini']]) {
+          const entry = data.providers[key];
+          if (!entry || !Array.isArray(entry.models)) { errors.push(title); continue; }
+          if (entry.status !== 'ok') errors.push(title);
+          const group = document.createElement('optgroup');
+          group.label = title;
+          for (const item of entry.models) {
+            if (!item || typeof item.id !== 'string' || !item.id) continue;
+            const opt = document.createElement('option');
+            opt.value = item.id;
+            opt.dataset.provider = key;
+            opt.textContent = (typeof item.name === 'string' ? item.name : item.id) + (item.free ? ' (miễn phí)' : '');
+            group.appendChild(opt);
+            if (item.id === current && selectedProvider === key) selected = opt;
+          }
+          fragment.appendChild(group);
+        }
+        if (!selected) {
+          selected = document.createElement('option');
+          selected.value = current;
+          selected.dataset.provider = selectedProvider;
+          selected.textContent = current + (selectedProvider ? ' (đang lưu; không có trong danh sách)' : ' (đang lưu; chưa gắn nhà cung cấp)');
+          fragment.prepend(selected);
+        }
+        select.replaceChildren(fragment);
+        selected.selected = true;
+        provider.value = selected.dataset.provider || '';
+        status.textContent = errors.length ? 'Không tải được hoặc danh sách cũ: ' + errors.join(', ') : 'Danh sách từ nhà cung cấp đã được tải.';
+      } catch (_) {
+        status.textContent = 'Không tải được danh sách. Giữ nguyên model đang chọn; hãy thử lại.';
+      } finally {
+        requestPending = false;
+        refresh.disabled = false;
+      }
+    }
+    refresh.addEventListener('click', () => load(true));
+    load();
+  }
+  window.addEventListener('DOMContentLoaded', initAiModelCatalog);
 
   function toggleCustomModelInput(val) {
     const wrap = document.getElementById('customModelWrap');

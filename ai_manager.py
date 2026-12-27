@@ -362,12 +362,18 @@ class AIProviderManager:
             openrouter_raw = db.get_global_setting("openrouter_api_keys", "")
             routing_mode = db.get_global_setting("global_ai_provider", "auto").strip().lower()
             model = db.get_global_setting("global_ai_model", DEFAULT_AI_MODEL).strip()
+            try:
+                binding = json.loads(db.get_global_setting("global_ai_model_binding", ""))
+                model_provider = binding.get("provider", "") if isinstance(binding, dict) and binding.get("model") == model else ""
+            except (TypeError, ValueError):
+                model_provider = ""
             legacy_key = db.get_global_setting("gemini_api_key", "") or config.GEMINI_API_KEY
         except Exception as e:
             logger.error(f"[AIManager] Error loading pools from DB: {e}")
             gemini_raw, groq_raw, openrouter_raw = "", "", ""
             routing_mode = "auto"
             model = DEFAULT_AI_MODEL
+            model_provider = ""
             legacy_key = ""
 
         gemini_keys = parse_key_pool(gemini_raw)
@@ -389,6 +395,7 @@ class AIProviderManager:
             "groq_keys": groq_keys,
             "openrouter_keys": openrouter_keys,
             "routing_mode": routing_mode,  # 'auto', 'gemini', 'groq', 'openrouter'
+            "model_provider": model_provider if model_provider in ("gemini", "groq", "openrouter") else "",
             "model": model
         }
 
@@ -434,9 +441,9 @@ class AIProviderManager:
 
     # ─── Synchronous Execution (Flask / Web Support Chat) ──────────────────────
 
-    def _call_gemini_sync(self, key: str, prompt: str, system_instruction: str = "", model: str = DEFAULT_AI_MODEL, timeout: int = 12, deadline: float | None = None, request_budget: list[int] | None = None) -> Tuple[bool, str]:
+    def _call_gemini_sync(self, key: str, prompt: str, system_instruction: str = "", model: str = DEFAULT_AI_MODEL, timeout: int = 12, deadline: float | None = None, request_budget: list[int] | None = None, exact_model: bool = False) -> Tuple[bool, str]:
         """Synchronous Google Gemini call with SSRF defense."""
-        target_models = [model] if model and model.startswith("gemini-") else []
+        target_models = [model] if model and (exact_model or model.startswith("gemini-")) else []
         for m in GEMINI_MODELS:
             if m not in target_models:
                 target_models.append(m)
@@ -496,9 +503,9 @@ class AIProviderManager:
 
         return False, last_error or "Gemini API Error"
 
-    def _call_groq_sync(self, key: str, prompt: str, system_instruction: str = "", model: str = "qwen/qwen3.8-27b", timeout: int = 12, deadline: float | None = None, request_budget: list[int] | None = None) -> Tuple[bool, str]:
+    def _call_groq_sync(self, key: str, prompt: str, system_instruction: str = "", model: str = "qwen/qwen3.8-27b", timeout: int = 12, deadline: float | None = None, request_budget: list[int] | None = None, exact_model: bool = False) -> Tuple[bool, str]:
         """Synchronous Groq Cloud call with SSRF defense."""
-        target_models = [model] if model and not model.startswith(("gemini-", "openrouter/", "nvidia/")) and ":free" not in model else []
+        target_models = [model] if model and (exact_model or (not model.startswith(("gemini-", "openrouter/", "nvidia/")) and ":free" not in model)) else []
         for m in GROQ_MODELS:
             if m not in target_models:
                 target_models.append(m)
@@ -559,7 +566,7 @@ class AIProviderManager:
 
         return False, last_error or "Groq API Error"
 
-    def _call_openrouter_sync(self, key: str, prompt: str, system_instruction: str = "", model: str = "openrouter/free", timeout: int = 15, deadline: float | None = None, request_budget: list[int] | None = None) -> Tuple[bool, str]:
+    def _call_openrouter_sync(self, key: str, prompt: str, system_instruction: str = "", model: str = "openrouter/free", timeout: int = 15, deadline: float | None = None, request_budget: list[int] | None = None, exact_model: bool = False) -> Tuple[bool, str]:
         """Synchronous OpenRouter call with SSRF defense."""
         url = "https://openrouter.ai/api/v1/chat/completions"
         parsed = urlparse(url)
@@ -578,7 +585,7 @@ class AIProviderManager:
         messages.append({"role": "user", "content": prompt})
 
         target_models = []
-        if model and (":free" in model or model.startswith(("openrouter/", "nvidia/", "google/gemma"))):
+        if model and (exact_model or ":free" in model or model.startswith(("openrouter/", "nvidia/", "google/gemma"))):
             target_models.append(model)
         for m in OPENROUTER_MODELS:
             if m not in target_models:
@@ -635,6 +642,9 @@ class AIProviderManager:
 
         # Determine order of provider attempts (Google Gemini is always last fallback)
         provider_chain = self._get_provider_chain(routing, model)
+        selected_provider = cfg.get("model_provider", "")
+        if selected_provider in provider_chain:
+            provider_chain = [selected_provider] + [p for p in provider_chain if p != selected_provider]
 
         pools_map = {
             "gemini": gemini_pool,
@@ -678,11 +688,11 @@ class AIProviderManager:
                 call_timeout = max(1, min(15, int(deadline - time.monotonic())))
 
                 if provider == "gemini":
-                    result = self._call_gemini_sync(active_key, prompt, system_instruction, model=model, timeout=call_timeout, deadline=deadline, request_budget=request_budget)
+                    result = self._call_gemini_sync(active_key, prompt, system_instruction, model=model, timeout=call_timeout, deadline=deadline, request_budget=request_budget, **({"exact_model": True} if provider == selected_provider else {}))
                 elif provider == "groq":
-                    result = self._call_groq_sync(active_key, prompt, system_instruction, model=model, timeout=call_timeout, deadline=deadline, request_budget=request_budget)
+                    result = self._call_groq_sync(active_key, prompt, system_instruction, model=model, timeout=call_timeout, deadline=deadline, request_budget=request_budget, **({"exact_model": True} if provider == selected_provider else {}))
                 elif provider == "openrouter":
-                    result = self._call_openrouter_sync(active_key, prompt, system_instruction, model=model, timeout=call_timeout, deadline=deadline, request_budget=request_budget)
+                    result = self._call_openrouter_sync(active_key, prompt, system_instruction, model=model, timeout=call_timeout, deadline=deadline, request_budget=request_budget, **({"exact_model": True} if provider == selected_provider else {}))
                 else:
                     result = (False, "Unknown provider")
                 ok, res = result[0], result[1]
@@ -743,7 +753,7 @@ class AIProviderManager:
 
     # ─── Asynchronous Execution (Discord Bot / cogs/ai.py) ──────────────────────
 
-    async def _call_gemini_async(self, session: aiohttp.ClientSession, key: str, prompt: str, system_instruction: str = "", model: str = DEFAULT_AI_MODEL, image_url: str = None, timeout: int = 15, deadline: float | None = None, request_budget: list[int] | None = None) -> Tuple[bool, str]:
+    async def _call_gemini_async(self, session: aiohttp.ClientSession, key: str, prompt: str, system_instruction: str = "", model: str = DEFAULT_AI_MODEL, image_url: str = None, timeout: int = 15, deadline: float | None = None, request_budget: list[int] | None = None, exact_model: bool = False) -> Tuple[bool, str]:
         """Asynchronous Google Gemini call with SSRF defense and Vision support."""
         parts: List[Dict[str, Any]] = [{"text": prompt}]
         if image_url and not is_safe_image_url(image_url):
@@ -780,7 +790,7 @@ class AIProviderManager:
                 logger.warning(f"[AIManager] Tải ảnh cho vision thất bại: {exc}")
                 return False, "IMAGE_DOWNLOAD_FAILED"
 
-        target_models = [model] if model and model.startswith("gemini-") else []
+        target_models = [model] if model and (exact_model or model.startswith("gemini-")) else []
         for m in GEMINI_MODELS:
             if m not in target_models:
                 target_models.append(m)
@@ -839,7 +849,7 @@ class AIProviderManager:
 
         return False, last_error or "Gemini API Error"
 
-    async def _call_groq_async(self, session: aiohttp.ClientSession, key: str, prompt: str, system_instruction: str = "", model: str = "qwen/qwen3.8-27b", image_url: str = None, timeout: int = 15, deadline: float | None = None, request_budget: list[int] | None = None) -> Tuple[bool, str]:
+    async def _call_groq_async(self, session: aiohttp.ClientSession, key: str, prompt: str, system_instruction: str = "", model: str = "qwen/qwen3.8-27b", image_url: str = None, timeout: int = 15, deadline: float | None = None, request_budget: list[int] | None = None, exact_model: bool = False) -> Tuple[bool, str]:
         """Asynchronous Groq Cloud call."""
         url = "https://api.groq.com/openai/v1/chat/completions"
         parsed = urlparse(url)
@@ -870,7 +880,7 @@ class AIProviderManager:
             target_models = [GROQ_VISION_MODEL]
         else:
             messages.append({"role": "user", "content": prompt})
-            target_models = [model] if model and not model.startswith(("gemini-", "openrouter/", "nvidia/")) and ":free" not in model else []
+            target_models = [model] if model and (exact_model or (not model.startswith(("gemini-", "openrouter/", "nvidia/")) and ":free" not in model)) else []
             for m in GROQ_MODELS:
                 if m not in target_models:
                     target_models.append(m)
@@ -915,7 +925,7 @@ class AIProviderManager:
 
         return False, last_error or "Groq API Error"
 
-    async def _call_openrouter_async(self, session: aiohttp.ClientSession, key: str, prompt: str, system_instruction: str = "", image_url: str = None, timeout: int = 15, deadline: float | None = None, request_budget: list[int] | None = None, model: str = None) -> Tuple[bool, str]:
+    async def _call_openrouter_async(self, session: aiohttp.ClientSession, key: str, prompt: str, system_instruction: str = "", image_url: str = None, timeout: int = 15, deadline: float | None = None, request_budget: list[int] | None = None, model: str = None, exact_model: bool = False) -> Tuple[bool, str]:
         """Asynchronous OpenRouter call."""
         url = "https://openrouter.ai/api/v1/chat/completions"
         parsed = urlparse(url)
@@ -949,7 +959,7 @@ class AIProviderManager:
         else:
             messages.append({"role": "user", "content": prompt})
             target_models = []
-            if model and (":free" in model or model.startswith(("openrouter/", "nvidia/", "google/gemma"))):
+            if model and (exact_model or ":free" in model or model.startswith(("openrouter/", "nvidia/", "google/gemma"))):
                 target_models.append(model)
             for m in OPENROUTER_MODELS:
                 if m not in target_models:
@@ -1015,6 +1025,9 @@ class AIProviderManager:
 
         # Determine order of provider attempts (Google Gemini is always last fallback)
         provider_chain = self._get_provider_chain(routing, model)
+        selected_provider = cfg.get("model_provider", "") if not preferred_model or preferred_model == cfg["model"] else ""
+        if selected_provider in provider_chain:
+            provider_chain = [selected_provider] + [p for p in provider_chain if p != selected_provider]
 
         pools_map = {
             "gemini": gemini_pool,
@@ -1049,11 +1062,11 @@ class AIProviderManager:
                     t0_attempt = time.time()
                     call_timeout = max(1, min(15, int(deadline - time.monotonic())))
                     if provider == "gemini":
-                        result = await self._call_gemini_async(session, active_key, prompt, system_instruction, model=model, image_url=image_url, timeout=call_timeout, deadline=deadline, request_budget=request_budget)
+                        result = await self._call_gemini_async(session, active_key, prompt, system_instruction, model=model, image_url=image_url, timeout=call_timeout, deadline=deadline, request_budget=request_budget, **({"exact_model": True} if provider == selected_provider else {}))
                     elif provider == "groq":
-                        result = await self._call_groq_async(session, active_key, prompt, system_instruction, model=model, image_url=image_url, timeout=call_timeout, deadline=deadline, request_budget=request_budget)
+                        result = await self._call_groq_async(session, active_key, prompt, system_instruction, model=model, image_url=image_url, timeout=call_timeout, deadline=deadline, request_budget=request_budget, **({"exact_model": True} if provider == selected_provider else {}))
                     elif provider == "openrouter":
-                        result = await self._call_openrouter_async(session, active_key, prompt, system_instruction, image_url=image_url, timeout=call_timeout, deadline=deadline, request_budget=request_budget, model=model)
+                        result = await self._call_openrouter_async(session, active_key, prompt, system_instruction, image_url=image_url, timeout=call_timeout, deadline=deadline, request_budget=request_budget, model=model, **({"exact_model": True} if provider == selected_provider else {}))
                     else:
                         result = (False, "Unknown provider")
                     ok, res = result[0], result[1]
@@ -1140,28 +1153,30 @@ class AIProviderManager:
         if self.is_in_cooldown(k):
             return False, "RATE_LIMIT_429"
 
-        if preferred_model:
-            model = preferred_model.strip()
-        else:
-            # Same lý do như call_ai_async: load_pools() là sqlite3 đồng bộ.
-            model = ((await asyncio.to_thread(self.load_pools)).get("model") or "").strip()
+        # Đọc binding ngoài event loop; chỉ áp dụng cho đúng model/provider toàn cục.
+        cfg = await asyncio.to_thread(self.load_pools)
+        model = (preferred_model or cfg.get("model") or "").strip()
+        exact = bool(model and model == cfg.get("model") and provider == cfg.get("model_provider"))
 
         _LAST_ACTUAL_MODEL.set(None)
         async with aiohttp.ClientSession() as session:
             if provider == "gemini":
-                gemini_model = model if model.startswith("gemini-") else DEFAULT_AI_MODEL
+                gemini_model = model if exact or model.startswith("gemini-") else DEFAULT_AI_MODEL
                 result = await self._call_gemini_async(
                     session, k, prompt, system_instruction,
                     model=gemini_model, image_url=image_url,
+                    **({"exact_model": True} if exact else {}),
                 )
             elif provider == "groq":
                 result = await self._call_groq_async(
                     session, k, prompt, system_instruction,
                     model=model, image_url=image_url,
+                    **({"exact_model": True} if exact else {}),
                 )
             elif provider == "openrouter":
                 result = await self._call_openrouter_async(
                     session, k, prompt, system_instruction, image_url=image_url,
+                    **({"model": model, "exact_model": True} if exact else {}),
                 )
             else:
                 return False, "Unknown provider"
