@@ -322,6 +322,48 @@ def _db_health(db_path: str) -> dict:
         health["app_pragma_error"] = str(exc)
     return health
 
+def _format_suite_fields(records):
+    """Keep each suite's diagnostics together in Discord's inline columns."""
+    return [
+        {
+            "name": _clamp(f"{'🟢' if record['ok'] else '🔴'} {record['name']}", 256),
+            "value": _clamp(
+                f"{record['ms']:.1f} ms · {record['asserts']} asserts"
+                + (f"\n{record['note']}" if record['note'] else "")
+                + (f"\n❌ {record['error'].splitlines()[0]}" if record['error'] else ""),
+                1024,
+            ),
+            "inline": True,
+        }
+        for record in records
+    ]
+
+
+def _format_database_columns(rows):
+    """Arrange row counts into compact columns without splitting table names."""
+    ordered = sorted(rows.items(), key=lambda item: -item[1])
+    if not ordered:
+        return []
+    per_column = (len(ordered) + 2) // 3
+    columns = []
+    for start in range(0, len(ordered), per_column):
+        lines = [f"`{name}` = {count:,}" for name, count in ordered[start:start + per_column]]
+        while lines:
+            chunk, length = [], 0
+            while lines and length + len(lines[0]) + 1 <= 1000:
+                line = lines.pop(0)
+                chunk.append(line)
+                length += len(line) + 1
+            if not chunk:
+                chunk.append(_clamp(lines.pop(0), 1000))
+            columns.append({"name": "📊 Số hàng theo bảng", "value": "\n".join(chunk), "inline": True})
+    for index, field in enumerate(columns, 1):
+        if not field['value'].strip():
+            continue
+        field['name'] = f"📊 Số hàng ({index}/{len(columns)})"
+    return columns
+
+
 class SystemTester:
     @staticmethod
     async def run_all_tests() -> bool:
@@ -965,43 +1007,20 @@ class SystemTester:
         suite_embed = {
             "title": f"📋 Chi tiết {len(suite_records)} nhóm kiểm thử",
             "color": color,
-            "fields": [
-                {
-                    "name": f"{'🟢' if r['ok'] else '🔴'} {r['name']}",
-                    "value": _clamp(
-                        f"{r['ms']:.1f} ms · {r['asserts']} asserts"
-                        + (f"\n`{r['note']}`" if r["note"] else "")
-                        + (f"\n❌ {r['error'].splitlines()[0]}" if r["error"] else ""),
-                        1024),
-                }
-                for r in suite_records
-            ],
+            "fields": _format_suite_fields(suite_records),
         }
 
         rows = h.get("rows", {})
-        row_chunks, cur, cur_len = [], [], 0
-        for name, count in sorted(rows.items(), key=lambda kv: -kv[1]):
-            line = f"`{name}` = {count:,}"
-            if cur_len + len(line) + 1 > 1000:
-                row_chunks.append(cur)
-                cur, cur_len = [], 0
-            cur.append(line)
-            cur_len += len(line) + 1
-        if cur:
-            row_chunks.append(cur)
-
         orphans = h.get("orphans", {})
-        db_fields = [
-            {"name": f" Số hàng theo bảng (phần {i + 1}/{len(row_chunks)})", "value": _clamp("\n".join(chunk), 1024)}
-            for i, chunk in enumerate(row_chunks)
-        ]
+        db_fields = _format_database_columns(rows)
         if orphans:
             bad = {k: v for k, v in orphans.items() if v}
             db_fields.append({
                 "name": "🔗 Hàng mồ côi (FK)",
                 "value": _clamp(
-                    ("✅ " + " · ".join(f"{k} = {v}" for k, v in orphans.items())) if not bad
-                    else "⚠️ " + " · ".join(f"**{k} = {v}**" for k, v in bad.items()),
+                    ("⚠️ " if bad else "✅ ") + " · ".join(
+                        f"**{k} = {v}**" if v else f"{k} = {v}" for k, v in orphans.items()
+                    ),
                     1024),
             })
         db_embed = {"title": "🗄️ Sức khỏe database", "color": color, "fields": db_fields[:24]}
