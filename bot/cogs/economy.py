@@ -85,7 +85,9 @@ class BlackjackView(discord.ui.View):
         self.player_hand = [self.deck.pop(), self.deck.pop()]
         self.dealer_hand = [self.deck.pop(), self.deck.pop()]
         self.message: discord.Message | None = None
-        self.is_finished = False
+        # Trạng thái riêng của ván game, KHÔNG gán vào is_finished:
+        # discord.ui.View.is_finished() là phương thức SDK và không được che.
+        self._game_settled = False
 
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if interaction.user.id != self.ctx.author.id:
@@ -113,7 +115,9 @@ class BlackjackView(discord.ui.View):
 
     async def finish_game(self, result: str, interaction: discord.Interaction = None):
         """result: 'win', 'lose', 'bust', 'tie', 'blackjack'. Tiền + xoá ván trong 1 transaction."""
-        self.is_finished = True
+        if self._game_settled:
+            return
+        self._game_settled = True
         self.stop()
         sym = get_sym(self.eco_s)
 
@@ -158,7 +162,7 @@ class BlackjackView(discord.ui.View):
 
     @discord.ui.button(label=t("economy.bj_hit"), custom_id="bj_hit", style=discord.ButtonStyle.primary, emoji="🃏")
     async def hit(self, interaction: discord.Interaction, button: discord.ui.Button):
-        if self.is_finished:
+        if self._game_settled:
             return
         self.player_hand.append(self.deck.pop())
         if self.game_id:
@@ -176,7 +180,7 @@ class BlackjackView(discord.ui.View):
 
     @discord.ui.button(label=t("economy.bj_stand"), custom_id="bj_stand", style=discord.ButtonStyle.secondary, emoji="🛑")
     async def stand(self, interaction: discord.Interaction, button: discord.ui.Button):
-        if self.is_finished:
+        if self._game_settled:
             return
         await self.dealer_turn(interaction)
 
@@ -200,7 +204,7 @@ class BlackjackView(discord.ui.View):
             await self.finish_game("tie", interaction)
 
     async def on_timeout(self):
-        if not self.is_finished:
+        if not self._game_settled:
             # Auto-stand fairness: dealer draws until >= 17, then compare hands
             while calc_hand(self.dealer_hand) < 17:
                 self.dealer_hand.append(self.deck.pop())

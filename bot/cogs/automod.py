@@ -1253,6 +1253,11 @@ class Automod(commands.Cog):
     @app_commands.default_permissions(manage_guild=True)
     @checks.is_bot_admin()
     async def raidlock(self, ctx: commands.Context):
+        # Slash: defer ngay trước I/O chậm (mỗi kênh trong lockdown) để ACK
+        # trong 3 giây, tránh 10062 Unknown interaction. Prefix không có
+        # interaction nên defer là no-op; ephemeral vẫn giữ qua followup.
+        if getattr(ctx, "interaction", None) is not None:
+            await ctx.defer(ephemeral=True)
         gs = await async_get_guild_settings(str(ctx.guild.id)) if ctx.guild else None
         guild_id = str(ctx.guild.id)
         settings = await async_get_automod_settings(guild_id)
@@ -1270,6 +1275,10 @@ class Automod(commands.Cog):
     @app_commands.default_permissions(manage_guild=True)
     @checks.is_bot_admin()
     async def raidunlock(self, ctx: commands.Context):
+        # Cùng đường với raidlock: defer sớm trên slash trước khi duyệt
+        # snapshot và set_permissions từng kênh; prefix không defer.
+        if getattr(ctx, "interaction", None) is not None:
+            await ctx.defer(ephemeral=True)
         gs = await async_get_guild_settings(str(ctx.guild.id)) if ctx.guild else None
         guild_id = str(ctx.guild.id)
         settings = await async_get_automod_settings(guild_id)
