@@ -1,8 +1,15 @@
-import discord
-from discord.ext import commands
+import asyncio
+import io
+import logging
+import re
 import time
 import datetime
 import traceback
+from urllib.parse import urlparse
+
+import aiohttp
+import discord
+from discord.ext import commands
 import config
 from database import async_get_logger_settings, async_is_module_enabled, async_get_guild_settings
 from i18n import tr
@@ -19,11 +26,252 @@ COLOR_LEAVE = 0xED4245
 COLOR_MOD = 0xEB459E
 COLOR_INFO = 0x3498DB
 
+
+# ─── Hiển thị media của tin nhắn bị xóa ────────────────────────────────────────
+_IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".avif"}
+_ATTACHMENT_HOSTS = {"cdn.discordapp.com", "media.discordapp.net"}
+_MAX_IMAGE_BYTES = 5 * 1024 * 1024      # 5 MB/ảnh — dưới hạn upload 10 MB của Discord
+_MAX_IMAGE_FILES = 4                    # tối đa 4 ảnh được tải lại vào kênh log
+_MAX_ATTACHMENT_LINES = 10
+_FETCH_TIMEOUT = 8.0
+# Giới hạn số ảnh tải đồng thời toàn cục (back-pressure): mỗi lúc tối đa 2 ảnh,
+# tránh 4 × 5 MB spike RAM khi có nhiều tin nhắn bị xóa cùng lúc (raid/wave).
+_MEDIA_SEMAPHORE = asyncio.Semaphore(2)
+_MEDIA_SESSION: "aiohttp.ClientSession | None" = None
+log = logging.getLogger(__name__)
+
+
+async def _get_media_session() -> aiohttp.ClientSession:
+    """ClientSession aiohttp dùng chung cho việc tải ảnh log (tạo lazy, tự tạo lại
+    nếu đã đóng hoặc event loop đổi) — không mở session mới mỗi sự kiện xóa tin nhắn."""
+    global _MEDIA_SESSION
+    loop = asyncio.get_running_loop()
+    sess = _MEDIA_SESSION
+    if sess is not None and not sess.closed:
+        if getattr(sess, "loop", None) is loop:
+            return sess
+        # Event loop cũ đã đổi → đóng session cũ trên loop của nó (tránh leak TCP/FD).
+        try:
+            old_loop = getattr(sess, "loop", None)
+            if old_loop is not None and not old_loop.is_closed():
+                old_loop.create_task(sess.close())
+        except Exception as exc:
+            log.debug("[Logger] đóng media session cũ lỗi: %s", exc)
+    _MEDIA_SESSION = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=_FETCH_TIMEOUT))
+    return _MEDIA_SESSION
+
+
+def _is_image_attachment(att) -> bool:
+    ctype = str(getattr(att, "content_type", "") or "").lower()
+    if ctype.startswith("image/"):
+        return True
+    return str(getattr(att, "filename", "") or "").lower().endswith(tuple(_IMAGE_EXTS))
+
+
+def _format_size(size) -> str:
+    try:
+        n = float(size)
+    except (TypeError, ValueError):
+        return "?"
+    if n < 1024:
+        return f"{int(n)} B"
+    for unit in ("KB", "MB", "GB"):
+        n /= 1024.0
+        if n < 1024 or unit == "GB":
+            return f"{n:.1f} {unit}"
+    return f"{int(n)} B"
+
+
+def _safe_filename(name, fallback: str = "image") -> str:
+    """Tên tệp an toàn để upload lại (bỏ đường dẫn/ký tự điều khiển, giới hạn dài)."""
+    base = str(name or "").replace("\\", "/").split("/")[-1]
+    base = re.sub(r"[\x00-\x1f\x7f]", "", base).strip() or fallback
+    if len(base) > 80:
+        stem, dot, ext = base.rpartition(".")
+        base = (stem[: 80 - len(ext) - 1] + dot + ext) if dot else base[:80]
+    return base
+
+
+def _attachment_preview_url(att):
+    """URL ảnh dùng cho embed.set_image (chỉ nhận CDN Discord, https)."""
+    for attr in ("proxy_url", "url"):
+        url = getattr(att, attr, None)
+        if not url:
+            continue
+        p = urlparse(str(url))
+        if p.scheme == "https" and p.hostname in _ATTACHMENT_HOSTS:
+            return str(url)
+    return None
+
+
+def _format_attachment_lines(attachments, s) -> str:
+    lines = []
+    for att in attachments[:_MAX_ATTACHMENT_LINES]:
+        name = _safe_filename(getattr(att, "filename", None))
+        size = _format_size(getattr(att, "size", 0))
+        url = getattr(att, "url", None)
+        lines.append(f"[{name}]({url}) • {size}" if url else f"{name} • {size}")
+    extra = len(attachments) - _MAX_ATTACHMENT_LINES
+    if extra > 0:
+        lines.append(tr(s, "logger.attachments_more", n=extra))
+    return "\n".join(lines)[:1024] or tr(s, "logger.no_content")
+
+
+def _format_embeds(embeds) -> str:
+    lines = []
+    for i, em in enumerate(embeds[:5], 1):
+        title = str(getattr(em, "title", "") or "").strip()
+        desc = str(getattr(em, "description", "") or "").strip()
+        url = str(getattr(em, "url", "") or "").strip()
+        text = title or desc or url
+        if title and desc:
+            text = f"{title} — {desc}"
+        if not text:
+            img = getattr(getattr(em, "image", None), "url", None)
+            text = str(img or f"Embed #{i}")
+        lines.append(f"{i}. {text}")
+    return "\n".join(lines)[:1024]
+
+
+async def _download_one(session, att):
+    """Tải ảnh đính kèm (chỉ host CDN Discord, https, có giới hạn dung lượng)."""
+    url = getattr(att, "url", None) or getattr(att, "proxy_url", None)
+    if not url:
+        return None
+    parsed = urlparse(str(url))
+    if parsed.scheme != "https" or parsed.hostname not in _ATTACHMENT_HOSTS:
+        return None
+    try:
+        async with session.get(str(url)) as resp:
+            if resp.status != 200:
+                return None
+            # Chặn sớm theo Content-Length; read(n) chỉ đọc tối đa n+1 byte
+            # (không nạp cả stream khổng lồ vào RAM).
+            clen = resp.headers.get("Content-Length") if getattr(resp, "headers", None) is not None else None
+            if clen and str(clen).isdigit() and int(clen) > _MAX_IMAGE_BYTES:
+                return None
+            data = await resp.content.read(_MAX_IMAGE_BYTES + 1)
+        if not data or len(data) > _MAX_IMAGE_BYTES:
+            return None
+        return data
+    except Exception as exc:
+        log.debug("[Logger] tải ảnh lỗi (%s): %s", _safe_filename(getattr(att, "filename", None)), exc)
+        return None
+
+
+async def _download_images(attachments):
+    """Tải song song tối đa _MAX_IMAGE_FILES ảnh (semaphore toàn cục = 2);
+    trả [(attachment, bytes), ...]. Lỗi từng ảnh được log ở mức debug, không chặn ảnh khác."""
+    if not attachments:
+        return []
+    atts = attachments[:_MAX_IMAGE_FILES]
+    try:
+        session = await _get_media_session()
+    except Exception as exc:
+        log.warning("[Logger] không mở được session tải ảnh: %s", exc)
+        return []
+
+    async def _limited(att):
+        async with _MEDIA_SEMAPHORE:
+            return await _download_one(session, att)
+
+    results = await asyncio.gather(*(_limited(att) for att in atts), return_exceptions=True)
+    out = []
+    for att, data in zip(atts, results):
+        if isinstance(data, BaseException):
+            log.debug("[Logger] tải ảnh lỗi (%s): %s", _safe_filename(getattr(att, "filename", None)), data)
+        elif isinstance(data, (bytes, bytearray)) and data:
+            out.append((att, bytes(data)))
+    return out
+
+
+async def _build_deleted_log(message: discord.Message, s):
+    """Dựng embed log xóa tin nhắn + danh sách file ảnh tải lại được.
+
+    Trả về (embed, files). Không bao giờ raise vì lỗi tải ảnh.
+    """
+    content = (message.content or "").strip()
+    attachments = list(message.attachments or [])
+    stickers = list(getattr(message, "stickers", None) or [])
+    msg_embeds = list(message.embeds or [])
+
+    embed = discord.Embed(
+        title=embed_title("zb_logger", tr(s, "logger.msg_del_title")),
+        description=tr(s, "logger.msg_del_desc", user=message.author.mention, channel=message.channel.mention),
+        color=COLOR_DELETE,
+        timestamp=datetime.datetime.now(datetime.timezone.utc),
+    )
+    embed.set_author(name=f"{message.author.name} ({message.author.id})", icon_url=message.author.display_avatar.url)
+    embed.set_footer(text=f"Message ID: {message.id}")
+
+    # Nội dung chữ: có chữ → hiện chữ; không chữ nhưng có media → ghi rõ là media-only
+    # (trước đây luôn hiện "Không có nội dung" dù tin nhắn chỉ có ảnh/embed).
+    if content:
+        embed.add_field(name=tr(s, "logger.content"), value=content[:1024], inline=False)
+    elif attachments or stickers or msg_embeds:
+        embed.add_field(name=tr(s, "logger.content"), value=tr(s, "logger.content_media_only"), inline=False)
+    else:
+        embed.add_field(name=tr(s, "logger.content"), value=tr(s, "logger.no_content"), inline=False)
+
+    if attachments:
+        embed.add_field(
+            name=tr(s, "logger.attachments"),
+            value=_format_attachment_lines(attachments, s),
+            inline=False,
+        )
+    if stickers:
+        st_text = ", ".join(
+            str(getattr(st, "name", "") or getattr(st, "id", "sticker")) for st in stickers
+        )[:1024]
+        embed.add_field(name=tr(s, "logger.stickers"), value=st_text, inline=False)
+    if msg_embeds:
+        embed.add_field(name=tr(s, "logger.embeds"), value=_format_embeds(msg_embeds), inline=False)
+
+    files = []
+    image_atts = [a for a in attachments if _is_image_attachment(a)]
+    if image_atts:
+        downloaded = await _download_images(image_atts)
+        for att, data in downloaded:
+            try:
+                files.append(discord.File(io.BytesIO(data), filename=_safe_filename(getattr(att, "filename", None))))
+            except Exception:
+                pass
+
+    if not files:
+        # Không tải lại được (hoặc không phải ảnh) → vẫn cho hiện preview ảnh đầu tiên
+        # bằng URL CDN (embed image) để xem được ngay trong log.
+        if image_atts:
+            url = _attachment_preview_url(image_atts[0])
+            if url:
+                embed.set_image(url=url)
+        if not embed.image.url:
+            for em in msg_embeds:
+                img = getattr(getattr(em, "image", None), "url", None)
+                if img and str(img).startswith("https://"):
+                    embed.set_image(url=str(img))
+                    break
+        if not embed.image.url and stickers:
+            surl = getattr(stickers[0], "url", None)
+            if surl and str(surl).lower().endswith((".png", ".gif", ".webp")):
+                embed.set_image(url=str(surl))
+
+    return embed, files
+
+
 class Logger(commands.Cog):
     """Ghi lại nhật ký các hoạt động trong server."""
 
     def __init__(self, bot: commands.Bot):
         self.bot = bot
+
+    async def cog_unload(self):
+        global _MEDIA_SESSION
+        sess, _MEDIA_SESSION = _MEDIA_SESSION, None
+        if sess is not None and not sess.closed:
+            try:
+                await sess.close()
+            except Exception as exc:
+                log.debug("[Logger] đóng media session lỗi: %s", exc)
 
     async def get_log_channel(self, guild: discord.Guild, event_key: str):
         guild_id = str(guild.id)
@@ -46,24 +294,34 @@ class Logger(commands.Cog):
     async def on_message_delete(self, message: discord.Message):
         if message.author.bot or not message.guild:
             return
-            
+
         log_channel = await self.get_log_channel(message.guild, "log_message_delete")
         if not log_channel: return
-        
+
         s = await async_get_guild_settings(str(message.guild.id))
-        embed = discord.Embed(
-            title=embed_title("zb_logger", tr(s, "logger.msg_del_title")),
-            description=tr(s, "logger.msg_del_desc", user=message.author.mention, channel=message.channel.mention),
-            color=COLOR_DELETE,
-            timestamp=datetime.datetime.now(datetime.timezone.utc)
-        )
-        no_cnt = tr(s, "logger.no_content")
-        embed.add_field(name=tr(s, "logger.content"), value=message.content[:1024] or no_cnt, inline=False)
-        embed.set_author(name=f"{message.author.name} ({message.author.id})", icon_url=message.author.display_avatar.url)
-        embed.set_footer(text=f"Message ID: {message.id}")
-        
-        try: await log_channel.send(embed=embed)
-        except Exception: pass
+        embed, files = await _build_deleted_log(message, s)
+
+        try:
+            if files:
+                await log_channel.send(embed=embed, files=files)
+            else:
+                await log_channel.send(embed=embed)
+        except Exception as exc:
+            # Upload file lỗi (quá lớn/quyền...) → vẫn gửi embed để không mất log,
+            # kèm preview URL ảnh đầu tiên nếu embed chưa có ảnh.
+            log.warning("[Logger] gửi log xóa kèm ảnh thất bại, thử gửi embed: %s", exc)
+            if files:
+                try:
+                    if not embed.image.url:
+                        for att in (message.attachments or []):
+                            if _is_image_attachment(att):
+                                url = _attachment_preview_url(att)
+                                if url:
+                                    embed.set_image(url=url)
+                                    break
+                    await log_channel.send(embed=embed)
+                except Exception as exc2:
+                    log.warning("[Logger] gửi log xóa embed thất bại: %s", exc2)
 
     @commands.Cog.listener()
     async def on_message_edit(self, before: discord.Message, after: discord.Message):

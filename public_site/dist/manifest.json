@@ -179,12 +179,12 @@
     "dashboard/templates/tos.html": "4d756fac7d819f1930ff312645b6083dc2ac1a266d2ef1613220995181652f4f",
     "dashboard/templates/welcome.html": "e4590e61f45ffcc68fd7877ca6b486e598c8fdaa78fe5567110300ac493eaeda",
     "i18n.py": "a5525c379de4d65f1aad9b1576e17f31e5bf6d784a9fb9de995cf2032435d541",
-    "locales/en.json": "5af8d75ffcd864beb4d495f9cac196dbcb6dcc903dc3427fda31403bc9ece69c",
-    "locales/es.json": "b8df066ee091dbf49a0c1f7f27cab7260188f9607fe5228916824b4c326802bf",
-    "locales/fr.json": "91732c989e2ff88f55b080abc7c5e3c672d8cfe6590b5042fdcb5cb53f89ab86",
-    "locales/pt.json": "b09dc4132ce665647101342177e9d00f0d29f30b579e9a244b5be1195cba54b8",
-    "locales/vi.json": "0a93b011224ea79e4e306716d433933a99b065bb5768c7be2dd6b795e84bfc53",
-    "locales/zh.json": "ec312c34b305a28ed93c72364c2b4a316ab28f099124462b153bdd62d6d4bae6",
+    "locales/en.json": "047a88b740ae9d5e3d4d7e5184c599adf6db7d2b9cb52c9f320bbe73b5b7d3b6",
+    "locales/es.json": "5cc8c47c361ce3935baf9c3d276fc3bd40525917289190cbc29dad9b02f34290",
+    "locales/fr.json": "01e1fd799e17cc3f5417b24f0748843c1d859cb655d96b29f1c232bd75d9c6e7",
+    "locales/pt.json": "d15962eca4399e3c0feead9fbea394eff45b82f96c2844b19009b1fb9116b665",
+    "locales/vi.json": "61f5bdc7a5d3c102cdd8c799e2488f944c479496bbb7ca0dd83c8322d5ae9207",
+    "locales/zh.json": "de3c203fd3f572ccf49af457e962db2d283441575fa6f99d954f92757ef6d77e",
     "scripts/build_public_site.py": "41c05f2ed82cad6a39e9b44edd6382c844785c59f6c6ee80f0ba74e231f412a3"
   },
   "locales": [
