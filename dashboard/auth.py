@@ -218,73 +218,110 @@ def get_bot_guilds() -> list:
 
 _MEMBER_ROLES_TTL = 60.0
 _member_roles_cache: dict = {}  # (guild_id, user_id) -> (timestamp, list_of_roles)
+# Lock chỉ bảo vệ đọc/ghi dict cache (không giữ trong lúc gọi mạng).
+_member_roles_cache_lock = threading.Lock()
+# Single-flight theo từng (guild_id, user_id): request đầu tiên fetch Discord, các
+# request đồng thời cùng key chờ rồi đọc lại cache (tránh thundering herd / 429).
+_member_roles_fetch_locks: dict = {}
+_member_roles_fetch_locks_guard = threading.Lock()
+# Các lock luôn được dùng qua `with ...:` nên exception bên trong vẫn tự nhả lock;
+# mỗi key có lock riêng, không có lock toàn cục nào bị giữ trong lúc gọi mạng.
+
+
+def _member_roles_fetch_lock(cache_key) -> threading.Lock:
+    with _member_roles_fetch_locks_guard:
+        lock = _member_roles_fetch_locks.get(cache_key)
+        if lock is None:
+            if len(_member_roles_fetch_locks) > 500:
+                _member_roles_fetch_locks.clear()
+            lock = threading.Lock()
+            _member_roles_fetch_locks[cache_key] = lock
+        return lock
+
+
+def _member_roles_cache_get(cache_key, *, now):
+    """Trả (cached_entry, fresh); tự dọn entry hết hạn khi cache vượt 500 mục."""
+    with _member_roles_cache_lock:
+        cached = _member_roles_cache.get(cache_key)
+        if cached and now - cached[0] < _MEMBER_ROLES_TTL:
+            return cached, True
+        if len(_member_roles_cache) > 500:
+            expired = [k for k, v in _member_roles_cache.items() if now - v[0] >= _MEMBER_ROLES_TTL]
+            for key in expired:
+                del _member_roles_cache[key]
+        return cached, False
+
+
+def _member_roles_cache_put(cache_key, now, roles) -> None:
+    with _member_roles_cache_lock:
+        _member_roles_cache[cache_key] = (now, roles)
+
 
 def get_member_roles(guild_id: str, user_id: str) -> list:
     """Fetch member's role IDs from a guild using the bot token (cached 60s)."""
-    global _member_roles_cache
-    now = time.time()
     cache_key = (str(guild_id), str(user_id))
-    cached = _member_roles_cache.get(cache_key)
-    if cached and now - cached[0] < _MEMBER_ROLES_TTL:
+    cached, fresh = _member_roles_cache_get(cache_key, now=time.time())
+    if fresh:
         return cached[1]
 
-    if len(_member_roles_cache) > 500:
-        _member_roles_cache = {k: v for k, v in _member_roles_cache.items() if now - v[0] < _MEMBER_ROLES_TTL}
-
-    try:
-        resp = requests.get(
-            f"{config.DISCORD_API_BASE}/guilds/{guild_id}/members/{user_id}",
-            headers={"Authorization": f"Bot {config.TOKEN}"},
-            timeout=5,
-        )
-        if not resp.ok:
+    with _member_roles_fetch_lock(cache_key):
+        now = time.time()
+        cached, fresh = _member_roles_cache_get(cache_key, now=now)
+        if fresh:
+            return cached[1]
+        try:
+            resp = requests.get(
+                f"{config.DISCORD_API_BASE}/guilds/{guild_id}/members/{user_id}",
+                headers={"Authorization": f"Bot {config.TOKEN}"},
+                timeout=5,
+            )
+            if not resp.ok:
+                return cached[1] if cached else []
+            data = resp.json()
+            roles = data.get("roles", [])
+            _member_roles_cache_put(cache_key, now, roles)
+            return roles
+        except Exception:
             return cached[1] if cached else []
-        data = resp.json()
-        roles = data.get("roles", [])
-        _member_roles_cache[cache_key] = (now, roles)
-        return roles
-    except Exception:
-        return cached[1] if cached else []
 
 
 def get_member_roles_strict(guild_id: str, user_id: str, *, bypass_cache: bool = False) -> list[str] | None:
     """Fetch member's role IDs via Discord REST; fail-closed (returns None on error)."""
-    global _member_roles_cache
     gid = str(guild_id or "").strip()
     uid = str(user_id or "").strip()
     token = str(getattr(config, "TOKEN", "") or "").strip()
     if not gid.isdigit() or not uid.isdigit() or not token:
         return None
 
-    now = time.time()
     cache_key = (gid, uid)
-    if not bypass_cache:
-        cached = _member_roles_cache.get(cache_key)
-        if cached and now - cached[0] < _MEMBER_ROLES_TTL:
+    cached, fresh = _member_roles_cache_get(cache_key, now=time.time())
+    if fresh and not bypass_cache:
+        return [str(r) for r in cached[1]]
+
+    with _member_roles_fetch_lock(cache_key):
+        now = time.time()
+        cached, fresh = _member_roles_cache_get(cache_key, now=now)
+        if fresh and not bypass_cache:
             return [str(r) for r in cached[1]]
-
-    if len(_member_roles_cache) > 500:
-        _member_roles_cache = {k: v for k, v in _member_roles_cache.items() if now - v[0] < _MEMBER_ROLES_TTL}
-
-    try:
-        resp = requests.get(
-            f"{config.DISCORD_API_BASE}/guilds/{gid}/members/{uid}",
-            headers={"Authorization": f"Bot {token}"},
-            timeout=5,
-        )
-        if not resp.ok:
+        try:
+            resp = requests.get(
+                f"{config.DISCORD_API_BASE}/guilds/{gid}/members/{uid}",
+                headers={"Authorization": f"Bot {token}"},
+                timeout=5,
+            )
+            if not resp.ok:
+                return None
+            data = resp.json()
+            if not isinstance(data, dict):
+                return None
+            raw_roles = data.get("roles")
+            if not isinstance(raw_roles, list):
+                return None
+            roles = [str(r) for r in raw_roles if r is not None and str(r).strip()]
+            _member_roles_cache_put(cache_key, now, roles)
+            return list(roles)
+        except Exception:
             return None
-        data = resp.json()
-        if not isinstance(data, dict):
-            return None
-        raw_roles = data.get("roles")
-        if not isinstance(raw_roles, list):
-            return None
-        roles = [str(r) for r in raw_roles if r is not None and str(r).strip()]
-        _member_roles_cache[cache_key] = (now, roles)
-        return list(roles)
-    except Exception:
-        return None
 
 
 _MEMBER_IDS_TTL = 300.0

@@ -771,7 +771,9 @@ def admin_system_stepup():
             "message": "🔒 ADMIN_PASSWORD chưa được đặt.",
         }), 503
 
-    if secrets.compare_digest(str(password), str(admin_pass)):
+    # So sánh theo bytes: compare_digest(str, str) ném TypeError nếu chuỗi có ký tự
+    # không phải ASCII (vd mật khẩu nhập tiếng Việt) → route trả 500 thay vì 403.
+    if secrets.compare_digest(str(password).encode("utf-8"), str(admin_pass).encode("utf-8")):
         session["stepup_auth_until"] = _time.time() + 900
         _audit_admin_action("stepup thành công", "admin_stepup", "session mở 15 phút")
         return jsonify({"ok": True, "message": "✅ Xác thực thành công! Quyền quản trị mở trong 15 phút."}), 200

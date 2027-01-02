@@ -82,8 +82,8 @@
       "sha256": "72c502bfbd42d6c3d89be64fa2486e0e5e79f8c2553d11b61d89ebe030bad873"
     },
     "static/js/embed_builder.js": {
-      "bytes": 16246,
-      "sha256": "8d0cc6c69819c61876a8d474817f1c368e9a4ffbdb82b68f4f63df0e316c72c2"
+      "bytes": 16535,
+      "sha256": "e7a6477defb727628434db4260fa429768e8640a422fa95fa9d85d8ac011ad9c"
     },
     "static/js/emoji_picker_data.js": {
       "bytes": 4657,
@@ -141,18 +141,18 @@
     "dashboard/static/css/style.css": "e004a4b2981e1966cb8d329260f2f9f33ba8cc5d294a036875d960ed6a229af6",
     "dashboard/static/css/theme_legal.css": "5051ccb850e3fecb40c0a31d42546032f82aa2a27f3aec618c47e61c8e313479",
     "dashboard/static/img/logo_v3.png": "72c502bfbd42d6c3d89be64fa2486e0e5e79f8c2553d11b61d89ebe030bad873",
-    "dashboard/static/js/embed_builder.js": "8d0cc6c69819c61876a8d474817f1c368e9a4ffbdb82b68f4f63df0e316c72c2",
+    "dashboard/static/js/embed_builder.js": "e7a6477defb727628434db4260fa429768e8640a422fa95fa9d85d8ac011ad9c",
     "dashboard/static/js/emoji_picker_data.js": "22681a0700707216ad8b1edb6e93a6017719c97ee6a575328b36c4227757a32f",
     "dashboard/static/js/main.js": "d20889a1b9aae64456fc48789c1ba92aa3cf057e9639cbd2fc0091994647650f",
     "dashboard/static/js/server_builder.js": "61e98874e39c53a128ded6c7ecfa0e7253d2d63b0458a65608dd032a1eb56c9a",
     "dashboard/static/js/theme.js": "be69e99b58d3952ccc83f93905165615618d670ebf8828f3cae83f731c0a43a8",
     "dashboard/templates/_csrf_bootstrap.html": "89d4b35b88034564d762a270372269af3f6f587579a8b20f165544509afe45f6",
-    "dashboard/templates/admin.html": "4a713b0006a2bfd9e434b010110f4fa2213c0b9056aa09c51f4875cb4e58e961",
+    "dashboard/templates/admin.html": "a5763cf9c235dfb8644a64abc96beb6d2f7ef6cb0112f9abe018aabe050ecd30",
     "dashboard/templates/admin_support.html": "5641ee3fc002618ebec364326dd0beefb47a366fdf9ddca5bdea57efc75ac19a",
     "dashboard/templates/base_server.html": "6126dab80d2a19235d5ed8a6ff7ef8c1e32cb294219e9665345ee51a789a6c26",
     "dashboard/templates/commands.html": "58633f329c54a4b80456fc551a0b21222ff65ba44335e58dcd906afa220bfcb0",
     "dashboard/templates/docs.html": "3c942c81a1e91ed7e3b0ead71e45a0e45ae860f54ff6cd426f169eb9551d88e8",
-    "dashboard/templates/embeds.html": "cff9b07f7b4dd9e6d05e3170bd528a9f2ddb424249cca6b0f879d3abf315b114",
+    "dashboard/templates/embeds.html": "76c60e4b62fbb43bf1286d62a5a6b05602e0cbc8dde044548bdef11dab90d30a",
     "dashboard/templates/home.html": "5d2e552b7420d4d95a653990fd856064e91c3860ee7213bb43c1bf6fb8674617",
     "dashboard/templates/landing.html": "7efe8347c5a232750dc02e03d66a943d8b61b93ddbe2cf945117106ab39f0a56",
     "dashboard/templates/login.html": "ba1fd42880c1bf75751937946965b93f9e6ffb64c31c171ac92a460d70c380f3",
@@ -177,8 +177,8 @@
     "dashboard/templates/support.html": "5da8d80b8f5787dcb80992d1e3ea1883dfc15045c6d2b25fdfb7cd01ee873b6a",
     "dashboard/templates/tickets.html": "254f067ae5cc7ac9d5f403504336b17e5956f38d449fbe88132bb5509c326f8d",
     "dashboard/templates/tos.html": "4d756fac7d819f1930ff312645b6083dc2ac1a266d2ef1613220995181652f4f",
-    "dashboard/templates/welcome.html": "8899099e1b5d208a005c260568eb12aa94a883e1c527cf0d67b133ace18e7a63",
-    "i18n.py": "05c6256d92397ea4963511f6309a479a8eca220d9a63f6bedfa681229bead9f7",
+    "dashboard/templates/welcome.html": "e4590e61f45ffcc68fd7877ca6b486e598c8fdaa78fe5567110300ac493eaeda",
+    "i18n.py": "a5525c379de4d65f1aad9b1576e17f31e5bf6d784a9fb9de995cf2032435d541",
     "locales/en.json": "5af8d75ffcd864beb4d495f9cac196dbcb6dcc903dc3427fda31403bc9ece69c",
     "locales/es.json": "b8df066ee091dbf49a0c1f7f27cab7260188f9607fe5228916824b4c326802bf",
     "locales/fr.json": "91732c989e2ff88f55b080abc7c5e3c672d8cfe6590b5042fdcb5cb53f89ab86",

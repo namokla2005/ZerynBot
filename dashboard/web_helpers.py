@@ -120,8 +120,7 @@ def guild_access_required(f):
         from dashboard import auth
         settings = get_guild_settings(guild_id)
         admin_roles_str = settings.get("bot_admin_roles", "[]")
-        
-        import json
+
         try:
             admin_roles = json.loads(admin_roles_str)
         except Exception:

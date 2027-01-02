@@ -17,14 +17,29 @@ from flask import Blueprint, jsonify, redirect, render_template, request, sessio
 import database as db
 from dashboard.extensions import limiter
 from dashboard.support_service import manual_escalate_thread, process_user_support_message_async
+from dashboard.web_helpers import _expire_session, _session_expired, _session_has_live_token
 
 bp = Blueprint("support", __name__)
+
+
+def _support_session_ok() -> bool:
+    """Cùng điều kiện với login_required: có user, token còn sống, chưa quá trần session.
+
+    Trước đây route support chỉ kiểm tra "user" in session nên session hết hạn/token
+    bị thu hồi vẫn vào được trang và API hỗ trợ.
+    """
+    if not session.get("user"):
+        return False
+    if not _session_has_live_token() or _session_expired():
+        _expire_session()
+        return False
+    return True
 
 
 @bp.route("/support")
 def support_page():
     """Trang Hỗ Trợ 24/7 (Yêu cầu đăng nhập, chat với Zeryn AI và chuyển tiếp nhân viên)."""
-    if "user" not in session:
+    if not _support_session_ok():
         return redirect(url_for("public.login"))
     user = dict(session["user"])
     user_id = str(user.get("id"))
@@ -48,7 +63,7 @@ def support_page():
 @bp.route("/api/support/messages")
 def api_support_messages():
     """API Incremental Polling tin nhắn hỗ trợ (chống IDOR bằng cách kiểm tra user_id)."""
-    if "user" not in session:
+    if not _support_session_ok():
         return jsonify({"ok": False, "error": "unauthorized"}), 401
     user_id = str(session["user"].get("id"))
     thread_id = request.args.get("thread_id", "").strip()
@@ -71,7 +86,7 @@ def api_support_messages():
 @limiter.limit("60/hour")
 def api_support_send():
     """API gửi tin nhắn từ người dùng, lưu DB ngay và đẩy tác vụ AI ngầm (non-blocking)."""
-    if "user" not in session:
+    if not _support_session_ok():
         return jsonify({"ok": False, "error": "unauthorized"}), 401
     user_id = str(session["user"].get("id"))
     user_name = session["user"].get("username", "User")
@@ -96,7 +111,6 @@ def api_support_send():
     )
 
     # 2. Đẩy vào background worker xử lý AI và Discord escalation alert (không block)
-    from dashboard.support_service import process_user_support_message_async
     process_user_support_message_async(thread_id, user_id, user_name, content)
 
     return jsonify({"ok": True, "message_id": msg.get("id")})
@@ -105,7 +119,7 @@ def api_support_send():
 @limiter.limit("5/hour")
 def api_support_escalate():
     """API kích hoạt chuyển tiếp tới nhân viên hỗ trợ khi người dùng bấm nút."""
-    if "user" not in session:
+    if not _support_session_ok():
         return jsonify({"ok": False, "error": "unauthorized"}), 401
     user_id = str(session["user"].get("id"))
     user_name = session["user"].get("username", "User")
@@ -116,6 +130,5 @@ def api_support_escalate():
     if not thread:
         return jsonify({"ok": False, "error": "thread_not_found"}), 404
 
-    from dashboard.support_service import manual_escalate_thread
     alerted = manual_escalate_thread(thread_id, user_id, user_name, thread.get("last_message", ""))
     return jsonify({"ok": True, "alerted": alerted})

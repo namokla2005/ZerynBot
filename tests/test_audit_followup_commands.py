@@ -271,7 +271,10 @@ def _mod_interaction():
         sent.append((args, kwargs))
 
     return SimpleNamespace(
-        guild=SimpleNamespace(id=1, owner=SimpleNamespace(id=99)),
+        guild=SimpleNamespace(
+            id=1, owner=SimpleNamespace(id=99),
+            me=SimpleNamespace(top_role=_ModRole(100)),
+        ),
         user=SimpleNamespace(id=99, top_role=_ModRole(100)),
         response=SimpleNamespace(send_message=AsyncMock(side_effect=send_message)),
         followup=SimpleNamespace(send=AsyncMock()),

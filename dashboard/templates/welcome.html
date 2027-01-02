@@ -432,13 +432,27 @@ window.I18N_W = {
   testSuccess: {{ t('welcome.test_success')|tojson }}
 };
 
+function escapeHtmlW(s) {
+  return String(s === null || s === undefined ? '' : s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function applyVars(text) {
-  return (text || '')
-    .replace(/\{user\}/g,         `<span style="background:var(--accent-light);color:var(--accent);padding:0 3px;border-radius:3px;font-weight:600;">@${USER_NAME_W}</span>`)
-    .replace(/\{user_name\}/g,    USER_NAME_W)
-    .replace(/\{user_id\}/g,      '{{ user.get("id", "000") }}')
-    .replace(/\{server\}/g,       GUILD_NAME_W)
-    .replace(/\{member_count\}/g, MEMBER_COUNT)
+  // escapeHtmlW() escape đầy đủ & < > " ' cho MỌI thành phần động (nội dung tin nhắn,
+  // USER_NAME_W, GUILD_NAME_W, user_id, member_count) TRƯỚC khi ghép thẻ HTML, nên
+  // tên server/user chứa ký tự đặc biệt không thể thoát ra thành markup/script.
+  const safeUser = escapeHtmlW(USER_NAME_W);
+  const safeGuild = escapeHtmlW(GUILD_NAME_W);
+  return escapeHtmlW(text)
+    .replace(/\{user\}/g,         `<span style="background:var(--accent-light);color:var(--accent);padding:0 3px;border-radius:3px;font-weight:600;">@${safeUser}</span>`)
+    .replace(/\{user_name\}/g,    safeUser)
+    .replace(/\{user_id\}/g,      escapeHtmlW('{{ user.get("id", "000") }}'))
+    .replace(/\{server\}/g,       safeGuild)
+    .replace(/\{member_count\}/g, escapeHtmlW(MEMBER_COUNT))
     .replace(/\*\*(.+?)\*\*/g,  '<strong>$1</strong>')
     .replace(/\*(.+?)\*/g,       '<em>$1</em>')
     .replace(/`(.+?)`/g,         '<code>$1</code>')
@@ -461,7 +475,7 @@ function updateWelcomePreview() {
 
   document.getElementById('w-preview-msg').innerHTML = msg
     ? applyVars(msg)
-    : `👋 <strong>${USER_NAME_W}</strong> ...`;
+    : `👋 <strong>${escapeHtmlW(USER_NAME_W)}</strong> ...`;
 
   if (!useCard) {
     document.getElementById('w-plain-text').innerHTML = applyVars(msg) || `<span style="color:var(--text-muted);font-style:italic;">${window.I18N_W.empty}</span>`;
@@ -484,7 +498,7 @@ function updateGoodbyePreview() {
 
   document.getElementById('g-preview-msg').innerHTML = msg
     ? applyVars(msg)
-    : `👋 <strong>${USER_NAME_W}</strong> ...`;
+    : `👋 <strong>${escapeHtmlW(USER_NAME_W)}</strong> ...`;
 
   if (!useCard) {
     document.getElementById('g-plain-text').innerHTML = applyVars(msg) || `<span style="color:var(--text-muted);font-style:italic;">${window.I18N_W.empty}</span>`;

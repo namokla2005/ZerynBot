@@ -164,11 +164,15 @@ function renderPreviewFields() {
     container.style.display = 'none';
     return;
   }
-  container.style.display = 'grid';
+  // Field inline chiếm 1/3 hàng (tối đa 3 cột như Discord); field thường chiếm cả hàng.
+  container.style.display = 'flex';
+  container.style.flexWrap = 'wrap';
   fields.forEach(f => {
     if (!f.name && !f.value) return;
     const div = document.createElement('div');
-    div.className = 'preview-field';
+    div.className = 'preview-field' + (f.inline ? ' preview-field-inline' : '');
+    div.style.flex = f.inline ? '0 0 calc(33.333% - 4px)' : '0 0 100%';
+    div.style.minWidth = '0';
     if (f.name) {
       const nameEl = document.createElement('div');
       nameEl.className = 'preview-field-name';

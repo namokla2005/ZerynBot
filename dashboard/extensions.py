@@ -141,8 +141,9 @@ def _csrf_protect():
     if not sent:
         sent = request.form.get("_csrf_token")
     if not sent and request.is_json:
-        body = request.get_json(silent=True) or {}
-        sent = body.get("_csrf_token")
+        body = request.get_json(silent=True)
+        if isinstance(body, dict):
+            sent = body.get("_csrf_token")
 
     if not sent or not secrets.compare_digest(str(sent), str(session.get(_CSRF_SESSION_KEY, ""))):
         wants_json = (

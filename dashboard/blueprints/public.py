@@ -112,18 +112,23 @@ def callback():
         access_token = token_data["access_token"]
         user         = get_user(access_token)
         guilds       = get_manageable_guilds(access_token)
-        session.permanent = True  # áp dụng PERMANENT_SESSION_LIFETIME
-        session["auth_at"]      = _time.time()
-        session["user"]         = user
+        avatar       = get_avatar_url(user)
         # Cookie chỉ mang con trỏ ngẫu nhiên; access token thật nằm trong vault của
         # tiến trình dashboard (Flask ký chứ không mã hóa session).
-        session["oauth_token_id"] = store_access_token(access_token)
+        token_id     = store_access_token(access_token)
+        session.permanent = True  # áp dụng PERMANENT_SESSION_LIFETIME
+        session["auth_at"]      = _time.time()
+        session["oauth_token_id"] = token_id
         session["guilds"]       = guilds
         session["guilds_fetched_at"] = _time.time()
-        session["avatar"]       = get_avatar_url(user)
+        session["avatar"]       = avatar
+        # Gán "user" CUỐI CÙNG: các route khác chỉ kiểm tra khoá này để coi là đã
+        # đăng nhập, nên nếu bước trước ném lỗi thì session không được dính user dở dang.
+        session["user"]         = user
     except Exception:
         # Không đưa nội dung ngoại lệ thô (có thể chứa token/URL nội bộ) lên trang.
         import logging
+        session.pop("user", None)
         logging.getLogger("BotV2.Dashboard").warning(
             "Đăng nhập Discord OAuth thất bại", exc_info=True
         )

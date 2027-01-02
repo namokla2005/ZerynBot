@@ -51,7 +51,7 @@ def home():
             from dashboard.auth import get_access_token, get_manageable_guilds
             _tok = get_access_token()
             fresh_guilds = get_manageable_guilds(_tok) if _tok else None
-            if fresh_guilds:
+            if fresh_guilds is not None:
                 guilds = fresh_guilds
                 session["guilds"] = guilds
                 session["guilds_fetched_at"] = now

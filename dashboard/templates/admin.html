@@ -2230,11 +2230,11 @@
 
       let html = '';
       for (const log of data.logs) {
-        const timeStr = formatLogTime(log.created_at, log.created_at_formatted);
-        const guildStr = log.guild_name || (log.guild_id ? 'Guild ' + log.guild_id : 'Toàn cục / DM');
-        const guildSub = log.guild_id ? `<div style="font-family:monospace; font-size:0.74rem; color:var(--text-muted);">${log.guild_id}</div>` : '';
-        const userStr = log.user_name || (log.user_id ? 'User ' + log.user_id : 'Hệ thống');
-        const userSub = log.user_id ? `<div style="font-family:monospace; font-size:0.74rem; color:var(--text-muted);">${log.user_id}</div>` : '';
+        const timeStr = escapeHtml(formatLogTime(log.created_at, log.created_at_formatted));
+        const guildStr = escapeHtml(log.guild_name || (log.guild_id ? 'Guild ' + log.guild_id : 'Toàn cục / DM'));
+        const guildSub = log.guild_id ? `<div style="font-family:monospace; font-size:0.74rem; color:var(--text-muted);">${escapeHtml(log.guild_id)}</div>` : '';
+        const userStr = escapeHtml(log.user_name || (log.user_id ? 'User ' + log.user_id : 'Hệ thống'));
+        const userSub = log.user_id ? `<div style="font-family:monospace; font-size:0.74rem; color:var(--text-muted);">${escapeHtml(log.user_id)}</div>` : '';
         
         const evType = log.event_type || log.action_type || 'command';
         let badgeClass = 'system';
@@ -2252,8 +2252,8 @@
 
         let cmdName = log.action || log.command_name || '';
         if (cmdName && !cmdName.startsWith('/')) cmdName = '/' + cmdName;
-        const cmdHtml = cmdName ? `<span style="font-family:monospace; font-weight:700; color:var(--text-primary); background:var(--glass-2); border:1px solid var(--border); padding:2px 6px; border-radius:4px;">${cmdName}</span>` : '';
-        const detailHtml = log.details ? `<span style="font-size:0.8rem; color:var(--text-secondary); margin-left:6px;">${log.details}</span>` : '';
+        const cmdHtml = cmdName ? `<span style="font-family:monospace; font-weight:700; color:var(--text-primary); background:var(--glass-2); border:1px solid var(--border); padding:2px 6px; border-radius:4px;">${escapeHtml(cmdName)}</span>` : '';
+        const detailHtml = log.details ? `<span style="font-size:0.8rem; color:var(--text-secondary); margin-left:6px;">${escapeHtml(log.details)}</span>` : '';
         const statusHtml = '<span class="event-badge-status success">✓ Hoàn tất</span>';
 
         html += `
@@ -2268,7 +2268,7 @@
               ${userSub}
             </td>
             <td>
-              <span class="activity-badge ${badgeClass}"><i class="bi ${badgeIcon}"></i> ${badgeText}</span>
+              <span class="activity-badge ${badgeClass}"><i class="bi ${badgeIcon}"></i> ${escapeHtml(badgeText)}</span>
             </td>
             <td>
               ${cmdHtml}
