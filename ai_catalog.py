@@ -31,12 +31,13 @@ from ai_manager import ai_manager as _ai_manager
 
 logger = logging.getLogger("ZerynAICatalog")
 
-PROVIDERS: tuple = ("gemini", "groq", "openrouter")
+PROVIDERS: tuple = ("gemini", "groq", "openrouter", "meoai")
 
 CATALOG_ENDPOINTS: Dict[str, str] = {
     "groq": "https://api.groq.com/openai/v1/models",
     "openrouter": "https://openrouter.ai/api/v1/models",
     "gemini": "https://generativelanguage.googleapis.com/v1beta/models",
+    "meoai": "https://api.meoai.top/v1/models",
 }
 
 # Chống treo: mỗi provider có ngân sách riêng, không cộng dồn thành hàng phút.
@@ -174,6 +175,25 @@ def _normalize_openrouter(item: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+def _normalize_meoai(item: Dict[str, Any]) -> Dict[str, Any]:
+    """Mèo AI (meoai.top) — /v1/models trả {id, name, capabilities, ...} kiểu OpenAI."""
+    mid = str(item.get("id") or "").strip()
+    pricing = item.get("pricing") if isinstance(item.get("pricing"), dict) else {}
+    out = {
+        "id": mid,
+        "name": item.get("name") or mid,
+        "provider": "meoai",
+        "context_window": item.get("context_length") or item.get("context_window"),
+        "owned_by": item.get("owned_by"),
+    }
+    if pricing:
+        out["pricing"] = {
+            "prompt": str(pricing.get("prompt", "")),
+            "completion": str(pricing.get("completion", "")),
+        }
+    return out
+
+
 def _normalize_gemini(item: Dict[str, Any]) -> Dict[str, Any]:
     full = str(item.get("name") or "").strip()
     mid = full.split("/", 1)[-1] if full.startswith("models/") else full
@@ -204,6 +224,8 @@ def _parse_payload(provider: str, payload: Any) -> Optional[List[Dict[str, Any]]
             model = _normalize_groq(item)
         elif provider == "openrouter":
             model = _normalize_openrouter(item)
+        elif provider == "meoai":
+            model = _normalize_meoai(item)
         else:
             if "generateContent" not in (item.get("supportedGenerationMethods") or []):
                 continue
@@ -419,7 +441,7 @@ def get_ai_catalog(
     http_get: Optional[Callable[..., requests.Response]] = None,
     force: bool = False,
 ) -> Dict[str, Any]:
-    """Fetch 3 provider song song, mỗi provider độc lập, không bao giờ gồm key."""
+    """Fetch 4 provider song song, mỗi provider độc lập, không bao giờ gồm key."""
     http_get = http_get or _http_get
     try:
         pools = _ai_manager.load_pools()
@@ -427,6 +449,7 @@ def get_ai_catalog(
             "gemini": list(pools.get("gemini_keys") or []),
             "groq": list(pools.get("groq_keys") or []),
             "openrouter": list(pools.get("openrouter_keys") or []),
+            "meoai": list(pools.get("meoai_keys") or []),
         }
     except Exception:
         logger.warning("[AICatalog] không đọc được pool key")

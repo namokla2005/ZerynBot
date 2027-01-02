@@ -801,9 +801,9 @@
         <!-- Live Status Card -->
         <div id="admin-ai-status-box" style="background:var(--bg-input); border:1px solid var(--border); border-radius:var(--radius-md); padding:18px 20px; margin-bottom:24px;">
           <div style="display:flex; align-items:center; gap:10px; margin-bottom:6px;">
-            <span id="admin-ai-dot" style="width:12px; height:12px; border-radius:50%; background:{% if gemini_api_keys or groq_api_keys or openrouter_api_keys or global_ai_key %}var(--success){% else %}var(--warning){% endif %}; display:inline-block; box-shadow:0 0 10px {% if gemini_api_keys or groq_api_keys or openrouter_api_keys or global_ai_key %}var(--success){% else %}var(--warning){% endif %};"></span>
+            <span id="admin-ai-dot" style="width:12px; height:12px; border-radius:50%; background:{% if gemini_api_keys or groq_api_keys or openrouter_api_keys or meoai_api_keys or global_ai_key %}var(--success){% else %}var(--warning){% endif %}; display:inline-block; box-shadow:0 0 10px {% if gemini_api_keys or groq_api_keys or openrouter_api_keys or meoai_api_keys or global_ai_key %}var(--success){% else %}var(--warning){% endif %};"></span>
             <span id="admin-ai-status-title" style="font-size:0.95rem; font-weight:700; color:var(--text-primary);">
-              {% if gemini_api_keys or groq_api_keys or openrouter_api_keys or global_ai_key %}
+              {% if gemini_api_keys or groq_api_keys or openrouter_api_keys or meoai_api_keys or global_ai_key %}
               🟢 Hệ Thống AI Key Pools Sẵn Sàng (Auto-Failover Active)
               {% else %}
               🟡 Chưa Có AI API Key (Đang dùng Smart Local Responder)
@@ -811,7 +811,7 @@
             </span>
           </div>
           <div id="admin-ai-status-desc" style="font-size:0.82rem; color:var(--text-secondary); line-height:1.5;">
-            {% if gemini_api_keys or groq_api_keys or openrouter_api_keys or global_ai_key %}
+            {% if gemini_api_keys or groq_api_keys or openrouter_api_keys or meoai_api_keys or global_ai_key %}
             Đã nạp các key pool. Hệ thống sẽ tự động xoay tua key và tự động nhảy sang nhà cung cấp dự phòng nếu gặp lỗi 429 Rate Limit. Bấm nút "Kiểm Tra Trạng Thái Pools" ở trên để kiểm tra toàn bộ key!
             {% else %}
             Bot hiện đang dùng bộ não thông minh tích hợp sẵn. Hãy dán danh sách API Key bên dưới để kích hoạt sức mạnh Google Gemini & Groq Cloud siêu tốc!
@@ -878,6 +878,15 @@
               </div>
             </div>
 
+            <div style="background:var(--glass-2); border:1px solid var(--border); border-radius:var(--radius-md); padding:16px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                <label style="font-size:0.88rem; font-weight:700; color:var(--text-primary); display:flex; align-items:center; gap:6px;">🐱 <strong>Mèo AI Pool (meoai.top)</strong></label>
+                <a href="https://meoai.top/dashboard/api/keys" target="_blank" rel="noopener" style="font-size:0.75rem; color:var(--accent); text-decoration:none;">Lấy Key tại meoai.top</a>
+              </div>
+              <textarea name="meoai_api_keys" id="meoaiKeysInput" class="modal-input" rows="4" autocomplete="off" spellcheck="false" placeholder="để trống = giữ nguyên pool hiện có.&#10;Dán key mới (mỗi dòng một key) để THAY THẾ toàn bộ.&#10;Gõ __CLEAR_ALL__ để xóa hết." style="width:100%; font-family:monospace; font-size:0.82rem; resize:vertical;"></textarea>
+              {# meoai_api_keys được truyền từ admin_panel() qua _pool_summary() = "N key đang lưu: <masked>", KHÔNG phải key thô — không lộ key qua View Source. #}
+              {% if meoai_api_keys %}<div style="font-size:0.72rem; color:var(--text-muted); margin-top:4px;">&#128274; MÈO AI: {{ meoai_api_keys }} &mdash; key thật không hiển thị lại để không lộ qua nguồn trang.</div>{% endif %}
+            </div>
           </div>
 
           <!-- Routing & Model Settings -->
@@ -893,6 +902,7 @@
                 <option value="groq" {% if global_ai_provider == 'groq' %}selected{% endif %}>⚡ Ưu Tiên Groq Cloud (Siêu tốc ~300-1000 tps)</option>
                 <option value="openrouter" {% if global_ai_provider == 'openrouter' %}selected{% endif %}>🌐 Ưu Tiên OpenRouter Free</option>
                 <option value="gemini" {% if global_ai_provider == 'gemini' %}selected{% endif %}>🌟 Ưu Tiên Google Gemini (Xoay vòng pool Gemini)</option>
+                <option value="meoai" {% if global_ai_provider == 'meoai' %}selected{% endif %}>🐱 Ưu Tiên Mèo AI (meoai.top)</option>
               </select>
               <div style="font-size:0.78rem; color:var(--text-muted); margin-top:6px;">
                 Model đã chọn được thử trước trên nhà cung cấp tương ứng. Nếu không thành công, hệ thống tiếp tục thử các nhà cung cấp dự phòng theo chế độ điều hướng.
@@ -2015,7 +2025,7 @@
         const fragment = document.createDocumentFragment();
         let selected = null;
         const errors = [];
-        for (const [key, title] of [['groq', 'Groq Cloud'], ['openrouter', 'OpenRouter'], ['gemini', 'Google Gemini']]) {
+        for (const [key, title] of [['groq', 'Groq Cloud'], ['openrouter', 'OpenRouter'], ['gemini', 'Google Gemini'], ['meoai', 'Mèo AI (meoai.top)']]) {
           const entry = data.providers[key];
           if (!entry || !Array.isArray(entry.models)) { errors.push(title); continue; }
           if (entry.status !== 'ok') errors.push(title);
@@ -2076,10 +2086,12 @@
     const geminiInput = document.getElementById('geminiKeysInput');
     const groqInput = document.getElementById('groqKeysInput');
     const openrouterInput = document.getElementById('openrouterKeysInput');
+    const meoaiInput = document.getElementById('meoaiKeysInput');
 
     const geminiKeys = geminiInput ? geminiInput.value.trim() : '';
     const groqKeys = groqInput ? groqInput.value.trim() : '';
     const openrouterKeys = openrouterInput ? openrouterInput.value.trim() : '';
+    const meoaiKeys = meoaiInput ? meoaiInput.value.trim() : '';
 
     const modelSelect = document.getElementById('globalAiModelSelect');
     let selModel = modelSelect ? modelSelect.value : '';
@@ -2103,6 +2115,7 @@
           gemini_keys: geminiKeys,
           groq_keys: groqKeys,
           openrouter_keys: openrouterKeys,
+          meoai_keys: meoaiKeys,
           model: selModel
         })
       });

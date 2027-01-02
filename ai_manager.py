@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 Core AI Provider Manager for ZerynBot V2
-Manages Multi-Provider (Google Gemini, Groq Cloud, OpenRouter) and Multi-Key Pools.
+Manages Multi-Provider (Google Gemini, Groq Cloud, OpenRouter, Mèo AI meoai.top) and Multi-Key Pools.
 Provides thread-safe in-memory Circuit Breaker, Round-Robin rotation, and cross-provider failover.
 Engineered for ARM64/Termux (Helio G85, 6GB RAM) with zero SQLite WAL write contention on rate limits.
 """
@@ -111,7 +111,8 @@ def clear_last_model_used():
 ALLOWED_HOSTS = frozenset({
     "generativelanguage.googleapis.com",
     "api.groq.com",
-    "openrouter.ai"
+    "openrouter.ai",
+    "api.meoai.top",
 })
 
 # ─── Ngân sách thời gian cho đường sync (Flask support chat) ──────────────────
@@ -195,6 +196,18 @@ OPENROUTER_MODELS = [
     "qwen/qwen3.8-27b:free",
     "nvidia/nemotron-3.5-lightning:free",
 ]
+
+# Mèo AI (meoai.top) — cổng API OpenAI-compatible trả phí theo token (nạp VietQR).
+# Base: https://api.meoai.top/v1 ; auth: Authorization: Bearer <key>.
+MEOAI_BASE_URL = "https://api.meoai.top/v1"
+MEOAI_MODELS = [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "openai/gpt-6.2-sol",
+    "z-ai/glm-5.3-flash",
+    "qwen/qwen4-uncensored",
+]
+# Model vision mặc định cho MeoAI (để trống dùng model MeoAI đầu tiên; có thể đặt qua env).
+MEOAI_VISION_MODEL = os.getenv("MEOAI_VISION_MODEL", "").strip()
 
 
 def mask_key(key: str) -> str:
@@ -299,8 +312,9 @@ class AIProviderManager:
         self._state_lock = threading.Lock()
         # Cooldown tracker: {key: (cooldown_until_timestamp, backoff_seconds)}
         self._cooldowns: Dict[str, Tuple[float, float]] = {}
-        # Round-robin index: {provider: int}
-        self._rr_idx: Dict[str, int] = {"gemini": 0, "groq": 0, "openrouter": 0}
+        # Round-robin index: {provider: int} — chỉ đọc/ghi bên trong `with self._state_lock`
+        # (xem get_next_available_key) nên thread-safe khi Flask ThreadPool + bot cùng gọi.
+        self._rr_idx: Dict[str, int] = {"gemini": 0, "groq": 0, "openrouter": 0, "meoai": 0}
 
     # ─── Circuit Breaker & Health ───────────────────────────────────────────────
 
@@ -379,6 +393,7 @@ class AIProviderManager:
             gemini_raw = db.get_global_setting("gemini_api_keys", "")
             groq_raw = db.get_global_setting("groq_api_keys", "")
             openrouter_raw = db.get_global_setting("openrouter_api_keys", "")
+            meoai_raw = db.get_global_setting("meoai_api_keys", "")
             routing_mode = db.get_global_setting("global_ai_provider", "auto").strip().lower()
             model = db.get_global_setting("global_ai_model", DEFAULT_AI_MODEL).strip()
             try:
@@ -389,7 +404,7 @@ class AIProviderManager:
             legacy_key = db.get_global_setting("gemini_api_key", "") or config.GEMINI_API_KEY
         except Exception as e:
             logger.error(f"[AIManager] Error loading pools from DB: {e}")
-            gemini_raw, groq_raw, openrouter_raw = "", "", ""
+            gemini_raw, groq_raw, openrouter_raw, meoai_raw = "", "", "", ""
             routing_mode = "auto"
             model = DEFAULT_AI_MODEL
             model_provider = ""
@@ -398,6 +413,7 @@ class AIProviderManager:
         gemini_keys = parse_key_pool(gemini_raw)
         groq_keys = parse_key_pool(groq_raw)
         openrouter_keys = parse_key_pool(openrouter_raw)
+        meoai_keys = parse_key_pool(meoai_raw)
 
         # Legacy fallback if pools are empty
         if legacy_key:
@@ -413,8 +429,9 @@ class AIProviderManager:
             "gemini_keys": gemini_keys,
             "groq_keys": groq_keys,
             "openrouter_keys": openrouter_keys,
-            "routing_mode": routing_mode,  # 'auto', 'gemini', 'groq', 'openrouter'
-            "model_provider": model_provider if model_provider in ("gemini", "groq", "openrouter") else "",
+            "meoai_keys": meoai_keys,
+            "routing_mode": routing_mode,  # 'auto', 'gemini', 'groq', 'openrouter', 'meoai'
+            "model_provider": model_provider if model_provider in ("gemini", "groq", "openrouter", "meoai") else "",
             "model": model
         }
 
@@ -427,15 +444,19 @@ class AIProviderManager:
         (response time ~60s+). It is only placed first when routing is EXPLICITLY forced
         to 'gemini' by the admin.
 
-        Fallback order in auto mode: Groq (fast ~0.2s) → OpenRouter → Gemini (last resort)
+        Mèo AI (meoai, trả phí theo token) đứng sau các provider free (Groq/OpenRouter)
+        nhưng trước Gemini trong chuỗi auto; chỉ đứng đầu khi admin ép routing 'meoai'
+        hoặc model đang chọn được gắn binding provider 'meoai'.
         """
         # 1. Forced routing mode (admin explicitly picks a provider)
         if routing == "gemini":
-            return ["gemini", "groq", "openrouter"]
+            return ["gemini", "groq", "openrouter", "meoai"]
         if routing == "groq":
-            return ["groq", "openrouter", "gemini"]
+            return ["groq", "openrouter", "meoai", "gemini"]
         if routing == "openrouter":
-            return ["openrouter", "groq", "gemini"]
+            return ["openrouter", "groq", "meoai", "gemini"]
+        if routing == "meoai":
+            return ["meoai", "groq", "openrouter", "gemini"]
 
         # 2. Auto routing mode: Google Gemini is ALWAYS last, regardless of preferred model.
         #    Detect preferred provider from model name only to determine Groq vs OpenRouter order.
@@ -443,7 +464,7 @@ class AIProviderManager:
 
         if "gemma" in m or m.startswith("openrouter/") or m.startswith("nvidia/"):
             # OpenRouter model selected → OpenRouter first, Groq second, Gemini LAST
-            return ["openrouter", "groq", "gemini"]
+            return ["openrouter", "groq", "meoai", "gemini"]
         elif (
             m in ("openai/gpt-oss-20b", "openai/gpt-oss-120b", "groq/compound", "groq/compound-mini")
             or m.startswith("qwen")
@@ -451,12 +472,12 @@ class AIProviderManager:
             or m.startswith("openai/")
         ):
             # Groq model selected → Groq first, OpenRouter second, Gemini LAST
-            return ["groq", "openrouter", "gemini"]
+            return ["groq", "openrouter", "meoai", "gemini"]
         else:
-            # Default (including gemini-* model selected as preferred): Groq → OpenRouter → Gemini LAST
+            # Default (including gemini-* model selected as preferred): Groq → OpenRouter → MeoAI → Gemini LAST
             # Even if user selects a Gemini model as "preferred", the system still tries
             # Groq/OpenRouter first for speed. Gemini is only used as a last-resort fallback.
-            return ["groq", "openrouter", "gemini"]
+            return ["groq", "openrouter", "meoai", "gemini"]
 
     # ─── Synchronous Execution (Flask / Web Support Chat) ──────────────────────
 
@@ -645,6 +666,69 @@ class AIProviderManager:
 
         return False, last_error or "OpenRouter API Error"
 
+    def _call_meoai_sync(self, key: str, prompt: str, system_instruction: str = "", model: str = "deepseek/deepseek-v4.1-flash-1214", timeout: int = 15, deadline: float | None = None, request_budget: list[int] | None = None, exact_model: bool = False) -> Tuple[bool, str]:
+        """Synchronous Mèo AI (meoai.top) call — OpenAI-compatible Chat Completions."""
+        url = f"{MEOAI_BASE_URL}/chat/completions"
+        parsed = urlparse(url)
+        if parsed.hostname not in ALLOWED_HOSTS:
+            return False, "SSRF Blocked"
+
+        headers = {
+            "Authorization": f"Bearer {key}",
+            "Content-Type": "application/json",
+        }
+        messages = []
+        if system_instruction:
+            messages.append({"role": "system", "content": system_instruction})
+        messages.append({"role": "user", "content": prompt})
+
+        target_models = []
+        if model and exact_model:
+            target_models.append(model)
+        elif model and model in MEOAI_MODELS:
+            target_models.append(model)
+        for m in MEOAI_MODELS:
+            if m not in target_models:
+                target_models.append(m)
+
+        last_error = ""
+        for m in target_models[:MAX_MODELS_PER_PROVIDER]:
+            if deadline is not None and time.monotonic() >= deadline:
+                last_error = "BUDGET_EXHAUSTED"
+                break
+            if request_budget is not None:
+                if request_budget[0] <= 0:
+                    last_error = "REQUEST_BUDGET_EXHAUSTED"
+                    break
+                request_budget[0] -= 1
+            call_timeout = timeout
+            if deadline is not None:
+                call_timeout = max(1, min(timeout, int(deadline - time.monotonic())))
+            body = {"model": m, "messages": messages, "max_tokens": 1200}
+            try:
+                resp = requests.post(url, headers=headers, json=body, timeout=call_timeout, allow_redirects=False)
+                if resp.status_code == 200:
+                    data = resp.json()
+                    choices = data.get("choices", [])
+                    if choices:
+                        self.reset_cooldown(key)
+                        actual_model = str(data.get("model") or m)
+                        _LAST_ACTUAL_MODEL.set(actual_model)
+                        return ProviderResult(True, choices[0].get("message", {}).get("content", "").strip(), actual_model, unpack_model=True)
+                elif resp.status_code == 429:
+                    self.mark_cooldown(key, base_cooldown=60.0)
+                    return False, "RATE_LIMIT_429"
+                elif resp.status_code in (401, 403):
+                    # Key sai/hết hạn → dừng thử model, để vòng ngoài xoay key khác.
+                    last_error = f"HTTP {resp.status_code}"
+                    break
+                else:
+                    last_error = f"HTTP {resp.status_code}"
+            except Exception as e:
+                last_error = str(e)
+
+        return False, last_error or "MeoAI API Error"
+
     def call_ai_sync(self, prompt: str, system_instruction: str = "") -> Tuple[bool, str]:
         """
         Main synchronous entry point with multi-key rotation and multi-provider failover.
@@ -663,14 +747,15 @@ class AIProviderManager:
         provider_chain = self._get_provider_chain(routing, model)
         selected_provider = cfg.get("model_provider", "")
         # Chỉ ưu tiên binding khi routing ở chế độ auto; chế độ ép provider
-        # ('gemini'/'groq'/'openrouter') phải thắng binding của model.
+        # ('gemini'/'groq'/'openrouter'/'meoai') phải thắng binding của model.
         if routing == "auto" and selected_provider in provider_chain:
             provider_chain = [selected_provider] + [p for p in provider_chain if p != selected_provider]
 
         pools_map = {
             "gemini": gemini_pool,
             "groq": groq_pool,
-            "openrouter": openrouter_pool
+            "openrouter": openrouter_pool,
+            "meoai": list(cfg.get("meoai_keys") or []),
         }
 
         # Ngân sách thời gian: đường sync chạy trong ThreadPoolExecutor của Flask
@@ -714,6 +799,8 @@ class AIProviderManager:
                     result = self._call_groq_sync(active_key, prompt, system_instruction, model=model, timeout=call_timeout, deadline=deadline, request_budget=request_budget, **({"exact_model": True} if provider == selected_provider else {}))
                 elif provider == "openrouter":
                     result = self._call_openrouter_sync(active_key, prompt, system_instruction, model=model, timeout=call_timeout, deadline=deadline, request_budget=request_budget, **({"exact_model": True} if provider == selected_provider else {}))
+                elif provider == "meoai":
+                    result = self._call_meoai_sync(active_key, prompt, system_instruction, model=model, timeout=call_timeout, deadline=deadline, request_budget=request_budget, **({"exact_model": True} if provider == selected_provider else {}))
                 else:
                     result = (False, "Unknown provider")
                 ok, res = result[0], result[1]
@@ -1029,6 +1116,87 @@ class AIProviderManager:
 
         return False, last_error or "OpenRouter API Error"
 
+    async def _call_meoai_async(self, session: aiohttp.ClientSession, key: str, prompt: str, system_instruction: str = "", image_url: str = None, timeout: int = 15, deadline: float | None = None, request_budget: list[int] | None = None, model: str = None, exact_model: bool = False) -> Tuple[bool, str]:
+        """Asynchronous Mèo AI (meoai.top) call — OpenAI-compatible Chat Completions."""
+        url = f"{MEOAI_BASE_URL}/chat/completions"
+        parsed = urlparse(url)
+        if parsed.hostname not in ALLOWED_HOSTS:
+            return False, "SSRF Blocked"
+
+        headers = {
+            "Authorization": f"Bearer {key}",
+            "Content-Type": "application/json",
+        }
+        messages: List[Dict[str, Any]] = []
+        if system_instruction:
+            messages.append({"role": "system", "content": system_instruction})
+
+        # `is_safe_image_url` là helper module-level ở trên (dùng chung cho Gemini/OpenRouter;
+        # fail-closed nếu không import được dashboard.auth) — chặn URL ảnh nội bộ/không hợp lệ.
+        if image_url and not is_safe_image_url(image_url):
+            return False, "IMAGE_SSRF_BLOCKED"
+
+        target_models = []
+        if image_url:
+            vision_model = MEOAI_VISION_MODEL or (model if exact_model and model else "") or MEOAI_MODELS[0]
+            messages.append({
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": prompt or "Hãy mô tả và phân tích bức ảnh này."},
+                    {"type": "image_url", "image_url": {"url": image_url}},
+                ],
+            })
+            target_models = [vision_model]
+        else:
+            messages.append({"role": "user", "content": prompt})
+            if model and exact_model:
+                target_models.append(model)
+            elif model and model in MEOAI_MODELS:
+                target_models.append(model)
+            for m in MEOAI_MODELS:
+                if m not in target_models:
+                    target_models.append(m)
+
+        last_error = ""
+        for m in target_models[:MAX_MODELS_PER_PROVIDER]:
+            if deadline is not None and time.monotonic() >= deadline:
+                last_error = "BUDGET_EXHAUSTED"
+                break
+            if request_budget is not None:
+                if request_budget[0] <= 0:
+                    last_error = "REQUEST_BUDGET_EXHAUSTED"
+                    break
+                request_budget[0] -= 1
+            call_timeout = timeout
+            if deadline is not None:
+                call_timeout = max(1, min(timeout, int(deadline - time.monotonic())))
+            body = {"model": m, "messages": messages, "max_tokens": 1500}
+            try:
+                async with session.post(url, headers=headers, json=body, timeout=aiohttp.ClientTimeout(total=call_timeout), allow_redirects=False) as resp:
+                    if resp.status == 200:
+                        data = await resp.json()
+                        choices = data.get("choices", [])
+                        if choices:
+                            raw = choices[0].get("message", {}).get("content", "") or ""
+                            clean = _sanitize_mgr(raw)
+                            if clean:
+                                self.reset_cooldown(key)
+                                actual_model = str(data.get("model") or m)
+                                _LAST_ACTUAL_MODEL.set(actual_model)
+                                return ProviderResult(True, clean, actual_model, unpack_model=True)
+                    elif resp.status == 429:
+                        self.mark_cooldown(key, base_cooldown=60.0)
+                        return False, "RATE_LIMIT_429"
+                    elif resp.status in (401, 403):
+                        last_error = f"HTTP {resp.status}"
+                        break
+                    else:
+                        last_error = f"HTTP {resp.status}"
+            except Exception as e:
+                last_error = str(e)
+
+        return False, last_error or "MeoAI API Error"
+
     async def call_ai_async(self, prompt: str, system_instruction: str = "", image_url: str = None, preferred_model: str = None) -> Tuple[bool, str]:
         """
         Main asynchronous entry point with multi-key rotation and multi-provider failover.
@@ -1054,7 +1222,8 @@ class AIProviderManager:
         pools_map = {
             "gemini": gemini_pool,
             "groq": groq_pool,
-            "openrouter": openrouter_pool
+            "openrouter": openrouter_pool,
+            "meoai": list(cfg.get("meoai_keys") or []),
         }
 
         async with aiohttp.ClientSession() as session:
@@ -1089,6 +1258,8 @@ class AIProviderManager:
                         result = await self._call_groq_async(session, active_key, prompt, system_instruction, model=model, image_url=image_url, timeout=call_timeout, deadline=deadline, request_budget=request_budget, **({"exact_model": True} if provider == selected_provider else {}))
                     elif provider == "openrouter":
                         result = await self._call_openrouter_async(session, active_key, prompt, system_instruction, image_url=image_url, timeout=call_timeout, deadline=deadline, request_budget=request_budget, model=model, **({"exact_model": True} if provider == selected_provider else {}))
+                    elif provider == "meoai":
+                        result = await self._call_meoai_async(session, active_key, prompt, system_instruction, image_url=image_url, timeout=call_timeout, deadline=deadline, request_budget=request_budget, model=model, **({"exact_model": True} if provider == selected_provider else {}))
                     else:
                         result = (False, "Unknown provider")
                     ok, res = result[0], result[1]
@@ -1200,6 +1371,11 @@ class AIProviderManager:
                     session, k, prompt, system_instruction, image_url=image_url,
                     **({"model": model, "exact_model": True} if exact else {}),
                 )
+            elif provider == "meoai":
+                result = await self._call_meoai_async(
+                    session, k, prompt, system_instruction, image_url=image_url,
+                    **({"model": model, "exact_model": True} if exact else {}),
+                )
             else:
                 return False, "Unknown provider"
         if result and result[0]:
@@ -1210,13 +1386,17 @@ class AIProviderManager:
 
     # ─── Multi-Key Diagnostics & Testing ───────────────────────────────────────
 
-    def test_single_key(self, key: str, target_model: str = "") -> Dict[str, Any]:
-        """Test a single key against its respective provider and measure latency."""
+    def test_single_key(self, key: str, target_model: str = "", provider: str = "") -> Dict[str, Any]:
+        """Test a single key against its respective provider and measure latency.
+
+        provider="" → tự phân loại theo tiền tố key (hành vi cũ).
+        provider="meoai" → test MeoAI pool (key MeoAI không có tiền tố nhận dạng).
+        """
         k = (key or "").strip()
         if not k:
             return {"ok": False, "provider": "unknown", "key": "", "message": "Key rỗng"}
 
-        prov = classify_key(k)
+        prov = (provider or "").strip().lower() or classify_key(k)
         masked = mask_key(k)
         t0 = time.time()
 
@@ -1266,6 +1446,31 @@ class AIProviderManager:
                 "message": f"🔴 Lỗi OpenRouter: {res}"
             }
 
+        elif prov == "meoai":
+            m = target_model if (target_model and (target_model in MEOAI_MODELS or target_model.startswith("meoai/"))) else MEOAI_MODELS[0]
+            if m.startswith("meoai/"):
+                m = m[len("meoai/"):]
+            result = self._call_meoai_sync(k, "Hi", model=m, timeout=12, exact_model=True)
+            ok, res = result[0], result[1]
+            latency = int((time.time() - t0) * 1000)
+            if ok:
+                return {
+                    "ok": True,
+                    "provider": "Mèo AI (meoai.top)",
+                    "model": m,
+                    "key_masked": masked,
+                    "latency_ms": latency,
+                    "message": f"🟢 Kết nối Mèo AI ({latency}ms) với {m}"
+                }
+            return {
+                "ok": False,
+                "provider": "Mèo AI (meoai.top)",
+                "model": m,
+                "key_masked": masked,
+                "latency_ms": latency,
+                "message": f"🔴 Lỗi kết nối Mèo AI: {res}"
+            }
+
         else:
             # Google Gemini
             m = target_model if (target_model and target_model.startswith("gemini-")) else DEFAULT_AI_MODEL
@@ -1290,25 +1495,35 @@ class AIProviderManager:
                 "message": f"🔴 Lỗi Google Gemini: {res}"
             }
 
-    def test_all_pools(self, gemini_keys: List[str], groq_keys: List[str], openrouter_keys: List[str], target_model: str = "") -> List[Dict[str, Any]]:
+    # Gọi bằng keyword từ dashboard: test_all_pools(g, gr, op, target_model=..., meoai_keys=[...]).
+    def test_all_pools(self, gemini_keys: List[str], groq_keys: List[str], openrouter_keys: List[str], target_model: str = "", meoai_keys: Optional[List[str]] = None) -> List[Dict[str, Any]]:
         """
-        Test all keys in all pools concurrently with bounded ThreadPoolExecutor (max_workers=3)
-        to protect Helio G85 ARM CPU from load spikes.
+        Test all keys in all pools concurrently with ONE shared ThreadPoolExecutor(max_workers=3)
+        to protect Helio G85 ARM CPU from load spikes. Tổng số luồng thử key đồng thời tối đa
+        là 3 cho cả 4 pool (Gemini/Groq/OpenRouter/MeoAI) — không nhân theo số provider.
         """
-        all_keys = []
+        jobs: List[Tuple[str, str]] = []
         for k in gemini_keys:
-            all_keys.append(k)
+            jobs.append((k, ""))
         for k in groq_keys:
-            all_keys.append(k)
+            jobs.append((k, ""))
         for k in openrouter_keys:
-            all_keys.append(k)
+            jobs.append((k, ""))
+        for k in (meoai_keys or []):
+            jobs.append((k, "meoai"))
 
-        if not all_keys:
+        if not jobs:
             return []
 
         results = []
         with ThreadPoolExecutor(max_workers=3) as executor:
-            futures = [executor.submit(self.test_single_key, k, target_model) for k in all_keys]
+            futures = []
+            for k, prov in jobs:
+                if prov:
+                    futures.append(executor.submit(self.test_single_key, k, target_model, provider=prov))
+                else:
+                    # Giữ nguyên cách gọi cũ (2 tham số) cho các pool cũ để tương thích test/mocks.
+                    futures.append(executor.submit(self.test_single_key, k, target_model))
             for f in futures:
                 try:
                     results.append(f.result(timeout=12))

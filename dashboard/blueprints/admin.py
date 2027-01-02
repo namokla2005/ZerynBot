@@ -245,6 +245,7 @@ def _pool_summary(raw: str) -> str:
     keys = [k.strip() for k in text.splitlines() if k.strip()]
     if not keys:
         return ""
+    # Chỉ trả dạng đã che (vd ab****yz) ra template; KHÔNG bao giờ trả key thô.
     shown = ", ".join(_mask_key_for_ui(k) for k in keys[:4])
     more = f" (+{len(keys) - 4} nữa)" if len(keys) > 4 else ""
     return f"{len(keys)} key đang lưu: {shown}{more}"
@@ -262,10 +263,11 @@ def admin_panel():
     gemini_api_keys = db.get_global_setting("gemini_api_keys", "")
     groq_api_keys = db.get_global_setting("groq_api_keys", "")
     openrouter_api_keys = db.get_global_setting("openrouter_api_keys", "")
+    meoai_api_keys = db.get_global_setting("meoai_api_keys", "")
     global_ai_provider = db.get_global_setting("global_ai_provider", "auto")
 
     # Tự động nạp key cũ vào pool tương ứng nếu pool chưa được lưu
-    if not gemini_api_keys and not groq_api_keys and not openrouter_api_keys and global_ai_key:
+    if not gemini_api_keys and not groq_api_keys and not openrouter_api_keys and not meoai_api_keys and global_ai_key:
         if global_ai_key.startswith("gsk_"):
             groq_api_keys = global_ai_key
         elif global_ai_key.startswith("sk-or-"):
@@ -294,6 +296,7 @@ def admin_panel():
         gemini_api_keys=_pool_summary(gemini_api_keys),
         groq_api_keys=_pool_summary(groq_api_keys),
         openrouter_api_keys=_pool_summary(openrouter_api_keys),
+        meoai_api_keys=_pool_summary(meoai_api_keys),
         global_ai_provider=global_ai_provider,
         telemetry=telemetry,
         activity_logs=activity_logs,
@@ -412,16 +415,18 @@ def admin_save_ai_key():
     gemini_keys_raw = request.form.get("gemini_api_keys", "")
     groq_keys_raw = request.form.get("groq_api_keys", "")
     openrouter_keys_raw = request.form.get("openrouter_api_keys", "")
+    meoai_keys_raw = request.form.get("meoai_api_keys", "")
     gemini_keys = _read_key_field("gemini_api_keys", gemini_keys_raw)
     groq_keys = _read_key_field("groq_api_keys", groq_keys_raw)
     openrouter_keys = _read_key_field("openrouter_api_keys", openrouter_keys_raw)
+    meoai_keys = _read_key_field("meoai_api_keys", meoai_keys_raw)
     provider = request.form.get("global_ai_provider", "auto").strip().lower()
     model = request.form.get("global_ai_model", "").strip()
     custom_model = request.form.get("custom_ai_model", "").strip()
     if model == "custom" and custom_model:
         model = custom_model
     model_provider = request.form.get("global_ai_model_provider", "").strip().lower()
-    if model_provider and model_provider not in ("groq", "gemini", "openrouter"):
+    if model_provider and model_provider not in ("groq", "gemini", "openrouter", "meoai"):
         return "Invalid provider", 400
     if model_provider:
         pattern = r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}" if model_provider == "gemini" else r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,255}"
@@ -430,7 +435,7 @@ def admin_save_ai_key():
 
     # Backward compatibility with single-key field if user pasted in legacy field
     legacy_key = request.form.get("global_ai_key", "").strip()
-    if legacy_key and not gemini_keys and not groq_keys and not openrouter_keys:
+    if legacy_key and not gemini_keys and not groq_keys and not openrouter_keys and not meoai_keys:
         if legacy_key.startswith("gsk_"):
             groq_keys = legacy_key
         elif legacy_key.startswith("sk-or-"):
@@ -441,6 +446,7 @@ def admin_save_ai_key():
     db.set_global_setting("gemini_api_keys", gemini_keys)
     db.set_global_setting("groq_api_keys", groq_keys)
     db.set_global_setting("openrouter_api_keys", openrouter_keys)
+    db.set_global_setting("meoai_api_keys", meoai_keys)
     db.set_global_setting("global_ai_provider", provider)
     if model:
         db.set_global_setting("global_ai_model", model)
@@ -452,7 +458,8 @@ def admin_save_ai_key():
     p_gemini = parse_key_pool(gemini_keys)
     p_groq = parse_key_pool(groq_keys)
     p_open = parse_key_pool(openrouter_keys)
-    primary_key = (p_gemini[0] if p_gemini else (p_groq[0] if p_groq else (p_open[0] if p_open else "")))
+    p_meoai = parse_key_pool(meoai_keys)
+    primary_key = (p_gemini[0] if p_gemini else (p_groq[0] if p_groq else (p_open[0] if p_open else (p_meoai[0] if p_meoai else ""))))
     if primary_key:
         db.set_global_setting("gemini_api_key", primary_key)
 
@@ -529,12 +536,14 @@ def api_admin_test_ai_key():
     gemini_raw = data.get("gemini_keys")
     groq_raw = data.get("groq_keys")
     openrouter_raw = data.get("openrouter_keys")
+    meoai_raw = data.get("meoai_keys")
     single_key = data.get("api_key", "").strip()
     target_model = data.get("model") or db.get_global_setting("global_ai_model") or DEFAULT_AI_MODEL
 
     # Single key check fallback (nếu người dùng bấm test nhanh 1 key cụ thể)
-    if single_key and gemini_raw is None and groq_raw is None:
-        res = ai_manager.test_single_key(single_key, target_model=target_model)
+    if single_key and gemini_raw is None and groq_raw is None and openrouter_raw is None and meoai_raw is None:
+        provider = data.get("provider")
+        res = ai_manager.test_single_key(single_key, target_model=target_model, **({"provider": provider} if provider else {}))
         return jsonify(res)
 
     # Multi-pool check: lấy từ payload hoặc DB.
@@ -546,12 +555,15 @@ def api_admin_test_ai_key():
         groq_raw = db.get_global_setting("groq_api_keys", "")
     if not openrouter_raw:
         openrouter_raw = db.get_global_setting("openrouter_api_keys", "")
+    if not meoai_raw:
+        meoai_raw = db.get_global_setting("meoai_api_keys", "")
 
     g_keys = parse_key_pool(gemini_raw)
     gr_keys = parse_key_pool(groq_raw)
     op_keys = parse_key_pool(openrouter_raw)
+    me_keys = parse_key_pool(meoai_raw)
 
-    if not g_keys and not gr_keys and not op_keys:
+    if not g_keys and not gr_keys and not op_keys and not me_keys:
         legacy_k = db.get_global_setting("gemini_api_key") or config.GEMINI_API_KEY
         if legacy_k:
             res = ai_manager.test_single_key(legacy_k, target_model=target_model)
@@ -562,8 +574,9 @@ def api_admin_test_ai_key():
             "message": "Chưa có bất kỳ API Key nào trong các Pool! Vui lòng nhập ít nhất 1 Key."
         })
 
-    # Kiểm tra song song an toàn qua ThreadPoolExecutor (max_workers=3)
-    results = ai_manager.test_all_pools(g_keys, gr_keys, op_keys, target_model=target_model)
+    # Kiểm tra song song qua MỘT ThreadPoolExecutor(max_workers=3) dùng chung cho mọi pool
+    # (xem ai_manager.AIProviderManager.test_all_pools — đã nhận tham số meoai_keys).
+    results = ai_manager.test_all_pools(g_keys, gr_keys, op_keys, target_model=target_model, meoai_keys=me_keys)
     total = len(results)
     passed = sum(1 for r in results if r.get("ok"))
 
