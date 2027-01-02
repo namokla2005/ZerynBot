@@ -60,8 +60,13 @@ def test_partial_apply_restore_and_repeat(env, gate):
     changed = e.ch.set_permissions.await_args.kwargs['overwrite']
     assert changed.attach_files is False and changed.add_reactions is True
     assert (changed.view_channel is True if gate else changed.send_messages is False)
+    calls_before_repeat = e.update.await_count
     apply()
-    e.update.assert_awaited_once()
+    # Snapshot được ghi theo từng kênh ngay sau khi đổi quyền nên lần apply đầu có thể
+    # gọi update nhiều lần; lần apply thứ hai (đã có snapshot) không được gọi thêm.
+    if not gate:
+        assert calls_before_repeat == 1
+    assert e.update.await_count == calls_before_repeat
     e.ch.set_permissions.assert_awaited_once()
     if gate:
         assert asyncio.run(e.vf._restore_gate(e.ctx)) == (1, 0)
@@ -80,8 +85,16 @@ def test_no_false_status(env, mode):
     asyncio.run(e.vf.verify_enable.callback(e.vf, e.ctx))
     asyncio.run(e.am.raidlock.callback(e.am, e.ctx))
     asyncio.run(e.am._trigger_raid_lockdown(e.guild, e.settings, 7))
-    e.update.assert_not_awaited()
+    # Không được ghi trạng thái "đã bật/đã khoá" khi không có kênh nào đổi được.
+    # (Nhánh verify có thể ghi rồi xoá snapshot gốc → saved_overrides="[]".)
     assert not e.am.raid_locked_guilds
+    for call in e.update.await_args_list:
+        assert call.kwargs.get("enabled") != 1
+        assert "raid_locked" not in call.kwargs
+    if mode == 'prior':
+        assert e.update.await_count == 0
+    else:
+        assert any(c.kwargs.get("saved_overrides") == "[]" for c in e.update.await_args_list)
 
 
 def test_verify_log_color(env):

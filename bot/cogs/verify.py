@@ -362,6 +362,8 @@ class Verify(commands.Cog, name="Verify"):
 
         count, errors = await self._apply_hard_gate(ctx, pending_role, ch)
         if not count:
+            # Không kênh nào đổi được → xoá snapshot gốc vừa ghi để lần enable sau không kẹt.
+            await async_upsert_verify_settings(guild_id, saved_overrides="[]")
             await ctx.send(tr(gs, "common.error_occurred"), ephemeral=True)
             return
 
@@ -646,12 +648,19 @@ class Verify(commands.Cog, name="Verify"):
         Snapshot overwrites hiện tại của pending role trên mọi kênh, sau đó:
         - Kênh verify: cho phép `view_channel`.
         - Các kênh khác: chặn `view_channel`.
-        Trả về (list_snapshot, số kênh lỗi).
-        """
-        snapshots = []
-        errors = 0
-        guild = ctx.guild
+        Trả về (list_snapshot_đã_áp_dụng, số kênh lỗi).
 
+        An toàn khi crash: TOÀN BỘ snapshot được ghi vào DB một lần TRƯỚC khi sửa
+        quyền kênh đầu tiên (chỉ 1 lần ghi bất kể số kênh), nên tiến trình dừng
+        giữa chừng vẫn khôi phục được. Sau vòng lặp, verify_enable ghi lại danh
+        sách kênh đã đổi thành công; nếu không kênh nào đổi được thì xoá snapshot.
+        """
+        guild = ctx.guild
+        guild_id = str(guild.id)
+        errors = 0
+
+        # Pass 1: chỉ ĐỌC overwrite hiện tại — chưa thay đổi quyền nào.
+        plan = []
         for channel in guild.channels:
             try:
                 current = channel.overwrites_for(pending_role)
@@ -662,20 +671,39 @@ class Verify(commands.Cog, name="Verify"):
                 }
                 updated = discord.PermissionOverwrite(**(snapshot["overwrite"] or {}))
                 updated.view_channel = channel.id == verify_channel.id
+                plan.append((channel, snapshot, updated))
+            except Exception as exc:
+                errors += 1
+                log.warning(f"[Verify] gate snapshot error on {getattr(channel, 'name', channel)}: {exc}")
+
+        if plan:
+            # Pass 2a: ghi snapshot gốc của tất cả kênh (1 lần duy nhất). Ghi TRƯỚC là an
+            # toàn: nếu crash trước khi kênh nào bị sửa thì snapshot chứa đúng overwrite
+            # gốc hiện tại → _restore_gate chỉ áp lại cùng giá trị (idempotent, vô hại);
+            # còn nếu crash sau khi đã sửa thì đã có snapshot để khôi phục.
+            await async_upsert_verify_settings(
+                guild_id,
+                saved_overrides=json.dumps([snap for _, snap, _ in plan], ensure_ascii=False),
+            )
+
+        applied = []
+        for channel, snapshot, updated in plan:
+            # Pass 2b: sửa quyền; kênh nào lỗi thì loại khỏi danh sách áp dụng.
+            try:
                 await channel.set_permissions(
                     pending_role, overwrite=updated,
                     reason="Verify gate: allow verify channel" if updated.view_channel
                     else "Verify gate: hide non-verify channels",
                 )
-                snapshots.append(snapshot)
+                applied.append(snapshot)
             except discord.Forbidden:
                 errors += 1
-                log.warning(f"[Verify] Missing perms on channel {channel.name}")
+                log.warning(f"[Verify] Missing perms on channel {getattr(channel, 'name', channel)}")
             except Exception as exc:
                 errors += 1
-                log.warning(f"[Verify] gate error on {channel.name}: {exc}")
+                log.warning(f"[Verify] gate error on {getattr(channel, 'name', channel)}: {exc}")
 
-        return snapshots, errors
+        return applied, errors
 
     async def _restore_gate(self, ctx: commands.Context) -> tuple[int, int]:
         """

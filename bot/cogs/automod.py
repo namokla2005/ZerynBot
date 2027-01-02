@@ -439,8 +439,10 @@ class Automod(commands.Cog):
         
         try:
             await message.delete()
-        except discord.Forbidden:
-            pass # Bot doesn't have manage_messages permission
+        except discord.HTTPException:
+            # Forbidden (thiếu quyền) hay NotFound (đã bị xoá) / lỗi HTTP khác:
+            # vẫn phải ghi cảnh báo và áp hình phạt, không để lỗi xoá tin làm hỏng luồng.
+            pass
 
         warnings = await async_add_automod_warning(guild_id, str(member.id))
         

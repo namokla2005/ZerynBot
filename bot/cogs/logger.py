@@ -113,9 +113,23 @@ class Logger(commands.Cog):
 
     @commands.Cog.listener()
     async def on_member_remove(self, member: discord.Member):
-        log_channel = await self.get_log_channel(member.guild, "log_member_join_leave")
+        # Kiểm tra audit log trước để biết là kick hay leave: kick dùng công tắc
+        # log_member_kick_ban riêng, không phụ thuộc log_member_join_leave.
+        kick_entry = None
+        if member.guild.me.guild_permissions.view_audit_log:
+            try:
+                async for entry in member.guild.audit_logs(limit=5, action=discord.AuditLogAction.kick):
+                    if entry.target.id == member.id and (discord.utils.utcnow() - entry.created_at).total_seconds() < 5:
+                        kick_entry = entry
+                        break
+            except Exception:
+                pass
+
+        log_channel = await self.get_log_channel(
+            member.guild, "log_member_kick_ban" if kick_entry else "log_member_join_leave"
+        )
         if not log_channel: return
-        
+
         s = await async_get_guild_settings(str(member.guild.id))
         embed = discord.Embed(
             title=embed_title("zb_logger", tr(s, "logger.member_leave_title")),
@@ -124,19 +138,12 @@ class Logger(commands.Cog):
             timestamp=datetime.datetime.now(datetime.timezone.utc)
         )
         embed.set_author(name=f"{member.name} ({member.id})", icon_url=member.display_avatar.url)
-        
-        # Check audit log for kick
-        if member.guild.me.guild_permissions.view_audit_log:
-            try:
-                async for entry in member.guild.audit_logs(limit=5, action=discord.AuditLogAction.kick):
-                    if entry.target.id == member.id and (discord.utils.utcnow() - entry.created_at).total_seconds() < 5:
-                        embed.title = f"{e('zb_logger')} " + tr(s, "logger.member_kick_title")
-                        embed.description = tr(s, "logger.member_kick_desc", user=member.mention, by=entry.user.mention)
-                        embed.add_field(name=tr(s, "automod.dm_reason"), value=entry.reason or tr(s, "automod.none"))
-                        break
-            except Exception:
-                pass
-                
+
+        if kick_entry is not None:
+            embed.title = f"{e('zb_logger')} " + tr(s, "logger.member_kick_title")
+            embed.description = tr(s, "logger.member_kick_desc", user=member.mention, by=kick_entry.user.mention)
+            embed.add_field(name=tr(s, "automod.dm_reason"), value=kick_entry.reason or tr(s, "automod.none"))
+
         try: await log_channel.send(embed=embed)
         except Exception: pass
 

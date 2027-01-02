@@ -172,6 +172,8 @@ class Moderation(commands.Cog):
             return
         if member.top_role >= interaction.user.top_role and interaction.user != interaction.guild.owner:
             return await interaction.response.send_message(tr(s, "mod.cannot_target_higher"), ephemeral=True)
+        if member.top_role >= interaction.guild.me.top_role:
+            return await interaction.response.send_message(tr(s, "mod.bot_role_too_low"), ephemeral=True)
 
         delta = _parse_duration(duration)
         if not delta:
@@ -194,6 +196,10 @@ class Moderation(commands.Cog):
         s = await self._check_module(interaction)
         if not s:
             return
+        if member.top_role >= interaction.user.top_role and interaction.user != interaction.guild.owner:
+            return await interaction.response.send_message(tr(s, "mod.cannot_target_higher"), ephemeral=True)
+        if member.top_role >= interaction.guild.me.top_role:
+            return await interaction.response.send_message(tr(s, "mod.bot_role_too_low"), ephemeral=True)
         reason_text = reason or tr(s, "mod.no_reason")
         await member.timeout(None, reason=f"{interaction.user}: {reason_text}")
         embed = discord.Embed(
@@ -342,6 +348,8 @@ class Moderation(commands.Cog):
         if not s:
             return
         target = channel or interaction.channel
+        if not target.permissions_for(interaction.user).manage_channels:
+            return await interaction.response.send_message(tr(s, "common.no_permission"), ephemeral=True)
         await target.edit(slowmode_delay=seconds)
         if seconds == 0:
             msg = tr(s, "mod.slowmode_off", channel=target.mention)
@@ -359,6 +367,8 @@ class Moderation(commands.Cog):
         if not s:
             return
         target = channel or interaction.channel
+        if not target.permissions_for(interaction.user).manage_channels:
+            return await interaction.response.send_message(tr(s, "common.no_permission"), ephemeral=True)
         overwrite = target.overwrites_for(interaction.guild.default_role)
         overwrite.send_messages = False
         await target.set_permissions(interaction.guild.default_role, overwrite=overwrite)
@@ -374,6 +384,8 @@ class Moderation(commands.Cog):
         if not s:
             return
         target = channel or interaction.channel
+        if not target.permissions_for(interaction.user).manage_channels:
+            return await interaction.response.send_message(tr(s, "common.no_permission"), ephemeral=True)
         overwrite = target.overwrites_for(interaction.guild.default_role)
         overwrite.send_messages = None
         await target.set_permissions(interaction.guild.default_role, overwrite=overwrite)

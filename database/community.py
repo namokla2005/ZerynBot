@@ -251,24 +251,30 @@ async def async_update_automod_settings(guild_id: str, **fields) -> None:
         "anti_raid_enabled", "raid_join_per_window", "raid_action",
         "anti_nuke_enabled", "nuke_actions", "raid_locked", "raid_snapshot",
     }
-    set_clause = ", ".join(f"{k} = ?" for k in fields if k in allow)
-    if not set_clause:
+    keys = [k for k in fields if k in allow]
+    if not keys:
         return
     # Với các cột JSON được truyền dạng list, đưa về chuỗi JSON
     params = []
-    for k in fields:
-        if k not in allow:
-            continue
+    for k in keys:
         v = fields[k]
         if k in ("nuke_actions", "raid_snapshot") and isinstance(v, list):
             v = json.dumps(v, ensure_ascii=False)
         elif k in ("anti_raid_enabled", "anti_nuke_enabled", "raid_locked"):
             v = int(v)
         params.append(v)
+    cols = ", ".join(["guild_id", *keys])
+    placeholders = ", ".join(["?"] * (len(keys) + 1))
+    set_clause = ", ".join(f"{k} = excluded.{k}" for k in keys)
     async with _connect_async() as db:
+        # Một câu UPSERT duy nhất: hàng chưa có được tạo với đúng giá trị, hàng đã có
+        # thì cập nhật — thay vì INSERT OR IGNORE + UPDATE (2 lượt ghi mỗi lần gọi).
+        # ON CONFLICT chỉ là 1 statement nên ít tranh chấp writer hơn, SQLite tự xếp hàng
+        # ghi qua busy_timeout của WAL — không tạo thêm lock ở tầng Python.
         await db.execute(
-            f"UPDATE automod_settings SET {set_clause} WHERE guild_id = ?",
-            (*params, guild_id),
+            f"INSERT INTO automod_settings ({cols}) VALUES ({placeholders}) "
+            f"ON CONFLICT(guild_id) DO UPDATE SET {set_clause}",
+            (guild_id, *params),
         )
         await db.commit()
 
@@ -303,7 +309,8 @@ def get_verify_settings(guild_id: str) -> dict:
         ).fetchone()
     if row:
         return _row_to_dict(row)
-    return {"guild_id": guild_id, **_DEFAULT_VERIFY}
+    # guild_id phải đặt SAU **_DEFAULT_VERIFY (defaults có "guild_id": None).
+    return {**_DEFAULT_VERIFY, "guild_id": guild_id}
 
 def upsert_verify_settings(guild_id: str, **fields) -> None:
     """Sync — Insert or update verify settings."""
@@ -335,7 +342,8 @@ async def async_get_verify_settings(guild_id: str) -> dict:
             row = await cur.fetchone()
         if row:
             return dict(row)
-    return {"guild_id": guild_id, **_DEFAULT_VERIFY}
+    # guild_id phải đặt SAU **_DEFAULT_VERIFY (defaults có "guild_id": None).
+    return {**_DEFAULT_VERIFY, "guild_id": guild_id}
 
 async def async_upsert_verify_settings(guild_id: str, **fields) -> None:
     """Async — Insert or update verify settings."""
