@@ -178,6 +178,10 @@ class AiActivityLogger:
 
                     batch.append(next_item)
 
+                if db is None:
+                    # Import database có thể fail tạm thời lúc worker khởi động → thử lại
+                    # thay vì bỏ mọi batch trong suốt vòng đời worker.
+                    db = self._get_db()
                 if db:
                     try:
                         db.log_ai_activities_batch(batch)

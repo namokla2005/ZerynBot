@@ -85,6 +85,25 @@ def get_last_model_used():
     return _LAST_ACTUAL_MODEL.get()
 
 
+async def _read_limited_stream(stream, limit: int) -> bytes | None:
+    """Đọc toàn bộ stream tới EOF và trả None nếu tổng byte vượt ``limit``.
+
+    aiohttp StreamReader.read(n) có thể trả về ít hơn n byte khi dữ liệu mới
+    đến theo chunk, nên một lần read(n) không đủ để tải trọn ảnh.
+    """
+    chunks: list[bytes] = []
+    total = 0
+    while True:
+        chunk = await stream.read(65536)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > limit:
+            return None
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
 def clear_last_model_used():
     _LAST_ACTUAL_MODEL.set(None)
 
@@ -643,7 +662,9 @@ class AIProviderManager:
         # Determine order of provider attempts (Google Gemini is always last fallback)
         provider_chain = self._get_provider_chain(routing, model)
         selected_provider = cfg.get("model_provider", "")
-        if selected_provider in provider_chain:
+        # Chỉ ưu tiên binding khi routing ở chế độ auto; chế độ ép provider
+        # ('gemini'/'groq'/'openrouter') phải thắng binding của model.
+        if routing == "auto" and selected_provider in provider_chain:
             provider_chain = [selected_provider] + [p for p in provider_chain if p != selected_provider]
 
         pools_map = {
@@ -774,9 +795,10 @@ class AIProviderManager:
                     mime = (img_resp.headers.get("Content-Type") or "").split(";")[0].strip().lower()
                     if not mime.startswith("image/"):
                         return False, "IMAGE_BAD_TYPE"
-                    # read(n) chặn đứng trường hợp server nói dối Content-Length.
-                    img_bytes = await img_resp.content.read(AI_IMAGE_MAX_BYTES + 1)
-                    if len(img_bytes) > AI_IMAGE_MAX_BYTES:
+                    # Content-Length có thể nói dối và read(n) có thể trả ít hơn n:
+                    # đọc tới EOF, dừng ngay khi vượt giới hạn.
+                    img_bytes = await _read_limited_stream(img_resp.content, AI_IMAGE_MAX_BYTES)
+                    if img_bytes is None:
                         return False, "IMAGE_TOO_LARGE"
                     parts.append({
                         "inline_data": {
@@ -1026,7 +1048,7 @@ class AIProviderManager:
         # Determine order of provider attempts (Google Gemini is always last fallback)
         provider_chain = self._get_provider_chain(routing, model)
         selected_provider = cfg.get("model_provider", "") if not preferred_model or preferred_model == cfg["model"] else ""
-        if selected_provider in provider_chain:
+        if routing == "auto" and selected_provider in provider_chain:
             provider_chain = [selected_provider] + [p for p in provider_chain if p != selected_provider]
 
         pools_map = {
@@ -1200,7 +1222,8 @@ class AIProviderManager:
 
         if prov == "groq":
             m = target_model if (target_model and not target_model.startswith("gemini-")) else "qwen/qwen3.8-27b"
-            ok, res = self._call_groq_sync(k, "Hi", model=m, timeout=6)
+            result = self._call_groq_sync(k, "Hi", model=m, timeout=6)
+            ok, res = result[0], result[1]
             latency = int((time.time() - t0) * 1000)
             if ok:
                 return {
@@ -1222,7 +1245,8 @@ class AIProviderManager:
 
         elif prov == "openrouter":
             m = "openrouter/free"
-            ok, res = self._call_openrouter_sync(k, "Hi", model=m, timeout=12)
+            result = self._call_openrouter_sync(k, "Hi", model=m, timeout=12)
+            ok, res = result[0], result[1]
             latency = int((time.time() - t0) * 1000)
             if ok:
                 return {
@@ -1245,7 +1269,8 @@ class AIProviderManager:
         else:
             # Google Gemini
             m = target_model if (target_model and target_model.startswith("gemini-")) else DEFAULT_AI_MODEL
-            ok, res = self._call_gemini_sync(k, "Hi", model=m, timeout=8)
+            result = self._call_gemini_sync(k, "Hi", model=m, timeout=8)
+            ok, res = result[0], result[1]
             latency = int((time.time() - t0) * 1000)
             if ok:
                 return {

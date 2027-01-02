@@ -316,7 +316,7 @@ class Visitor(ast.NodeVisitor):
                 names = [t.id for t in getattr(stmt, "targets", []) if isinstance(t, ast.Name)]
                 if isinstance(stmt, ast.AnnAssign) and isinstance(stmt.target, ast.Name):
                     names.append(stmt.target.id)
-                if names and all(n.isupper() for n in names):
+                if stmt.value is not None and names and all(n.isupper() for n in names):
                     self._mark_catalog(stmt.value)
         self.generic_visit(node)
 

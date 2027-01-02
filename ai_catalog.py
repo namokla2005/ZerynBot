@@ -347,10 +347,16 @@ def _fetch_provider(
                     try:
                         payload = _read_payload(resp)
                     except ValueError:
-                        return _error(provider, "invalid_response")
+                        # Key này trả JSON hỏng: thử key kế tiếp rồi mới fallback cache stale,
+                        # thay vì bỏ luôn cả provider như trước.
+                        last_status = resp.status_code
+                        last_error = "invalid_response"
+                        continue
                     models = _parse_payload(provider, payload)
                     if models is None:
-                        return _error(provider, "invalid_response")
+                        last_status = resp.status_code
+                        last_error = "invalid_response"
+                        continue
                 else:
                     last_status = resp.status_code
                     if hasattr(resp, "close"):

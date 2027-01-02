@@ -732,6 +732,7 @@ def execute_pre_commit_check() -> str:
             ["git", "diff", "--staged"],
             cwd=BASE_DIR,
             shell=False,
+            check=True,
             capture_output=True,
             encoding="utf-8",
             errors="replace"
@@ -745,6 +746,7 @@ def execute_pre_commit_check() -> str:
                 ["git", "diff"],
                 cwd=BASE_DIR,
                 shell=False,
+                check=True,
                 capture_output=True,
                 encoding="utf-8",
                 errors="replace"
@@ -762,6 +764,7 @@ def execute_pre_commit_check() -> str:
             cmd_files,
             cwd=BASE_DIR,
             shell=False,
+            check=True,
             capture_output=True,
             encoding="utf-8",
             errors="replace"
@@ -824,19 +827,27 @@ def execute_pre_commit_check() -> str:
         }
     if isinstance(json_data, dict) and json_data:
         json_data.setdefault("staged_files", changed_files)
-        rl = str(json_data.get("risk_level", "LOW")).upper()
-        if "HIGH" in rl or "CAO" in rl:
+        # Allowlist khớp TOÀN BỘ chuỗi (không substring/token): "LOW but dangerous",
+        # "không thấp", "FOLLOW", "NOT_LOW"... đều rơi vào mặc định HIGH.
+        rl_norm = " ".join(
+            str(json_data.get("risk_level", "")).upper().replace("_", " ").replace("-", " ").split()
+        )
+        if rl_norm in {"HIGH", "CAO"}:
             json_data["risk_level"] = "HIGH"
-        elif "MED" in rl or "TRUNG" in rl:
+        elif rl_norm in {"MEDIUM", "MED", "TRUNG BÌNH", "TRUNG BINH", "TRUNG"}:
             json_data["risk_level"] = "MEDIUM"
-        else:
+        elif rl_norm in {"LOW", "THẤP", "THAP"}:
             json_data["risk_level"] = "LOW"
-
-        vd = str(json_data.get("verdict", "READY_TO_COMMIT")).upper()
-        if "FIX" in vd or "REQ" in vd:
-            json_data["verdict"] = "FIX_REQUIRED"
         else:
-            json_data["verdict"] = "READY_TO_COMMIT"
+            # Không nhận diện được mức rủi ro → fail closed, không mặc định LOW.
+            json_data["risk_level"] = "HIGH"
+
+        vd_norm = " ".join(str(json_data.get("verdict", "")).upper().replace("_", " ").split())
+        # Chỉ chấp nhận đúng READY / READY TO COMMIT; mọi giá trị khác (kể cả
+        # NOT_READY, ALREADY_REVIEWED, thiếu verdict) → FIX_REQUIRED.
+        json_data["verdict"] = (
+            "READY_TO_COMMIT" if vd_norm in {"READY", "READY TO COMMIT"} else "FIX_REQUIRED"
+        )
 
     try:
         report = PreCommitReport(**json_data)
