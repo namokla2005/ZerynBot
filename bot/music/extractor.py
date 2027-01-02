@@ -227,7 +227,6 @@ async def _run_worker(func, *args, recheck=None):
 
 
 async def _singleflight(key, operation):
-    runtime = _extraction_runtime
     if not _activate_extraction_generation():
         return None
     # Different event loops must not await one another's tasks (offline tests/reloads).
@@ -412,9 +411,14 @@ async def _resolve_external_url(query: str) -> str:
     q_strip = query.strip()
     if "spotify.com/track" in q_strip or "spotify.link" in q_strip:
         try:
-            oembed_url = f"https://open.spotify.com/oembed?url={q_strip}"
             session = await _get_spotify_session()
-            async with session.get(oembed_url, timeout=aiohttp.ClientTimeout(total=2)) as resp:
+            # Truyền url như tham số query để aiohttp tự mã hoá (&, ?, ...) —
+            # nối chuỗi thô làm URL có `?si=...` bị cắt mất phần sau dấu &.
+            async with session.get(
+                "https://open.spotify.com/oembed",
+                params={"url": q_strip},
+                timeout=aiohttp.ClientTimeout(total=2),
+            ) as resp:
                 if resp.status == 200:
                     data = await resp.json()
                     title = data.get("title")

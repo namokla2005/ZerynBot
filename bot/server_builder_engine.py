@@ -2754,14 +2754,17 @@ def compute_diff(
             ch_type = _safe_int(ch.get("type"), CHANNEL_TYPE_TEXT)
             sanitized_name = sanitize_channel_name(str(ch.get("name") or ""), ch_type)
             target_pos = _safe_int(ch.get("position"), ch_idx)
-            temp_id = str(ch.get("temp_id") or f"ch_tmp_{parent_temp_id or 'root'}_{ch_idx}").strip()
+            # parent_real_id để temp_id không trùng giữa nhiều category đã tồn tại (không có temp_id).
+            temp_id = str(ch.get("temp_id") or f"ch_tmp_{parent_temp_id or parent_real_id or 'root'}_{ch_idx}").strip()
             curr_ch = ch_matches.get(ch_idx)
 
             sync_perms = bool(ch.get("sync_permissions", False))
             raw_overwrites = _clean_overwrites_for_op(ch.get("overwrites"), role_ref_remap)
             effective_overwrites = (
+                # Sync với category kể cả khi category không có overwrite nào (danh sách rỗng
+                # nghĩa là kênh phải thừa kế đúng "không override"), trước đây [] bị coi là false.
                 copy.deepcopy(parent_target_overwrites)
-                if (sync_perms and parent_target_overwrites)
+                if (sync_perms and (parent_real_id is not None or parent_temp_id is not None))
                 else raw_overwrites
             )
 

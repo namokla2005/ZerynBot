@@ -365,7 +365,11 @@ class Info(commands.Cog):
         )
         embed.add_field(name=tr(s, "info.id_field"),               value=f"`{channel.id}`", inline=True)
         embed.add_field(name=tr(s, "info.channel_type_field"),     value=f"`{str(channel.type)}`", inline=True)
-        embed.add_field(name=tr(s, "info.vi_tri"),                          value=f"**#{channel.position + 1}**", inline=True)
+        # Thread không có thuộc tính position → tránh AttributeError khi /channelinfo
+        # chạy trong thread mà không chỉ định kênh.
+        position = getattr(channel, "position", None)
+        if position is not None:
+            embed.add_field(name=tr(s, "info.vi_tri"), value=f"**#{position + 1}**", inline=True)
 
         if hasattr(channel, "category") and channel.category:
             embed.add_field(name=tr(s, "info.channel_category_field"), value=f"`{channel.category.name}`", inline=True)

@@ -47,7 +47,7 @@ GUILD_EXPRS = (
     ("guild_id", "guild_id", "guild_id"),
 )
 GLOSSARY_PATH = Path(__file__).resolve().parent / "i18n_glossary.json"
-PH_RE = re.compile(r"\{([a-zA-Z_][a-zA-Z0-9_]*)(?::[^}]*)?\}")
+PH_RE = re.compile(r"\{([a-zA-Z_][a-zA-Z0-9_]*)(?:![rsa])?(?::[^}]*)?\}")
 
 MODULE_PREFIX = {
     "player": "music", "views": "music", "cog_voice": "music", "extractor": "music",
@@ -191,7 +191,16 @@ def function_scopes(path: Path) -> dict[int, dict]:
             "name": node.name, "params": params, "assigned": assigned,
             "is_async": is_async, "except_ranges": except_ranges, "node": node,
         }
+        # Hàm lồng nhau có scope riêng: không để dòng của nó bị gán nhầm cho hàm ngoài
+        # (setdefault của hàm ngoài chạy trước nên trước đây visit(child) không ghi đè được).
+        nested_ranges = [
+            (c.lineno, (c.end_lineno or c.lineno))
+            for c in ast.iter_child_nodes(node)
+            if isinstance(c, (ast.FunctionDef, ast.AsyncFunctionDef))
+        ]
         for line in range(node.lineno, (node.end_lineno or node.lineno) + 1):
+            if any(a <= line <= b for a, b in nested_ranges):
+                continue
             out.setdefault(line, info)
         for child in ast.iter_child_nodes(node):
             if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -465,18 +474,11 @@ def apply_plan(plan: Plan, translations: dict[str, dict], write_code: bool = Tru
                write_locales: bool = True) -> list[str]:
     """Ghi code + locale. Tra ve danh sach loi (empty = ok)."""
     problems: list[str] = []
-    path = ROOT / plan.rel
-    if write_code:
-        src = read_raw(path)
-        for e in sorted(plan.edits, key=lambda x: -x["start"]):
-            src = src[: e["start"]] + e["replace"] + src[e["end"]:]
-        try:
-            ast.parse(src)
-        except SyntaxError as ex:
-            return [f"KHONG ghi: {plan.rel} sau khi thay the bi loi cu phap: {ex}"]
-        write_raw(path, src)
 
+    # 1) Chuẩn bị + kiểm tra TẤT CẢ locale trước khi ghi bất cứ thứ gì — trước đây code
+    # bị ghi trước, thiếu bản dịch/placeholder lệch vẫn để lại trạng thái chuyển đổi dở dang.
     glossary = json.loads(GLOSSARY_PATH.read_text(encoding="utf-8")) if GLOSSARY_PATH.exists() else {}
+    locale_writes: list[tuple[Path, str]] = []
     for lang in LANGS:
         p = LOCALES_DIR / f"{lang}.json"
         raw = read_raw(p)
@@ -499,10 +501,29 @@ def apply_plan(plan: Plan, translations: dict[str, dict], write_code: bool = Tru
                 problems.append(f"placeholder lech (vi vs {lang}) cho {key}: {tmpl!r} vs {alt!r}")
                 continue
             add.append((key, alt))
-        if add and write_locales:
-            write_raw(p, append_to_json_object(raw, add, nl))
-        elif add:
-            problems.append(f"{lang}: bo qua {len(add)} key (write_locales=False)")
+        if add:
+            if write_locales:
+                locale_writes.append((p, append_to_json_object(raw, add, nl)))
+            else:
+                problems.append(f"{lang}: bo qua {len(add)} key (write_locales=False)")
+
+    if problems:
+        return problems
+
+    # 2) Locale hợp lệ → ghi code (nếu có) rồi ghi locale.
+    if write_code:
+        path = ROOT / plan.rel
+        src = read_raw(path)
+        for e in sorted(plan.edits, key=lambda x: -x["start"]):
+            src = src[: e["start"]] + e["replace"] + src[e["end"]:]
+        try:
+            ast.parse(src)
+        except SyntaxError as ex:
+            return [f"KHONG ghi: {plan.rel} sau khi thay the bi loi cu phap: {ex}"]
+        write_raw(path, src)
+
+    for loc_path, content in locale_writes:
+        write_raw(loc_path, content)
     return problems
 
 

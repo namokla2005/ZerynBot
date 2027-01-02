@@ -767,7 +767,8 @@ class AI(commands.Cog):
 
         embed = discord.Embed(
             title=embed_title("zb_summarize", tr(s, 'ai.summarize_title', channel=ctx.channel.name)),
-            description=summary_result,
+            # Discord giới hạn description 4096 ký tự; câu trả lời AI dài sẽ bị từ chối.
+            description=(summary_result or "")[:4096],
             color=0xFEE75C,
             timestamp=datetime.now(timezone.utc)
         )

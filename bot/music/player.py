@@ -929,6 +929,12 @@ class MusicPlayer:
             await self._finish_autoplay_empty(seq, last_track)
             return
 
+        if self.queue:
+            # Người dùng đã thêm bài vào hàng chờ trong lúc autoplay đang tìm bài liên quan:
+            # ưu tiên hàng chờ thay vì phát bài autoplay chèn lên trước.
+            await self._finish_autoplay_empty(seq, last_track)
+            return
+
         if related_info:
             # Đảm bảo stream_url luôn None để _play() giải mã stream audio đầy đủ
             related_info.pop("stream_url", None)
@@ -946,7 +952,7 @@ class MusicPlayer:
             if played is False:
                 if self._manual_stopped:
                     return
-                if self._play_seq == seq and self.current is last_track and not self.autoplay:
+                if self._play_seq == seq and self.current is last_track and (not self.autoplay or self.queue):
                     await self._finish_autoplay_empty(seq, last_track)
                 return
             if self.text_channel:
@@ -1063,6 +1069,7 @@ class MusicPlayer:
                     self._play_seq != expect_seq
                     or self.current is not expect_track
                     or (require_autoplay and not self.autoplay)
+                    or bool(self.queue)
                 ):
                     log.debug("[Music] Bỏ nguồn autoplay cũ ngay trong khóa _play")
                     return False

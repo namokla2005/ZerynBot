@@ -241,6 +241,10 @@ class Remind(commands.Cog):
         if seconds > 30 * 86400:  # 30 days max
             return await ctx.send(tr(s, "remind.max_time"), ephemeral=True)
 
+        # Giới hạn nội dung trước khi lưu: embed lúc tạo/lúc gửi có giới hạn
+        # 1024/4096 ký tự; nội dung quá dài làm mọi lần gửi thất bại rồi bị xoá.
+        reason = reason.strip()[:500]
+
         now_ts = int(_time.time())
         target_ts = now_ts + seconds
         # Giữ guild_id cả khi gửi DM: nếu để rỗng thì lúc gửi `s={}` và
@@ -253,7 +257,7 @@ class Remind(commands.Cog):
             user_id=str(ctx.author.id),
             guild_id=guild_id,
             channel_id=channel_id,
-            reason=reason.strip(),
+            reason=reason,
             remind_at=target_ts,
             is_dm=is_dm,
         )
@@ -261,7 +265,7 @@ class Remind(commands.Cog):
         target_text = tr(s, "remind.target_dm") if (dm or not ctx.guild) else f"💬 {ctx.channel.mention}"
 
         desc_lines = [
-            tr(s, "remind.field_reason", reason=reason.strip()),
+            tr(s, "remind.field_reason", reason=reason),
             tr(s, "remind.field_time", target_ts=target_ts),
             tr(s, "remind.field_target", target=target_text),
             tr(s, "remind.field_id", reminder_id=reminder_id)

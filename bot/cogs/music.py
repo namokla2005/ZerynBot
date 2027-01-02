@@ -410,7 +410,9 @@ class Music(VoiceLifecycleMixin, commands.Cog, name="Music"):
 
         if player:
             await player.stop()
-            self._drop(ctx.guild.id)
+            # Chỉ gỡ đúng player đã dừng: nếu trong lúc await có player mới được
+            # tạo cho guild này thì không được xoá nó.
+            self._drop(ctx.guild.id, expected_player=player)
 
         # Fallback dọn dẹp kết nối voice vật lý nếu player bị drop trước đó (chống ghost voice)
         if g_vc and g_vc.is_connected():
@@ -599,7 +601,9 @@ class Music(VoiceLifecycleMixin, commands.Cog, name="Music"):
 
         if player:
             await player.stop()
-            self._drop(ctx.guild.id)
+            # Chỉ gỡ đúng player đã dừng: nếu trong lúc await có player mới được
+            # tạo cho guild này thì không được xoá nó.
+            self._drop(ctx.guild.id, expected_player=player)
 
         # Fallback dọn dẹp vật lý nếu bot vẫn còn kẹt trong voice (chống ghost voice)
         if g_vc and g_vc.is_connected():

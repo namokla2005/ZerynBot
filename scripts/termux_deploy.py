@@ -275,12 +275,12 @@ def run_remote_deploy():
         return False
 
     print(f"✅ Đã kết nối thành công qua kênh: {info}!\n")
-    prev_head, _, _ = executor.exec(f"cd {cfg['bot_dir']} && git rev-parse HEAD", timeout=10.0)
+    prev_head, _, _ = executor.exec(f"cd -- {_quoted_bot_dir(cfg)} && git rev-parse HEAD", timeout=10.0)
     prev_head = prev_head.strip()
 
     # 1. Git Pull
     print("📥 [1/3] Đang kéo mã nguồn mới nhất: git pull origin main...")
-    cmd_pull = f"cd {cfg['bot_dir']} && git pull origin main"
+    cmd_pull = f"cd -- {_quoted_bot_dir(cfg)} && git pull origin main"
     out_pull, err_pull, code_pull = executor.exec(cmd_pull, timeout=25.0)
     if out_pull:
         print(out_pull)
@@ -291,7 +291,7 @@ def run_remote_deploy():
         executor.close()
         return False
 
-    remote_head, _, _ = executor.exec(f"cd {cfg['bot_dir']} && git rev-parse HEAD", timeout=10.0)
+    remote_head, _, _ = executor.exec(f"cd -- {_quoted_bot_dir(cfg)} && git rev-parse HEAD", timeout=10.0)
     remote_head = remote_head.strip()
     local_head = _local_git_head()
     if local_head and remote_head != local_head:
@@ -303,7 +303,7 @@ def run_remote_deploy():
     # 1.5 Backup DB + cài dependency trước khi restart
     print("\n📦 Backup DB + cài dependencies (requirements.txt)...")
     cmd_prepare = (
-        f"cd {cfg['bot_dir']} && mkdir -p data/backups && "
+        f"cd -- {_quoted_bot_dir(cfg)} && mkdir -p data/backups && "
         "python -c \"import sqlite3; s=sqlite3.connect('data/bot.db'); "
         "d=sqlite3.connect('data/backups/pre_deploy.db'); s.backup(d); d.close(); s.close()\" && "
         "pip install -r requirements.txt"
@@ -321,7 +321,7 @@ def run_remote_deploy():
 
     # 2. Restart Bot
     print("\n🔄 [2/3] Đang khởi động lại Bot & Dashboard: python main.py --restart...")
-    cmd_restart = f"cd {cfg['bot_dir']} && python main.py --restart"
+    cmd_restart = f"cd -- {_quoted_bot_dir(cfg)} && python main.py --restart"
     out_restart, err_restart, code_restart = executor.exec(cmd_restart, timeout=90.0)
     if out_restart:
         print(out_restart)
@@ -351,10 +351,10 @@ def run_remote_deploy():
     dash_healthy = _deploy_health_ok(out_health, dash_running)
 
     # 3.3 Check latest logs for crashes / tracebacks
-    cmd_logs = f"cd {cfg['bot_dir']} && tail -n 12 data/bot.log 2>/dev/null"
+    cmd_logs = f"cd -- {_quoted_bot_dir(cfg)} && tail -n 12 data/bot.log 2>/dev/null"
     out_bot_log, _, _ = executor.exec(cmd_logs, timeout=10.0)
 
-    cmd_dash_log = f"cd {cfg['bot_dir']} && tail -n 12 data/dashboard.log 2>/dev/null"
+    cmd_dash_log = f"cd -- {_quoted_bot_dir(cfg)} && tail -n 12 data/dashboard.log 2>/dev/null"
     out_dash_log, _, _ = executor.exec(cmd_dash_log, timeout=10.0)
 
     has_traceback = "Traceback (most recent call last)" in out_bot_log or "Traceback (most recent call last)" in out_dash_log
@@ -367,7 +367,7 @@ def run_remote_deploy():
 
     # 4. Comprehensive 20-Module Diagnostic Test on Termux (Kiểm thử chức năng & logic)
     print("\n🧪 [4/4] Đang chạy kiểm thử toàn bộ 20 modules chức năng trên Termux (python main.py --test)...")
-    cmd_test = f"cd {cfg['bot_dir']} && python main.py --test"
+    cmd_test = f"cd -- {_quoted_bot_dir(cfg)} && python main.py --test"
     out_test, err_test, test_exit_code = executor.exec(cmd_test, timeout=30.0)
 
     if out_test:
@@ -403,11 +403,11 @@ def run_remote_status() -> bool:
 
     print(f"✅ Kết nối qua: {info}\n")
     checks = (
-        ("Trạng thái tiến trình", f"cd {cfg['bot_dir']} && python main.py --status", 15.0),
+        ("Trạng thái tiến trình", f"cd -- {_quoted_bot_dir(cfg)} && python main.py --status", 15.0),
         ("Health endpoint", "curl -s -m 5 http://localhost:5000/health || echo OFFLINE", 10.0),
-        ("Dung lượng data/", f"du -sh {cfg['bot_dir']}/data 2>/dev/null || echo '?'", 10.0),
-        ("Log bot (12 dòng cuối)", f"cd {cfg['bot_dir']} && tail -n 12 data/bot.log 2>/dev/null", 10.0),
-        ("Log dashboard (12 dòng cuối)", f"cd {cfg['bot_dir']} && tail -n 12 data/dashboard.log 2>/dev/null", 10.0),
+        ("Dung lượng data/", f"du -sh {_quoted_bot_dir(cfg)}/data 2>/dev/null || echo '?'", 10.0),
+        ("Log bot (12 dòng cuối)", f"cd -- {_quoted_bot_dir(cfg)} && tail -n 12 data/bot.log 2>/dev/null", 10.0),
+        ("Log dashboard (12 dòng cuối)", f"cd -- {_quoted_bot_dir(cfg)} && tail -n 12 data/dashboard.log 2>/dev/null", 10.0),
     )
     for label, cmd, timeout in checks:
         out, err, _code = executor.exec(cmd, timeout=timeout)

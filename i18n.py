@@ -45,6 +45,8 @@ class I18nManager:
             try:
                 with open(path, "r", encoding="utf-8") as f:
                     data = json.load(f)
+                if not isinstance(data, dict):
+                    raise ValueError("Locale must be a JSON object")
                 self.translations[lang_code] = data
                 name = data.get("lang.name", lang_code.upper())
                 flag = data.get("lang.flag", "")

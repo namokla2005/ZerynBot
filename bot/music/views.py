@@ -666,14 +666,14 @@ class MusicControlView(discord.ui.View):
 class RemoveSongSelect(discord.ui.Select):
     def __init__(self, tracks: list, settings: dict | None = None):
         options = []
-        for i, t in enumerate(tracks[:25]):
-            title = t.get("title", "Unknown")
+        for i, track in enumerate(tracks[:25]):
+            title = track.get("title", "Unknown")
             if len(title) > 90:
                 title = title[:87] + "..."
             options.append(discord.SelectOption(
                 label=f"{i+1}. {title}",
                 value=str(i),
-                description=_fmt_duration(t.get("duration", 0)),
+                description=_fmt_duration(track.get("duration", 0)),
             ))
         super().__init__(
             placeholder=tr(settings, "music.chon_bai_hat_muon_xoa") if settings else t("music.chon_bai_hat_muon_xoa"),

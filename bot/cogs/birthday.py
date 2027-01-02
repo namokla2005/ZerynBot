@@ -32,12 +32,15 @@ logger = logging.getLogger("BotV2")
 
 def _next_occurrence(month: int, day: int, now: datetime) -> datetime:
     """Lần sinh nhật kế tiếp; 29/02 rơi vào năm không nhuận được coi là 28/02."""
+    today = now.date()
     for year in (now.year, now.year + 1):
         try:
             candidate = datetime(year, month, day, tzinfo=timezone.utc)
         except ValueError:
             candidate = datetime(year, month, 28, tzinfo=timezone.utc)
-        if candidate >= now:
+        # So sánh theo NGÀY: trong chính ngày sinh, candidate 00:00 UTC < now
+        # nên trước đây bị nhảy sang năm sau (countdown hiện ~364 ngày).
+        if candidate.date() >= today:
             return candidate
     return datetime(now.year + 1, month, 28, tzinfo=timezone.utc)
 
@@ -126,7 +129,7 @@ class Birthday(commands.Cog):
 
         now = datetime.now(timezone.utc)
         bday_this_year = _next_occurrence(bday["month"], bday["day"], now)
-        days_until = (bday_this_year - now).days
+        days_until = (bday_this_year.date() - now.date()).days
 
         date_str = f"{bday['day']:02d}/{bday['month']:02d}"
         if bday.get("year"):
@@ -158,12 +161,12 @@ class Birthday(commands.Cog):
             return
 
         now = datetime.now(timezone.utc)
-        # Lấy nhiều hơn rồi lọc theo guild; LIMIT 10 toàn cục từng làm server
-        # không thấy sinh nhật nào dù member của mình có.
-        upcoming = await async_get_upcoming_birthdays(now.month, now.day, limit=100)
-
-        # Filter to members in this guild
+        # Lọc theo thành viên server ngay trong truy vấn (phân trang ổn định
+        # tới khi đủ limit) — LIMIT toàn cục trước đây có thể bỏ sót người của server.
         guild_members = {str(m.id): m for m in interaction.guild.members}
+        upcoming = await async_get_upcoming_birthdays(
+            now.month, now.day, limit=10, member_ids=list(guild_members)
+        )
         filtered = [b for b in upcoming if b["user_id"] in guild_members]
 
         if not filtered:
@@ -175,7 +178,7 @@ class Birthday(commands.Cog):
         for i, b in enumerate(filtered[:10], 1):
             m = guild_members[b["user_id"]]
             bday_this_year = _next_occurrence(b["month"], b["day"], now)
-            days = (bday_this_year - now).days
+            days = (bday_this_year.date() - now.date()).days
             lines.append(f"**{i}.** {m.mention} — `{b['day']:02d}/{b['month']:02d}` ({days}d)")
 
         embed = discord.Embed(

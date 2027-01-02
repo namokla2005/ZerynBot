@@ -103,6 +103,10 @@ async def async_claim_giveaway_delivery(message_id: str, *, now=None, lease_seco
         if gw['announced_at'] or gw['delivery_lease_until'] > now or (gw['ended'] and gw['winners_json'] is None):
             await db.rollback()
             return None
+        # Chưa tới giờ kết thúc thì không được chốt sớm/trao thưởng sớm.
+        if not gw['ended'] and float(gw['end_at'] or 0) > now:
+            await db.rollback()
+            return None
         if not gw['ended']:
             participants = json.loads(gw['participants_json'] or '[]')
             if not isinstance(participants, list):

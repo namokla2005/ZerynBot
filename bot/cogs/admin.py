@@ -2,6 +2,7 @@ import io
 import asyncio
 import logging
 import os
+import secrets
 import sys
 import time
 import zipfile
@@ -29,6 +30,25 @@ except (ImportError, ModuleNotFoundError):
     from bot.emojis import clean_title, e, embed_title
 
 logger = logging.getLogger("BotV2.Admin")
+
+
+def _snapshot_zip_bytes(snapshot_path: str) -> bytes:
+    """Tạo snapshot SQLite nhất quán, zip vào RAM rồi xoá file tạm — tất cả trong thread.
+
+    Làm trọn vòng đời trong một thread để nếu coroutine gọi bị huỷ giữa chừng,
+    thread vẫn tự dọn snapshot sau khi ghi xong (không xoá file khi còn đang ghi).
+    """
+    try:
+        snapshot_database(snapshot_path)
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as zf:
+            zf.write(snapshot_path, arcname="bot.db")
+        return buffer.getvalue()
+    finally:
+        try:
+            os.remove(snapshot_path)
+        except OSError:
+            pass
 
 
 class Admin(commands.Cog):
@@ -102,7 +122,8 @@ class Admin(commands.Cog):
                             f'{{"embeds": [{{"title": "📦 Bản Sao Lưu Tự Động 24h (Database Backup)", "description": "✅ Đã tạo và lưu trữ thành công bản sao lưu `bot.db` định kỳ.\\n📁 **Dung lượng:** `{size_kb} KB`\\n⏱️ **Thời gian:** <t:{int(time.time())}:F>", "color": 5763719, "timestamp": "{datetime.now(timezone.utc).isoformat()}"}}]}}'
                         )
                         form.add_field("file", f, filename=zip_filename, content_type="application/zip")
-                        await session.post(backup_webhook, data=form)
+                        async with session.post(backup_webhook, data=form) as response:
+                            response.raise_for_status()
             else:
                 logger.warning(
                     "[Auto-Backup] Chưa cấu hình BACKUP_DB -> bản sao chỉ nằm ở data/backups/, "
@@ -248,13 +269,18 @@ class Admin(commands.Cog):
             if not os.path.isfile(db_path):
                 return await ctx.send(tr(gs, "admin.khong_tim_thay_file_data"), ephemeral=True)
 
-            # 2. Tạo zip trong bộ nhớ RAM
-            zip_buffer = io.BytesIO()
-            with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_DEFLATED) as zf:
-                zf.write(db_path, arcname="bot.db")
+            # 2. Snapshot nhất quán qua SQLite backup API rồi zip trong bộ nhớ RAM.
+            # Copy trực tiếp bot.db đang chạy có thể bỏ sót trang còn trong WAL hoặc
+            # tạo bản sao torn (cùng lý do auto-backup dùng snapshot_database).
+            # Token ngẫu nhiên trong tên file để nhiều lệnh /backup cùng giây không
+            # ghi đè/xoá nhầm snapshot của nhau.
+            timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%d_%H%M%S")
+            snapshot_path = os.path.join(
+                base_dir, "data", f".snapshot_manual_{timestamp}_{secrets.token_hex(4)}.db"
+            )
+            zip_buffer = io.BytesIO(await asyncio.to_thread(_snapshot_zip_bytes, snapshot_path))
             zip_buffer.seek(0)
 
-            timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%d_%H%M%S")
             filename = f"ZerynBot_backup_{timestamp}.zip"
             size_kb = round(len(zip_buffer.getvalue()) / 1024, 2)
 
@@ -283,7 +309,8 @@ class Admin(commands.Cog):
                             f'{{"embeds": [{{"title": "📦 Bản Sao Lưu Thủ Công (/backup)", "description": "👑 **Người thực hiện:** <@{ctx.author.id}>\\n📁 **Dung lượng:** `{size_kb} KB`\\n⏱️ **Thời gian:** <t:{int(time.time())}:F>", "color": 5763719, "timestamp": "{datetime.now(timezone.utc).isoformat()}"}}]}}'
                         )
                         form.add_field("file", zip_buffer.getvalue(), filename=filename, content_type="application/zip")
-                        await session.post(backup_webhook, data=form)
+                        async with session.post(backup_webhook, data=form) as response:
+                            response.raise_for_status()
                 except Exception as ex:
                     logger.warning(f"Failed to forward backup to BACKUP_DB webhook: {ex}")
         except Exception as e:

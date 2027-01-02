@@ -188,5 +188,5 @@ def test_source_guards_for_payload_and_close_gate():
     assert "len(roles) > 20" in _read("bot/cogs/events.py")
     assert "async_is_module_enabled(str(guild.id), \"tickets\")" in _read("bot/cogs/ticket.py")
     assert "async_is_module_enabled" in _read("bot/cogs/reactionroles.py")
-    assert "limit=100" in _read("bot/cogs/birthday.py")
+    assert "member_ids=list(guild_members)" in _read("bot/cogs/birthday.py")
     assert "len(desc) + len(line) > 3800" in _read("bot/cogs/economy.py")

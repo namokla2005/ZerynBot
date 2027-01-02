@@ -76,6 +76,14 @@ def create_playlist(guild_id: str, name: str, creator_id: str = "", creator_name
 
 def delete_playlist(playlist_id: int, guild_id: str):
     with _connect_sync() as conn:
+        # Chỉ xoá khi playlist thực sự thuộc guild này; trước đây tracks bị xoá
+        # vô điều kiện theo playlist_id nên truyền sai guild vẫn mất toàn bộ bài.
+        owned = conn.execute(
+            "SELECT 1 FROM music_playlists WHERE id = ? AND guild_id = ?",
+            (playlist_id, guild_id),
+        ).fetchone()
+        if not owned:
+            return
         conn.execute("DELETE FROM music_playlist_tracks WHERE playlist_id = ?", (playlist_id,))
         conn.execute("DELETE FROM music_playlists WHERE id = ? AND guild_id = ?", (playlist_id, guild_id))
         conn.commit()
@@ -256,6 +264,12 @@ async def async_create_playlist(guild_id: str, name: str, creator_id: str = "", 
 
 async def async_delete_playlist(playlist_id: int, guild_id: str):
     async with _connect_async() as db:
+        owned = await (await db.execute(
+            "SELECT 1 FROM music_playlists WHERE id = ? AND guild_id = ?",
+            (playlist_id, guild_id),
+        )).fetchone()
+        if not owned:
+            return
         await db.execute("DELETE FROM music_playlist_tracks WHERE playlist_id = ?", (playlist_id,))
         await db.execute("DELETE FROM music_playlists WHERE id = ? AND guild_id = ?", (playlist_id, guild_id))
         await db.commit()
